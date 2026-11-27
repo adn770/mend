@@ -44,6 +44,12 @@ Every functional change is driven by a failing test. No exceptions.
   details, and they are deterministic (no sleeping, no network, no dependence on the user's
   configuration, locale, terminal or clock unless injected).
 
+**Tests that can only fail to compile.** When a story's change is itself a new public item (an
+export, a type or function in the public API), a test that uses it cannot compile before the
+change, and a compile failure is not red. Such a test is committed **with the implementation**,
+in the green commit, not in the red one. If no test is left for the red commit, the story has
+only the green commit, and its message says why.
+
 **Green.**
 - Write the minimum code that makes the failing tests pass, then stop adding behaviour.
 - Never change a test to make it pass. A test may be changed only if it contradicts the story;
