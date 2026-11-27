@@ -198,6 +198,10 @@ with a short body and the same trailers.
 - After the two commits, the committer merges the branch into `mend`
   (`git -C ../edtui switch mend && git -C ../edtui merge --no-ff <feature>`), runs
   the fork's suite on `mend`, then switches back to leave `mend` checked out.
+- **Clippy in the fork** passes when the story adds no new warning: compare
+  `cargo clippy --all-features --all-targets -- -D warnings` before and after the story, and
+  leave warnings in older upstream code alone, so each change stays focused for its future pull
+  request. `cargo fmt --check` and the tests must pass as usual.
 - Never push, never open a pull request: the owner reviews the fork before any contribution
   (D062).
 
