@@ -63,8 +63,10 @@ only the green commit, and its message says why.
 **Manual criteria.** A criterion marked **(manual)** in its story (`**ACn** **(manual)** (D###)`)
 checks something only a person can see in a real terminal. It has no test; instead the role that
 would write its test adds an item to the checklist `debug/pipeline/S###/checklist.md`, and the
-project owner verifies it there before the story is committed. Only stories that need a real
-terminal use manual criteria.
+project owner verifies it there before the story is committed. Manual criteria are for what
+needs a real terminal, and for any criterion that only requires documentation to say something:
+tests never read source or documentation text. The behaviour that documentation describes keeps
+its tests.
 
 **Always.**
 - No production code without a failing test that needed it. No test deleted, skipped
