@@ -1,6 +1,6 @@
 # M1: edtui fork
 
-The nine generic changes mend needs from edtui exist in the fork, each on its own `mend/<feature>`
+The nine generic changes mend needs from edtui exist in the fork, each on its own `<feature>`
 branch and merged into `mend`.
 
 ## Exit criteria

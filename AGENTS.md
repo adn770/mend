@@ -185,8 +185,10 @@ with a short body and the same trailers.
 
 - The fork is cloned beside mend, at `../edtui`. mend uses it through a path dependency with
   the integration branch `mend` checked out.
-- Each fork story works on its own branch `mend/<feature>`, created from upstream's `main`
-  (`git -C ../edtui switch -c mend/<feature> main`), never from `mend`, so every change can
+- Each fork story works on its own branch named after the feature, flat and generic, without a
+  `mend` prefix (for example `layered-highlights`; git cannot hold `mend/…` beside the branch
+  `mend`). It is created from upstream's `main`
+  (`git -C ../edtui switch -c <feature> main`), never from `mend`, so every change can
   later become its own pull request.
 - The same TDD rules, roles, evidence and two-commit procedure apply. Evidence goes to the mend
   repository's `debug/pipeline/S###/`.
@@ -194,7 +196,7 @@ with a short body and the same trailers.
   mend-specific goes into the fork. Follow edtui's style (edition 2021, its existing patterns),
   keep public API additions small and documented, and keep all its existing tests passing.
 - After the two commits, the committer merges the branch into `mend`
-  (`git -C ../edtui switch mend && git -C ../edtui merge --no-ff mend/<feature>`), runs
+  (`git -C ../edtui switch mend && git -C ../edtui merge --no-ff <feature>`), runs
   the fork's suite on `mend`, then switches back to leave `mend` checked out.
 - Never push, never open a pull request: the owner reviews the fork before any contribution
   (D062).

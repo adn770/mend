@@ -13,7 +13,7 @@ follow [`AGENTS.md`](../../AGENTS.md).
 
 > **Read [`AGENTS.md`](../../../AGENTS.md) first.** It is the primary directive for this story.
 
-- **Repository:** mend | edtui fork (`../edtui`, branch `mend/<feature>`)
+- **Repository:** mend | edtui fork (`../edtui`, branch `<feature>`)
 - **Crate / module:** e.g. `mend-core::compare`
 - **Depends on:** S###, S###
 - **Decisions:** D###, D###
