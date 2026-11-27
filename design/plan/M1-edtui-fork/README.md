@@ -5,7 +5,9 @@ branch and merged into `mend`.
 
 ## Exit criteria
 
-- Every change has its own branch from upstream `main`, with a red and a green commit.
+- Every change has its own branch, from upstream `main` or, when it depends on another change,
+  from that change's branch; each has a red and a green commit, or a single green commit when
+  its only failing test could not compile without the story's new public item (`AGENTS.md` §3).
 - The fork's whole suite passes on `mend` with all nine changes merged.
 - Nothing is pushed and no pull request is opened ([D062]).
 
