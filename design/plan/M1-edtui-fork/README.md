@@ -17,7 +17,7 @@ branch and merged into `mend`.
 | [S003](S003.md) | Export `Selection` | S001 | done |
 | [S004](S004.md) | A new edit clears the redo history | S001 | done |
 | [S005](S005.md) | Public undo capture and replacing lines as one undo step | S004 | done |
-| [S006](S006.md) | Buffer revision counter | S005 | todo |
+| [S006](S006.md) | Buffer revision counter | S005 | done |
 | [S007](S007.md) | Horizontal scrolling that need not follow the cursor | S001 | todo |
 | [S008](S008.md) | Tab stops, column-based horizontal offset, caret notation | S007 | todo |
 | [S009](S009.md) | Stateful syntax highlighting with a shared line-state cache | S002 | todo |
