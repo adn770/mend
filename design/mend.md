@@ -59,12 +59,12 @@ wheel step scrolls 3 lines ([D061]).
 A key hides and shows the sidebar, giving the panes the full width. Selecting a file in the list
 opens its comparison; next/previous-file keys move through the list from the comparison too.
 
-The sidebar is a flat list, one row per file, with paths relative to the repository root and
-sorted as git lists them. A path too long for the sidebar is shortened in the middle, keeping its
-first component and the file name (`src/…/mod.rs`) ([D010]). Each row starts with git's
-one-letter status code, coloured by status: `M` modified, `A` added, `D` deleted, `R` renamed,
-`?` untracked ([D011]), `U` for files with merge conflicts, listed first ([D042]), and `!` for
-recovered unsaved edits, listed above everything ([D044]).
+The sidebar is a flat list, one row per file, with paths relative to the repository root and sorted
+as git lists them. A path too long for the sidebar is shortened in the middle, keeping its first
+component and the file name (`src/…/mod.rs`) ([D010]). Each row starts with git's one-letter status
+code, coloured by status: `M` modified, `A` added, `D` deleted, `R` renamed, `?` untracked ([D011]),
+`T` type change and `C` copy ([D063]), `U` for files with merge conflicts, listed first ([D042]),
+and `!` for recovered unsaved edits, listed above everything ([D044]).
 
 The sidebar is visible at start on terminals at least 120 columns wide, and hidden on narrower
 ones, where the toggle key shows it over the comparison instead of beside it and selecting a
@@ -397,6 +397,10 @@ comparison and keymap logic is tested without one.
 
 mend is licensed under MIT ([D040]).
 
+During implementation mend depends on the edtui fork through a path dependency on its local
+clone, whose integration branch `mend` collects the reviewed fork changes; no pull request is
+opened upstream until mend is implemented and the owner has reviewed the changes ([D062]).
+
 ## 9. Configuration
 
 mend reads `$XDG_CONFIG_HOME/mend/config.toml`, by default `~/.config/mend/config.toml`, on every
@@ -437,7 +441,9 @@ The action names are listed in [§6 Actions](#actions).
 
 ## 10. Testing
 
-mend is developed test first, and tested in three layers ([D032]):
+mend is developed test first by AI agents following `AGENTS.md`, story by story from the milestones
+of `design/plan/`: tests first (red), implementation (green), review, corrections, and two commits,
+the failing tests and then the implementation ([D062]). It is tested in three layers ([D032]):
 
 1. **Unit tests** in `mend-core`: diff, changes, changed words, sync-point mapping, band geometry,
    keymaps and configuration.
@@ -511,6 +517,8 @@ mend is developed test first, and tested in three layers ([D032]):
 | [D059] | Search with smartcase, and filtering the file list |
 | [D060] | tmux is supported, with a documented setup |
 | [D061] | Start-up state, line numbers, status-line layout, details |
+| [D062] | Implementation process: fork workflow, TDD pipeline, commits |
+| [D063] | Details settled while writing the implementation stories |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -573,4 +581,6 @@ mend is developed test first, and tested in three layers ([D032]):
 [D059]: decisions/D059.md
 [D060]: decisions/D060.md
 [D061]: decisions/D061.md
+[D062]: decisions/D062.md
+[D063]: decisions/D063.md
 [edtui]: https://github.com/preiter93/edtui

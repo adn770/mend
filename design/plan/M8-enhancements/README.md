@@ -1,0 +1,17 @@
+# M8: Enhancements
+
+Improvements deferred from the first release so that the edtui fork and mend stay small while
+the core is built ([D063]).
+
+## Exit criteria
+
+- Every story of this milestone is committed, with its fork changes on their own branches and
+  merged into `mend`.
+
+## Stories
+
+| Story | Title | Depends on | Status |
+|---|---|---|---|
+| [S062](S062.md) | Configurable undo limits, with a total size cap | S061 | todo |
+
+[D063]: ../../decisions/D063.md

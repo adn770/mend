@@ -95,3 +95,5 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D059](D059.md) | Search with smartcase, and filtering the file list | Accepted |
 | [D060](D060.md) | tmux is supported, with a documented setup | Accepted |
 | [D061](D061.md) | Start-up state, line numbers, status-line layout, details | Accepted |
+| [D062](D062.md) | Implementation process: fork workflow, TDD pipeline, commits | Accepted |
+| [D063](D063.md) | Details settled while writing the implementation stories | Accepted |
