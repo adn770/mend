@@ -196,6 +196,9 @@ with a short body and the same trailers.
   `mend`). It is created from upstream's `main`
   (`git -C ../edtui switch -c <feature> main`), never from `mend`, so every change can
   later become its own pull request.
+  A fork story that depends on another fork story branches from that story's branch instead
+  (a stacked change: its future pull request builds on the one it needs), still never from
+  `mend`.
 - The same TDD rules, roles, evidence and two-commit procedure apply. Evidence goes to the mend
   repository's `debug/pipeline/S###/`. The temporary worktree that verifies a fork's red commit
   goes outside the mend repository, under `<scratch>/mend/verify-S###`, since cargo treats a
