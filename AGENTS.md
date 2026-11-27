@@ -191,7 +191,9 @@ with a short body and the same trailers.
   (`git -C ../edtui switch -c <feature> main`), never from `mend`, so every change can
   later become its own pull request.
 - The same TDD rules, roles, evidence and two-commit procedure apply. Evidence goes to the mend
-  repository's `debug/pipeline/S###/`.
+  repository's `debug/pipeline/S###/`. The temporary worktree that verifies a fork's red commit
+  goes outside the mend repository, under `<scratch>/mend/verify-S###`, since cargo treats a
+  crate inside mend's directory as part of mend's workspace.
 - Changes are **generic**: they must make sense for any program embedding edtui. Nothing
   mend-specific goes into the fork. Follow edtui's style (edition 2021, its existing patterns),
   keep public API additions small and documented, and keep all its existing tests passing.
