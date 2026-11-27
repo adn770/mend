@@ -208,9 +208,13 @@ with a short body and the same trailers.
 - Changes are **generic**: they must make sense for any program embedding edtui. Nothing
   mend-specific goes into the fork. Follow edtui's style (edition 2021, its existing patterns),
   keep public API additions small and documented, and keep all its existing tests passing.
-- After the two commits, the committer merges the branch into `mend`
-  (`git -C ../edtui switch mend && git -C ../edtui merge --no-ff <feature>`), runs
-  the fork's suite on `mend`, then switches back to leave `mend` checked out.
+- After the two commits, the committer merges the branch into `mend` without committing
+  (`git -C ../edtui switch mend && git -C ../edtui merge --no-ff --no-commit <feature>`),
+  then builds and runs the fork's suite, fmt and clippy on the merged tree. Every commit on
+  `mend` must build: if the merge needs adapting (a conflict, or code from another story that
+  no longer compiles), the adaptation goes into the merge commit itself, and its message says
+  what was adapted. Only then is the merge committed, with the co-author trailer, leaving
+  `mend` checked out.
 - **Clippy in the fork** passes when the story adds no new warning: compare
   `cargo clippy --all-features --all-targets -- -D warnings` before and after the story, and
   leave warnings in older upstream code alone, so each change stays focused for its future pull
