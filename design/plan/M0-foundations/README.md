@@ -12,4 +12,4 @@ tooling in place.
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S001](S001.md) | Workspace scaffolding, path dependency on the fork, test tooling | — | todo |
+| [S001](S001.md) | Workspace scaffolding, path dependency on the fork, test tooling | — | done |
