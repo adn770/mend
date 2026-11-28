@@ -16,7 +16,7 @@ keys, configuration and the vim command line, all proven by tests.
 | [S026](S026.md) | Changed words | S025 | done |
 | [S027](S027.md) | Sync-row mapping | S025 | done |
 | [S028](S028.md) | Change navigation, counter and take/put replacement | S025 | done |
-| [S029](S029.md) | Connector band geometry | S027 | todo |
+| [S029](S029.md) | Connector band geometry | S027 | done |
 | [S030](S030.md) | Conflict blocks | S025 | todo |
 | [S031](S031.md) | Key notation and key events | S001 | todo |
 | [S032](S032.md) | Configuration file: loading, validation, defaults | S031 | todo |
