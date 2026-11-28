@@ -3,6 +3,7 @@
 
 mod decode;
 mod disk;
+mod indent;
 mod model;
 mod no_index;
 mod recovery;
@@ -14,6 +15,10 @@ pub use decode::{
 pub use disk::{
     CheckMoment, DiskCheck, DiskDecision, DiskFile, DiskReport, DiskStamp, MessageLevel,
     ReloadPosition, StatusMessage, reload_position,
+};
+pub use indent::{
+    DEFAULT_INDENT, DEFAULT_INDENT_WIDTH, DEFAULT_TAB_WIDTH, Indent, IndentSetting, IndentSettings,
+    IndentStyle, detect_indent,
 };
 pub use model::{EntryStatus, ReviewEntry, ReviewModel};
 pub use no_index::{NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, load_no_index};
