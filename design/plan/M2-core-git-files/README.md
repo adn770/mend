@@ -24,6 +24,6 @@ and restore files safely, all proven by tests.
 | [S019](S019.md) | Detecting changes on disk and reload rules | S017 | done |
 | [S020](S020.md) | Recovery store | S017, S018 | done |
 | [S021](S021.md) | Review model: entries, groups, order, filter, selection across refresh | S012, S015, S020 | done |
-| [S022](S022.md) | `--no-index` sources: two files, two directories, temporary copies | S017 | todo |
+| [S022](S022.md) | `--no-index` sources: two files, two directories, temporary copies | S017 | done |
 | [S023](S023.md) | Indentation detection | S001 | todo |
 | [S024](S024.md) | Size limits and entry kinds | S012, S017 | todo |
