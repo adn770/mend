@@ -1,11 +1,13 @@
 //! Comparing two texts: the line diff and the change list behind navigation, the counter, the
 //! bands and the take and put actions (D026, D046).
 
+mod bands;
 mod lines;
 mod navigate;
 mod sync;
 mod words;
 
+pub use bands::{BandCell, BandGeometry, CellFill, band_geometry};
 pub use lines::{Change, ChangeKind, LineDiff, Segment, Side, diff_lines};
 pub use navigate::{
     ChangeCounter, Navigation, Refusal, Replacement, RightSide, Stay, change_counter, next_change,
