@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use common::{FakeGit, TempDir, TestEnv, TestRepo, git_in};
 use mend_core::git::{
-    GitError, GitRunner, SubmoduleSummary, read_blob, read_index_blob, read_submodule_summary,
+    ContentSource, GitError, GitRunner, SideKind, SubmoduleSummary, read_blob, read_index_blob,
+    read_side, read_submodule_summary, read_working_tree_symlink,
 };
 
 /// The all-zero SHA-1 id: no object, a side that does not exist.
@@ -232,6 +233,25 @@ fn ac4_zero_id_of_a_sha256_repository_is_empty_too() {
     assert!(bytes.is_empty());
 }
 
+#[test]
+fn ac4_absent_sides_are_empty_and_run_no_git() {
+    let (_env, fake, runner) = fake();
+    for kind in [SideKind::File, SideKind::Symlink] {
+        let side =
+            read_side(&runner, Path::new("gone"), kind, ContentSource::Absent).expect("no error");
+        assert!(side.bytes.is_empty());
+    }
+    let zero = read_side(
+        &runner,
+        Path::new("gone"),
+        SideKind::File,
+        ContentSource::Revision(ZERO_ID),
+    )
+    .expect("no error");
+    assert!(zero.bytes.is_empty());
+    assert!(fake.calls().is_empty(), "calls: {:?}", fake.calls());
+}
+
 // ---- AC5 ----
 
 #[test]
@@ -308,6 +328,56 @@ fn ac6_index_symlink_is_its_target() {
     repo.git(&["add", "link"]);
     let bytes = read_index_blob(&runner(&repo), Path::new("link")).expect("read");
     assert_eq!(bytes, b"other.txt");
+}
+
+#[test]
+fn ac6_changed_link_reads_left_from_head_and_right_from_the_link() {
+    let _env = TestEnv::new();
+    let repo = link_repo();
+    let blob = id(&repo, "HEAD:link");
+    fs::remove_file(repo.root.join("link")).expect("remove");
+    symlink("other.txt", repo.root.join("link")).expect("symlink");
+    let runner = runner(&repo);
+    let left = read_side(
+        &runner,
+        Path::new("link"),
+        SideKind::Symlink,
+        ContentSource::Revision(&blob),
+    )
+    .expect("left");
+    let right = read_working_tree_symlink(&repo.root, Path::new("link")).expect("right");
+    assert_eq!(left.bytes, b"run.sh");
+    assert_eq!(right.bytes, b"other.txt");
+    assert!(left.is_symlink() && right.is_symlink());
+}
+
+#[test]
+fn ac6_working_tree_link_is_read_without_following_it() {
+    let _env = TestEnv::new();
+    let repo = link_repo();
+    // `run.sh` holds a script; following the link would give its content, not its name.
+    let side = read_working_tree_symlink(&repo.root, Path::new("link")).expect("readlink");
+    assert_eq!(side.bytes, b"run.sh");
+    assert!(side.is_symlink());
+}
+
+#[test]
+fn ac6_link_to_a_missing_target_still_gives_its_target_text() {
+    let _env = TestEnv::new();
+    let tmp = TempDir::new("dangling");
+    let link = tmp.path().join("dangling");
+    symlink("no/such/target", &link).expect("symlink");
+    assert!(!link.exists());
+    let side = read_working_tree_symlink(tmp.path(), Path::new("dangling")).expect("readlink");
+    assert_eq!(side.bytes, b"no/such/target");
+}
+
+#[test]
+fn ac6_a_missing_link_is_an_error() {
+    let _env = TestEnv::new();
+    let tmp = TempDir::new("nolink");
+    let err = read_working_tree_symlink(tmp.path(), Path::new("absent")).expect_err("must fail");
+    assert_eq!(err.kind(), std::io::ErrorKind::NotFound, "{err:?}");
 }
 
 // ---- AC7 ----
@@ -517,6 +587,23 @@ fn ac10_each_read_runs_one_command_for_that_file() {
     assert!(fake.calls()[2].ends_with("-- sub"), "{:?}", fake.calls());
 }
 
+#[test]
+fn ac10_a_side_read_runs_one_command_and_a_link_read_runs_none() {
+    let (_env, fake, runner) = fake();
+    let tmp = TempDir::new("side-calls");
+    symlink("target", tmp.path().join("l")).expect("symlink");
+    read_side(
+        &runner,
+        Path::new("a"),
+        SideKind::File,
+        ContentSource::Revision("abc"),
+    )
+    .expect("rev");
+    assert_eq!(fake.calls().len(), 1);
+    read_working_tree_symlink(tmp.path(), Path::new("l")).expect("link");
+    assert_eq!(fake.calls().len(), 1, "readlink must not run git");
+}
+
 // ---- AC11 ----
 
 /// A repository whose `x` is a regular file `text\n`, committed.
@@ -527,7 +614,99 @@ fn file_repo() -> TestRepo {
     repo
 }
 
+#[test]
+fn ac11_file_to_symlink_reads_each_side_as_what_it_is() {
+    let _env = TestEnv::new();
+    let repo = file_repo();
+    let blob = id(&repo, "HEAD:x");
+    fs::remove_file(repo.root.join("x")).expect("remove");
+    symlink("target.txt", repo.root.join("x")).expect("symlink");
+    let runner = runner(&repo);
+    let left = read_side(
+        &runner,
+        Path::new("x"),
+        SideKind::File,
+        ContentSource::Revision(&blob),
+    )
+    .expect("left");
+    let right = read_working_tree_symlink(&repo.root, Path::new("x")).expect("right");
+    assert_eq!(left.bytes, b"text\n");
+    assert!(!left.is_symlink());
+    assert_eq!(right.bytes, b"target.txt");
+    assert!(right.is_symlink());
+    assert!(!right.is_editable());
+}
+
+#[test]
+fn ac11_symlink_to_file_reads_the_target_then_the_file() {
+    let _env = TestEnv::new();
+    let repo = TestRepo::new("link-to-file");
+    symlink("target.txt", repo.root.join("x")).expect("symlink");
+    commit_all(&repo, "link");
+    let blob = id(&repo, "HEAD:x");
+    fs::remove_file(repo.root.join("x")).expect("remove");
+    repo.write("x", b"now a file\n");
+    repo.git(&["add", "x"]);
+    let runner = runner(&repo);
+    let left = read_side(
+        &runner,
+        Path::new("x"),
+        SideKind::Symlink,
+        ContentSource::Revision(&blob),
+    )
+    .expect("left");
+    let right = read_side(
+        &runner,
+        Path::new("x"),
+        SideKind::File,
+        ContentSource::Index,
+    )
+    .expect("right");
+    assert_eq!(left.bytes, b"target.txt");
+    assert!(left.is_symlink());
+    assert_eq!(right.bytes, b"now a file\n");
+    assert!(!right.is_symlink());
+    assert!(right.is_editable());
+}
+
+#[test]
+fn ac11_a_symlink_in_the_index_reads_as_one_line_without_newline() {
+    let _env = TestEnv::new();
+    let repo = file_repo();
+    fs::remove_file(repo.root.join("x")).expect("remove");
+    symlink("target.txt", repo.root.join("x")).expect("symlink");
+    repo.git(&["add", "x"]);
+    let right = read_side(
+        &runner(&repo),
+        Path::new("x"),
+        SideKind::Symlink,
+        ContentSource::Index,
+    )
+    .expect("right");
+    assert_eq!(right.bytes, b"target.txt");
+    assert!(right.is_symlink());
+    assert!(!right.is_editable());
+}
+
 // ---- Review fixes ----
+
+#[test]
+fn ac1_a_revision_symlink_is_not_filtered() {
+    let _env = TestEnv::new();
+    let repo = link_repo();
+    // Git never runs filters on a symlink when it checks one out; its target is read raw.
+    repo.git(&["config", "filter.up.smudge", "tr a-z A-Z"]);
+    repo.write(".gitattributes", b"* filter=up\n");
+    let blob = id(&repo, "HEAD:link");
+    let side = read_side(
+        &runner(&repo),
+        Path::new("link"),
+        SideKind::Symlink,
+        ContentSource::Revision(&blob),
+    )
+    .expect("read");
+    assert_eq!(side.bytes, b"run.sh");
+}
 
 #[test]
 fn ac3_an_index_path_that_looks_like_a_stage_is_read_as_a_path() {
@@ -598,4 +777,14 @@ fn ac7_ignore_settings_do_not_hide_the_change_or_the_dirty_marker() {
     assert_eq!(got.old.as_deref(), Some(first.as_str()));
     assert_eq!(got.new.as_deref(), Some(first.as_str()));
     assert!(got.dirty);
+}
+
+#[test]
+fn ac11_a_side_is_read_as_what_its_mode_says() {
+    assert_eq!(SideKind::from_mode(0o100644), Some(SideKind::File));
+    assert_eq!(SideKind::from_mode(0o100755), Some(SideKind::File));
+    assert_eq!(SideKind::from_mode(0o120000), Some(SideKind::Symlink));
+    // A submodule has no content to read, and neither has a missing side's mode.
+    assert_eq!(SideKind::from_mode(0o160000), None);
+    assert_eq!(SideKind::from_mode(0), None);
 }

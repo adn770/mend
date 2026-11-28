@@ -12,7 +12,10 @@ use std::io;
 use std::process::ExitStatus;
 
 pub use base::{ResolvedBase, resolve_base};
-pub use content::{SubmoduleSummary, read_blob, read_index_blob, read_submodule_summary};
+pub use content::{
+    ContentSource, SideContent, SideKind, SubmoduleSummary, read_blob, read_index_blob, read_side,
+    read_submodule_summary, read_working_tree_symlink,
+};
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
