@@ -2,9 +2,14 @@
 //! text back to the working tree (D043, D048).
 
 mod decode;
+mod disk;
 mod save;
 
 pub use decode::{
     DecodedFile, FileForm, LineEndingStyle, ReadOnlyReason, decode, encode, read_working_tree_file,
+};
+pub use disk::{
+    CheckMoment, DiskCheck, DiskDecision, DiskFile, DiskReport, DiskStamp, MessageLevel,
+    ReloadPosition, StatusMessage, reload_position,
 };
 pub use save::{SaveError, SaveIo, SaveOutcome, SavedFile, SystemIo};
