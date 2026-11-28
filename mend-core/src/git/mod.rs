@@ -1,15 +1,15 @@
 //! Running the `git` command: fixed global options, environment, cancellation, typed errors and
 //! repository discovery (D034, D022, D051). Nothing here parses git's output.
 
-use std::ffi::OsStr;
+mod discover;
+mod runner;
+
 use std::fmt;
 use std::io;
-use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
-use std::time::Duration;
 
-/// How long a git command may run before it is killed.
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+pub use discover::discover_repository;
+pub use runner::{DEFAULT_TIMEOUT, GitRunner};
 
 /// Why a git call failed.
 #[derive(Debug)]
@@ -34,38 +34,38 @@ pub enum GitError {
 }
 
 impl fmt::Display for GitError {
-    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S011")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            GitError::GitNotFound => f.write_str("git not found"),
+            GitError::TimedOut => f.write_str("git timed out"),
+            // Git's own wording, in the user's locale; only the final newline is dropped so
+            // the message prints as one line.
+            GitError::Failed { status, stderr } => {
+                let text = String::from_utf8_lossy(stderr);
+                let text = text.strip_suffix('\n').unwrap_or(&text);
+                if text.is_empty() {
+                    // Git said nothing; the status is all there is to tell.
+                    write!(f, "git failed ({status})")
+                } else {
+                    f.write_str(text)
+                }
+            }
+            GitError::NotARepository => {
+                f.write_str("not a git repository (use --no-index to compare files)")
+            }
+            GitError::NoWorkingTree => {
+                f.write_str("no working tree (bare repository or inside .git)")
+            }
+            GitError::Io(err) => err.fmt(f),
+        }
     }
 }
 
-impl std::error::Error for GitError {}
-
-/// Runs git commands in one directory.
-pub struct GitRunner;
-
-impl GitRunner {
-    /// A runner for `dir` with the default timeout.
-    pub fn new(_dir: impl Into<PathBuf>) -> Self {
-        todo!("S011")
+impl std::error::Error for GitError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            GitError::Io(err) => Some(err),
+            _ => None,
+        }
     }
-
-    /// The same runner with another timeout.
-    pub fn with_timeout(self, _timeout: Duration) -> Self {
-        todo!("S011")
-    }
-
-    /// Runs `git` with `args` and returns its standard output.
-    pub fn run<I, S>(&self, _args: I) -> Result<Vec<u8>, GitError>
-    where
-        I: IntoIterator<Item = S>,
-        S: AsRef<OsStr>,
-    {
-        todo!("S011")
-    }
-}
-
-/// Finds the root of the working tree that contains `dir`, as an absolute path.
-pub fn discover_repository(_dir: &Path) -> Result<PathBuf, GitError> {
-    todo!("S011")
 }

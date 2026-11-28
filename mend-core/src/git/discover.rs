@@ -1,0 +1,61 @@
+//! Discovery of the repository that contains a directory (D022, D051).
+
+use std::path::{Path, PathBuf};
+
+use super::{GitError, GitRunner};
+
+/// Finds the root of the working tree that contains `dir`, as an absolute path.
+///
+/// Git itself is asked, so a `.git` file (linked worktree, submodule) works like a directory.
+///
+/// When git fails, it is asked once more with `LC_ALL=C`; only if that run says
+/// `fatal: not a git repository` is the error [`GitError::NotARepository`]. Any other failure,
+/// such as a repository git refuses for dubious ownership, is [`GitError::Failed`] with the
+/// first run's status and text, in the user's locale (D051).
+pub fn discover_repository(dir: &Path) -> Result<PathBuf, GitError> {
+    const IN_WORK_TREE: [&str; 2] = ["rev-parse", "--is-inside-work-tree"];
+    let runner = GitRunner::new(dir);
+    let inside = match runner.run(IN_WORK_TREE) {
+        Ok(out) => out,
+        Err(first @ GitError::Failed { .. }) => {
+            // The first run's wording is in the user's locale; the C locale's is fixed.
+            let again = runner.run_with_env(IN_WORK_TREE, &[("LC_ALL", "C")]);
+            return Err(match again {
+                Err(GitError::Failed { stderr, .. })
+                    if stderr.starts_with(b"fatal: not a git repository") =>
+                {
+                    GitError::NotARepository
+                }
+                _ => first,
+            });
+        }
+        Err(err) => return Err(err),
+    };
+    if trim_newline(&inside) != b"true" {
+        return Err(GitError::NoWorkingTree);
+    }
+    let top = runner.run(["rev-parse", "--show-toplevel"])?;
+    path_from_bytes(trim_newline(&top))
+}
+
+/// `bytes` without the one newline git ends a line of `rev-parse` output with.
+fn trim_newline(bytes: &[u8]) -> &[u8] {
+    bytes.strip_suffix(b"\n").unwrap_or(bytes)
+}
+
+/// The path git printed as `bytes`. On unix any bytes form a path; elsewhere a path must be
+/// UTF-8.
+fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, GitError> {
+    #[cfg(unix)]
+    {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+        Ok(PathBuf::from(OsStr::from_bytes(bytes)))
+    }
+    #[cfg(not(unix))]
+    {
+        String::from_utf8(bytes.to_vec())
+            .map(PathBuf::from)
+            .map_err(|err| GitError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, err)))
+    }
+}
