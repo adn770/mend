@@ -18,7 +18,7 @@ and restore files safely, all proven by tests.
 | [S013](S013.md) | Resolving the left side: `--base`, `--merge-base`, empty tree | S011 | done |
 | [S014](S014.md) | Reading contents: filtered blobs, symlink targets, submodule summaries | S011 | done |
 | [S015](S015.md) | Unmerged files: stages, in-progress operation, labels | S011, S014 | done |
-| [S016](S016.md) | Restoring a deleted file | S011 | todo |
+| [S016](S016.md) | Restoring a deleted file | S011 | done |
 | [S017](S017.md) | Decoding files: line endings, final newline, BOM, UTF-8, read-only reasons | S001 | todo |
 | [S018](S018.md) | Atomic saving, unchanged buffers, permissions, symlink targets | S017 | todo |
 | [S019](S019.md) | Detecting changes on disk and reload rules | S017 | todo |
