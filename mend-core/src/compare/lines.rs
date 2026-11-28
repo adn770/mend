@@ -151,8 +151,9 @@ pub fn diff_lines(left: &str, right: &str) -> LineDiff {
 }
 
 /// The lines of `text` without their `\n` terminators; a final newline ends the last line
-/// rather than starting an empty one, and an empty text has no lines.
-fn split_lines(text: &str) -> impl Iterator<Item = &str> {
+/// rather than starting an empty one, and an empty text has no lines. The word pass uses it
+/// too, so both passes agree on what a line is.
+pub(super) fn split_lines(text: &str) -> impl Iterator<Item = &str> {
     let body = text.strip_suffix('\n').unwrap_or(text);
     (!text.is_empty())
         .then(|| body.split('\n'))
