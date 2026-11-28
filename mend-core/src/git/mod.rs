@@ -1,7 +1,8 @@
-//! Running the `git` command: fixed global options, environment, cancellation, typed errors and
-//! repository discovery (D034, D022, D051). Nothing here parses git's output.
+//! Running the `git` command: fixed global options, environment, cancellation, typed errors,
+//! repository discovery (D034, D022, D051) and listing the files under review (D064).
 
 mod discover;
+mod list;
 mod runner;
 
 use std::fmt;
@@ -9,6 +10,7 @@ use std::io;
 use std::process::ExitStatus;
 
 pub use discover::discover_repository;
+pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
 
 /// Why a git call failed.
