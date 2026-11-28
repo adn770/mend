@@ -2,9 +2,14 @@
 //! bands and the take and put actions (D026, D046).
 
 mod lines;
+mod navigate;
 mod sync;
 mod words;
 
 pub use lines::{Change, ChangeKind, LineDiff, Segment, Side, diff_lines};
+pub use navigate::{
+    ChangeCounter, Navigation, Refusal, Replacement, RightSide, Stay, change_counter, next_change,
+    previous_change, take_change, take_conflict_block,
+};
 pub use sync::{sync_line, sync_offset, sync_row};
 pub use words::{WordMark, WordMarks, diff_words, diff_words_all};
