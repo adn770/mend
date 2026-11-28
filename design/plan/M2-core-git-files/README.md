@@ -16,7 +16,7 @@ and restore files safely, all proven by tests.
 | [S011](S011.md) | git runner: options, environment, timeout, typed errors, repository discovery | S001 | done |
 | [S012](S012.md) | Listing the review: `diff --raw`, renames, modes, pathspecs, untracked, binary | S011 | done |
 | [S013](S013.md) | Resolving the left side: `--base`, `--merge-base`, empty tree | S011 | done |
-| [S014](S014.md) | Reading contents: filtered blobs, symlink targets, submodule summaries | S011 | todo |
+| [S014](S014.md) | Reading contents: filtered blobs, symlink targets, submodule summaries | S011 | done |
 | [S015](S015.md) | Unmerged files: stages, in-progress operation, labels | S011, S014 | todo |
 | [S016](S016.md) | Restoring a deleted file | S011 | todo |
 | [S017](S017.md) | Decoding files: line endings, final newline, BOM, UTF-8, read-only reasons | S001 | todo |
