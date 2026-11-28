@@ -1,6 +1,7 @@
 //! Running the `git` command: fixed global options, environment, cancellation, typed errors,
 //! repository discovery (D034, D022, D051) and listing the files under review (D064).
 
+mod base;
 mod discover;
 mod list;
 mod runner;
@@ -9,6 +10,7 @@ use std::fmt;
 use std::io;
 use std::process::ExitStatus;
 
+pub use base::{ResolvedBase, resolve_base};
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
@@ -31,6 +33,12 @@ pub enum GitError {
     NotARepository,
     /// The repository has no working tree (bare repository or inside `.git`).
     NoWorkingTree,
+    /// The revision names nothing git can resolve.
+    UnknownRevision(String),
+    /// The revision resolves, but not to a commit (a tree or a blob).
+    NotACommit(String),
+    /// The revision and `HEAD` have no common ancestor.
+    NoCommonAncestor(String),
     /// Git's output did not have the expected form; the text says which part.
     UnexpectedOutput(String),
     /// Another I/O failure while running the command.
@@ -60,6 +68,9 @@ impl fmt::Display for GitError {
             GitError::NoWorkingTree => {
                 f.write_str("no working tree (bare repository or inside .git)")
             }
+            GitError::UnknownRevision(rev) => write!(f, "unknown revision '{rev}'"),
+            GitError::NotACommit(rev) => write!(f, "not a commit: '{rev}'"),
+            GitError::NoCommonAncestor(rev) => write!(f, "no common ancestor of '{rev}' and HEAD"),
             GitError::UnexpectedOutput(what) => write!(f, "unexpected git output: {what}"),
             GitError::Io(err) => err.fmt(f),
         }
