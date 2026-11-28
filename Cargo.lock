@@ -909,6 +909,9 @@ dependencies = [
 [[package]]
 name = "mend-core"
 version = "0.1.0"
+dependencies = [
+ "sha2",
+]
 
 [[package]]
 name = "minimal-lexical"

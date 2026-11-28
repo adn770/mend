@@ -9,9 +9,11 @@
 //! When the owner and group cannot be given to the temporary file, the target is rewritten in
 //! place instead, keeping its owner, group and hard links (D063).
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -171,18 +173,63 @@ fn write_atomically(target: &Path, bytes: &[u8], io: &dyn SaveIo) -> Result<(), 
     let staged = stage(&mut temp, &temp_path, bytes, &original, io);
     drop(temp);
     match staged {
-        Ok(Staged::Ready) => {
-            fs::rename(&temp_path, target).map_err(|e| remove_temp(&temp_path, e))?;
-            // The target already holds the new bytes; a failure here means the new name may not
-            // survive a crash, and is reported as a failed save so the buffer stays unsaved.
-            io.sync_dir(target.parent().unwrap_or(Path::new(".")))
-                .map_err(|e| write_error(e, None))
-        }
+        Ok(Staged::Ready) => rename_into_place(&temp_path, target, io),
         Ok(Staged::OwnerRefused) => match fs::remove_file(&temp_path) {
             Ok(()) => write_in_place(target, bytes).map_err(|e| write_error(e, None)),
             Err(e) => Err(write_error(e, Some(&temp_path))),
         },
         Err(e) => Err(remove_temp(&temp_path, e)),
+    }
+}
+
+/// Replaces `target`, which need not exist, with `bytes` through a temporary file in its directory
+/// renamed over it, leaving a file with mode `0600` whatever the umask (D044).
+pub(super) fn write_private_atomically(
+    target: &Path,
+    bytes: &[u8],
+    io: &dyn SaveIo,
+) -> Result<(), SaveError> {
+    let (temp_path, mut temp) = create_temp(target).map_err(|e| write_error(e, None))?;
+    let staged = io
+        .write_temp(&mut temp, bytes)
+        .and_then(|()| temp.sync_all())
+        .and_then(|()| fs::set_permissions(&temp_path, fs::Permissions::from_mode(0o600)));
+    drop(temp);
+    staged.map_err(|e| remove_temp(&temp_path, e))?;
+    rename_into_place(&temp_path, target, io)
+}
+
+/// Renames the staged temporary file over `target` and syncs its directory.
+fn rename_into_place(temp_path: &Path, target: &Path, io: &dyn SaveIo) -> Result<(), SaveError> {
+    fs::rename(temp_path, target).map_err(|e| remove_temp(temp_path, e))?;
+    // The target already holds the new bytes; a failure here means the new name may not survive
+    // a crash, and is reported as a failed write so the caller does not count it as done.
+    io.sync_dir(target.parent().unwrap_or(Path::new(".")))
+        .map_err(|e| write_error(e, None))
+}
+
+/// Whether `name` is the name [`create_temp`] gives a temporary file
+/// (`.<name>.mend-save-<pid>-<n>.tmp`), so a write interrupted before its rename can be told
+/// apart from a real file.
+pub(super) fn is_temp_name(name: &OsStr) -> bool {
+    let Some(rest) = name
+        .as_bytes()
+        .strip_prefix(b".")
+        .and_then(|r| r.strip_suffix(b".tmp"))
+    else {
+        return false;
+    };
+    const MARK: &[u8] = b".mend-save-";
+    let Some(at) = rest.windows(MARK.len()).rposition(|w| w == MARK) else {
+        return false;
+    };
+    let digits = |s: &[u8]| !s.is_empty() && s.iter().all(u8::is_ascii_digit);
+    match rest[at + MARK.len()..]
+        .split(|&b| b == b'-')
+        .collect::<Vec<_>>()[..]
+    {
+        [pid, n] => digits(pid) && digits(n),
+        _ => false,
     }
 }
 
