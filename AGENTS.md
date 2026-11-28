@@ -128,8 +128,11 @@ Each story ends as **two commits**, made by the committer after review.
 
 1. **Red commit**: only the test files and the `todo!` signatures they need. Before
    committing, check that at this commit the story's tests compile and fail: create a temporary
-   worktree of the red commit under `debug/` (`git worktree add debug/verify-S### <commit>`), run
-   the tests there, then remove the worktree. The message ends with the trailer `TDD: red`.
+   worktree of the red commit at `<scratch>/mend/verify-S###`, where `<scratch>` is any folder
+   outside the mend repository (`git worktree add <scratch>/mend/verify-S### <commit>`), with a
+   symlink `<scratch>/mend/edtui` to the edtui fork so the worktree's `../edtui` path dependency
+   resolves, run the tests there, then remove the worktree and the symlink. The message ends
+   with the trailer `TDD: red`.
 2. **Green commit**: the implementation; with it the whole suite passes, clippy and fmt are
    clean. The message ends with the trailer `TDD: green`.
 
