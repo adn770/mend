@@ -155,6 +155,20 @@ impl TestRepo {
     pub fn git(&self, args: &[&str]) -> Vec<u8> {
         git_in(&self.root, args)
     }
+
+    /// Stages every change, new files included, and commits it.
+    // s011 includes this module without allowing dead code and does not use it.
+    #[allow(dead_code)]
+    pub fn commit_all(&self, message: &str) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "-m", message]);
+    }
+
+    /// A runner working in the repository root.
+    #[allow(dead_code)]
+    pub fn runner(&self) -> mend_core::git::GitRunner {
+        mend_core::git::GitRunner::new(&self.root)
+    }
 }
 
 /// Runs plain `git` in `dir` (no runner), asserting success; returns standard output.

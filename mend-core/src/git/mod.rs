@@ -1,7 +1,9 @@
 //! Running the `git` command: fixed global options, environment, cancellation, typed errors,
-//! repository discovery (D034, D022, D051) and listing the files under review (D064).
+//! repository discovery (D034, D022, D051), listing the files under review (D064), reading
+//! their content, and the unmerged files with their versions and conflict labels (D042).
 
 mod base;
+mod conflict;
 mod content;
 mod discover;
 mod list;
@@ -12,6 +14,10 @@ use std::io;
 use std::process::ExitStatus;
 
 pub use base::{ResolvedBase, resolve_base};
+pub use conflict::{
+    ConflictLabels, ConflictSide, ConflictVersion, Operation, UnmergedFile, conflict_labels,
+    detect_operation, list_unmerged, parse_unmerged, read_conflict_version,
+};
 pub use content::{
     ContentSource, SideContent, SideKind, SubmoduleSummary, read_blob, read_index_blob, read_side,
     read_submodule_summary, read_working_tree_symlink,
