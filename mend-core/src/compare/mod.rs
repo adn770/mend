@@ -2,12 +2,18 @@
 //! bands and the take and put actions (D026, D046).
 
 mod bands;
+mod conflicts;
 mod lines;
 mod navigate;
 mod sync;
 mod words;
 
 pub use bands::{BandCell, BandGeometry, CellFill, band_geometry};
+pub use conflicts::{
+    ConflictBlock, ConflictCounter, ConflictNavigation, ConflictStay, LineRole, Section,
+    conflict_counter, conflict_line_roles, conflicts_remain_message, find_conflicts, is_resolved,
+    next_conflict, previous_conflict, take_both,
+};
 pub use lines::{Change, ChangeKind, LineDiff, Segment, Side, diff_lines};
 pub use navigate::{
     ChangeCounter, Navigation, Refusal, Replacement, RightSide, Stay, change_counter, next_change,
