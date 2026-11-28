@@ -2,6 +2,7 @@
 //! repository discovery (D034, D022, D051) and listing the files under review (D064).
 
 mod base;
+mod content;
 mod discover;
 mod list;
 mod runner;
@@ -11,6 +12,7 @@ use std::io;
 use std::process::ExitStatus;
 
 pub use base::{ResolvedBase, resolve_base};
+pub use content::{SubmoduleSummary, read_blob, read_index_blob, read_submodule_summary};
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
