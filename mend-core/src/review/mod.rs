@@ -4,6 +4,7 @@
 mod decode;
 mod disk;
 mod indent;
+mod kind;
 mod model;
 mod no_index;
 mod recovery;
@@ -19,6 +20,11 @@ pub use disk::{
 pub use indent::{
     DEFAULT_INDENT, DEFAULT_INDENT_WIDTH, DEFAULT_TAB_WIDTH, Indent, IndentSetting, IndentSettings,
     IndentStyle, detect_indent,
+};
+pub use kind::{
+    ClassifiedEntry, EntryFacts, EntryKind, IMMEDIATE_REDIFF_BYTES, LONG_LINE_CHARS, ModeChange,
+    REDIFF_DELAY, RediffTiming, SideFacts, VERY_LARGE_BYTES, WORD_PASS_MAX_WORDS, classify,
+    longest_line_chars, rediff_timing, skip_word_pass, working_tree_size,
 };
 pub use model::{EntryStatus, ReviewEntry, ReviewModel};
 pub use no_index::{NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, load_no_index};

@@ -168,6 +168,20 @@ pub fn read_side(
     Ok(SideContent { bytes, kind })
 }
 
+/// Reads the stored size in bytes of one side with `git cat-file -s`, without reading its content
+/// or applying any filter (D052, D063); `None` for a side that does not exist, including the
+/// all-zero id.
+///
+/// `ContentSource::Revision` must hold a full id, as for [`read_blob`].
+pub fn read_size(
+    runner: &GitRunner,
+    path: &Path,
+    source: ContentSource<'_>,
+) -> Result<Option<u64>, GitError> {
+    let _ = (runner, path, source);
+    todo!("S024")
+}
+
 /// Runs `git cat-file <options> <operands>`.
 fn cat_file<const N: usize>(
     runner: &GitRunner,

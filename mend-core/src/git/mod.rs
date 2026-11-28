@@ -21,7 +21,7 @@ pub use conflict::{
 };
 pub use content::{
     ContentSource, SideContent, SideKind, SubmoduleSummary, read_blob, read_index_blob, read_side,
-    read_submodule_summary, read_working_tree_symlink,
+    read_size, read_submodule_summary, read_working_tree_symlink,
 };
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
