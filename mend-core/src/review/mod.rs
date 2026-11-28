@@ -3,6 +3,7 @@
 
 mod decode;
 mod disk;
+mod model;
 mod recovery;
 mod save;
 
@@ -13,6 +14,7 @@ pub use disk::{
     CheckMoment, DiskCheck, DiskDecision, DiskFile, DiskReport, DiskStamp, MessageLevel,
     ReloadPosition, StatusMessage, reload_position,
 };
+pub use model::{EntryStatus, ReviewEntry, ReviewModel};
 pub use recovery::{
     RecoveredFile, RecoveryError, RecoveryListing, RecoveryStore, UnreadableCopy,
     recovered_message, recovery_dir_name, recovery_root,
