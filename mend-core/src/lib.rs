@@ -2,3 +2,4 @@
 //! edtui so it can be tested without one (D027).
 
 pub mod git;
+pub mod review;
