@@ -13,7 +13,7 @@ and restore files safely, all proven by tests.
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S011](S011.md) | git runner: options, environment, timeout, typed errors, repository discovery | S001 | todo |
+| [S011](S011.md) | git runner: options, environment, timeout, typed errors, repository discovery | S001 | done |
 | [S012](S012.md) | Listing the review: `diff --raw`, renames, modes, pathspecs, untracked, binary | S011 | todo |
 | [S013](S013.md) | Resolving the left side: `--base`, `--merge-base`, empty tree | S011 | todo |
 | [S014](S014.md) | Reading contents: filtered blobs, symlink targets, submodule summaries | S011 | todo |
