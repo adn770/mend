@@ -7,6 +7,7 @@ mod conflict;
 mod content;
 mod discover;
 mod list;
+mod restore;
 mod runner;
 
 use std::fmt;
@@ -24,6 +25,7 @@ pub use content::{
 };
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
+pub use restore::{RestoreError, restore_deleted};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
 
 /// Why a git call failed.

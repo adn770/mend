@@ -199,7 +199,8 @@ pub fn git_in(dir: &Path, args: &[&str]) -> Vec<u8> {
 ///   when `LC_ALL` is `C` and the file `stderr-c` exists, it writes that file instead;
 /// - `stdin`: copies its standard input to the file `stdin`, prints `fake-output` and exits 0.
 ///
-/// Every call also appends a line `LC_ALL=<value or unset>|<arguments>` to `calls`.
+/// Every call also appends a line `LC_ALL=<value or unset>|<arguments>` to `calls`, and writes
+/// the directory it runs in to `cwd`.
 pub struct FakeGit {
     _tmp: TempDir,
     pub dir: PathBuf,
@@ -219,6 +220,7 @@ impl FakeGit {
 d="$MEND_FAKE_DIR"
 printf '%s\n' "$@" > "$d/args"
 /usr/bin/env > "$d/env"
+/bin/pwd -P > "$d/cwd"
 printf 'LC_ALL=%s|%s\n' "${LC_ALL-unset}" "$*" >> "$d/calls"
 if [ -e "$d/fail" ]; then
   if [ "${LC_ALL-}" = C ] && [ -e "$d/stderr-c" ]; then /bin/cat "$d/stderr-c" >&2
@@ -307,6 +309,17 @@ printf 'fake-output'
             .lines()
             .map(str::to_string)
             .collect()
+    }
+
+    /// The directory the fake last ran in, with symbolic links resolved.
+    // s011 includes this module without allowing dead code and does not use it.
+    #[allow(dead_code)]
+    pub fn cwd(&self) -> PathBuf {
+        PathBuf::from(
+            fs::read_to_string(self.dir.join("cwd"))
+                .expect("fake git was not run")
+                .trim_end_matches('\n'),
+        )
     }
 
     /// The value of environment variable `key` as the fake saw it, if set.
