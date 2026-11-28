@@ -67,7 +67,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D031](D031.md) | Keymap overrides and the remaining settings | Accepted |
 | [D032](D032.md) | Testing in three layers, with screen snapshots | Accepted |
 | [D033](D033.md) | edtui fork scope, revised after prototyping | Accepted |
-| [D034](D034.md) | git command usage, revised after prototyping | Accepted |
+| [D034](D034.md) | git command usage, revised after prototyping | Accepted, amended by D064 |
 | [D035](D035.md) | Gutter width is configurable, adaptive by default | Accepted |
 | [D036](D036.md) | Review keys revised for laptop keyboards | Accepted |
 | [D037](D037.md) | Basic mouse support | Accepted |
@@ -97,3 +97,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D061](D061.md) | Start-up state, line numbers, status-line layout, details | Accepted |
 | [D062](D062.md) | Implementation process: fork workflow, TDD pipeline, commits | Accepted |
 | [D063](D063.md) | Details settled while writing the implementation stories | Accepted |
+| [D064](D064.md) | Changed files are listed with `git diff-index`, which never writes the index | Accepted |

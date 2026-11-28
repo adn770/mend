@@ -370,7 +370,8 @@ dependency until its changes are released upstream ([D033]).
 
 mend talks to git by running the `git` command and parsing its machine-readable output, so
 renames, attributes, configuration and path arguments behave exactly as in git ([D034]). The
-files under review come from `git diff -z --raw` (and `--numstat` for binary files),
+files under review come from `git diff-index -z --raw --numstat`, which never writes the index
+([D064]),
 untracked files from `git ls-files`. Each file's content from a revision or the index is read
 when the file is first shown, with `git cat-file --filters`, so it is in the same form as the
 working-tree file. In a repository without commits the base is the empty tree. git runs with
@@ -519,6 +520,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D061] | Start-up state, line numbers, status-line layout, details |
 | [D062] | Implementation process: fork workflow, TDD pipeline, commits |
 | [D063] | Details settled while writing the implementation stories |
+| [D064] | Changed files are listed with `git diff-index`, which never writes the index |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -583,4 +585,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D061]: decisions/D061.md
 [D062]: decisions/D062.md
 [D063]: decisions/D063.md
+[D064]: decisions/D064.md
 [edtui]: https://github.com/preiter93/edtui
