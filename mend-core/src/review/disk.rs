@@ -2,7 +2,8 @@
 //! what to do about them (D018, D058, D063). Story S019: only the decisions are returned; the
 //! prompts, the refresh of the list and the cursor handling are other stories.
 
-use std::io;
+use std::fs;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -117,44 +118,205 @@ pub fn reload_position(
     first_visible_line: usize,
     new_line_count: usize,
 ) -> ReloadPosition {
-    todo!("S019")
+    let last_line = new_line_count.max(1);
+    ReloadPosition {
+        cursor_line: cursor_line.clamp(1, last_line),
+        first_visible_line: first_visible_line.clamp(1, last_line),
+    }
+}
+
+/// A difference on disk already reported for a file with unsaved edits, kept so its message is
+/// given once per detection while its title note lasts (D063).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Detected {
+    Changed,
+    Deleted,
+}
+
+/// What [`DiskFile::inspect`] found; unlike [`DiskCheck`], different bytes come with the stamp
+/// of the version they were read from.
+enum Inspection {
+    Unchanged,
+    Changed { stamp: DiskStamp, bytes: Vec<u8> },
+    Deleted,
+    Unreadable { reason: String },
 }
 
 /// A working-tree file with the stamp and bytes of when mend last read or wrote it.
 #[derive(Debug)]
 pub struct DiskFile {
-    #[allow(dead_code)]
     root: PathBuf,
+    path: PathBuf,
+    stamp: DiskStamp,
+    bytes: Vec<u8>,
+    detected: Option<Detected>,
 }
 
 impl DiskFile {
     /// Reads `root/path` and records its stamp and bytes.
-    pub fn read(_root: &Path, _path: &Path) -> io::Result<DiskFile> {
-        todo!("S019")
+    ///
+    /// It does not reuse [`read_working_tree_file`](super::read_working_tree_file): the stamp must
+    /// come from the opened file, so that it describes the same version as the bytes.
+    pub fn read(root: &Path, path: &Path) -> io::Result<DiskFile> {
+        let full = root.join(path);
+        let (stamp, bytes) = read_with_stamp(&full)?;
+        Ok(DiskFile {
+            root: root.to_path_buf(),
+            path: path.to_path_buf(),
+            stamp,
+            bytes,
+            detected: None,
+        })
     }
 
     /// Records that mend wrote `bytes` to the file: its stamp is taken now.
-    pub fn record_write(&mut self, _bytes: &[u8]) -> io::Result<()> {
-        todo!("S019")
+    pub fn record_write(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.stamp = stamp_of(&fs::metadata(self.full_path())?)?;
+        self.bytes = bytes.to_vec();
+        self.detected = None;
+        Ok(())
     }
 
     /// The recorded stamp.
     pub fn stamp(&self) -> DiskStamp {
-        todo!("S019")
+        self.stamp
     }
 
     /// Compares the file on disk with what was last read or written (D058).
+    ///
+    /// The file is read only when its stamp differs from the recorded one. Identical bytes under
+    /// a new stamp record that stamp; different bytes leave the recorded state as it was.
     pub fn check(&mut self) -> DiskCheck {
-        todo!("S019")
+        match self.inspect() {
+            Inspection::Unchanged => DiskCheck::Unchanged,
+            Inspection::Changed { bytes, .. } => DiskCheck::Changed { bytes },
+            Inspection::Deleted => DiskCheck::Deleted,
+            Inspection::Unreadable { reason } => DiskCheck::Unreadable { reason },
+        }
+    }
+
+    /// The check, keeping the stamp of the version whose bytes differ.
+    fn inspect(&mut self) -> Inspection {
+        let full = self.full_path();
+        let stamp = match fs::metadata(&full).and_then(|m| stamp_of(&m)) {
+            Ok(stamp) => stamp,
+            Err(e) => return missing_or_unreadable(&e),
+        };
+        if stamp == self.stamp {
+            return Inspection::Unchanged;
+        }
+        match read_with_stamp(&full) {
+            Ok((stamp, bytes)) if bytes == self.bytes => {
+                self.stamp = stamp;
+                Inspection::Unchanged
+            }
+            Ok((stamp, bytes)) => Inspection::Changed { stamp, bytes },
+            Err(e) => missing_or_unreadable(&e),
+        }
     }
 
     /// Checks the file and says what to do, given whether the buffer has unsaved edits (D018).
-    pub fn decide(&mut self, _moment: CheckMoment, _unsaved_edits: bool) -> DiskReport {
-        todo!("S019")
+    ///
+    /// A silent reload records the new stamp and bytes as the last ones mend read. A file deleted
+    /// on disk without unsaved edits gives `Proceed` with no message: the refresh deals with it
+    /// like any other change (D063, S053).
+    pub fn decide(&mut self, moment: CheckMoment, unsaved_edits: bool) -> DiskReport {
+        match self.inspect() {
+            Inspection::Unreadable { reason } => {
+                let text = format!("cannot read {}: {reason}", self.path.display());
+                report(DiskDecision::Proceed, Some(error(text)))
+            }
+            Inspection::Deleted if unsaved_edits => self.differs(Detected::Deleted, moment),
+            Inspection::Unchanged | Inspection::Deleted => {
+                self.detected = None;
+                report(DiskDecision::Proceed, None)
+            }
+            Inspection::Changed { stamp, bytes } if !unsaved_edits => {
+                self.reload_silently(stamp, bytes)
+            }
+            Inspection::Changed { .. } => self.differs(Detected::Changed, moment),
+        }
     }
 
     /// The pane-title note `changed on disk` while a file with unsaved edits differs on disk.
     pub fn title_note(&self) -> Option<&'static str> {
-        todo!("S019")
+        (self.detected == Some(Detected::Changed)).then_some("changed on disk")
+    }
+
+    fn full_path(&self) -> PathBuf {
+        self.root.join(&self.path)
+    }
+
+    fn reload_silently(&mut self, stamp: DiskStamp, bytes: Vec<u8>) -> DiskReport {
+        self.stamp = stamp;
+        self.bytes.clone_from(&bytes);
+        self.detected = None;
+        let message = StatusMessage {
+            level: MessageLevel::Info,
+            text: format!("reloaded {}", self.path.display()),
+        };
+        report(
+            DiskDecision::ReloadSilently {
+                bytes,
+                stamp,
+                message,
+            },
+            None,
+        )
+    }
+
+    /// A file with unsaved edits differs on disk: warn when shown, ask before saving, and give
+    /// the message only on a new detection.
+    fn differs(&mut self, detected: Detected, moment: CheckMoment) -> DiskReport {
+        let message = (self.detected != Some(detected)).then(|| {
+            let path = self.path.display();
+            error(match detected {
+                Detected::Changed => format!("{path} changed on disk"),
+                Detected::Deleted => format!("{path} was deleted on disk"),
+            })
+        });
+        self.detected = Some(detected);
+        let decision = match moment {
+            CheckMoment::Shown => DiskDecision::WarnChangedOnDisk,
+            CheckMoment::BeforeSave => DiskDecision::AskOverwriteReloadCancel,
+        };
+        report(decision, message)
+    }
+}
+
+fn report(decision: DiskDecision, message: Option<StatusMessage>) -> DiskReport {
+    DiskReport { decision, message }
+}
+
+fn error(text: String) -> StatusMessage {
+    StatusMessage {
+        level: MessageLevel::Error,
+        text,
+    }
+}
+
+fn stamp_of(metadata: &fs::Metadata) -> io::Result<DiskStamp> {
+    Ok(DiskStamp {
+        modified: metadata.modified()?,
+        size: metadata.len(),
+    })
+}
+
+/// Reads a file with the stamp of the opened file, so both describe the same version.
+fn read_with_stamp(path: &Path) -> io::Result<(DiskStamp, Vec<u8>)> {
+    let mut file = fs::File::open(path)?;
+    let stamp = stamp_of(&file.metadata()?)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok((stamp, bytes))
+}
+
+fn missing_or_unreadable(e: &io::Error) -> Inspection {
+    if e.kind() == io::ErrorKind::NotFound {
+        Inspection::Deleted
+    } else {
+        Inspection::Unreadable {
+            reason: e.to_string(),
+        }
     }
 }
