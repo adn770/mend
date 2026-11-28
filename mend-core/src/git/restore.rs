@@ -1,9 +1,10 @@
 //! Restoring a deleted file from the comparison's left side (D041).
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::Path;
 
-use super::{ChangedFile, GitError, GitRunner};
+use super::{ChangeStatus, ChangedFile, GitError, GitRunner};
 
 /// Why a file was not restored.
 #[derive(Debug)]
@@ -49,11 +50,31 @@ impl std::error::Error for RestoreError {
 /// [`RestoreError::NotDeleted`] when the entry's status is not deleted; both are returned before
 /// any git process starts. [`RestoreError::Git`] carries git's own error when the restore fails.
 pub fn restore_deleted(
-    _runner: &GitRunner,
-    _root: &Path,
-    _base: &str,
-    _staged: bool,
-    _entry: &ChangedFile,
+    runner: &GitRunner,
+    root: &Path,
+    base: &str,
+    staged: bool,
+    entry: &ChangedFile,
 ) -> Result<(), RestoreError> {
-    todo!("S016")
+    // Both refusals come before any process starts; `--staged` first (D006, D061).
+    if staged {
+        return Err(RestoreError::Staged);
+    }
+    if entry.status != ChangeStatus::Deleted {
+        return Err(RestoreError::NotDeleted);
+    }
+    let source = format!("--source={base}");
+    let args: [&OsStr; 6] = [
+        OsStr::new("--literal-pathspecs"),
+        OsStr::new("restore"),
+        OsStr::new(&source),
+        OsStr::new("--worktree"),
+        OsStr::new("--"),
+        entry.path.as_os_str(),
+    ];
+    runner
+        .in_dir(root)
+        .run(args)
+        .map(drop)
+        .map_err(RestoreError::Git)
 }
