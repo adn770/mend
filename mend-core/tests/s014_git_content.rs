@@ -25,18 +25,9 @@ fn text(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).expect("utf-8").trim().to_string()
 }
 
-fn runner(repo: &TestRepo) -> GitRunner {
-    GitRunner::new(&repo.root)
-}
-
 /// The full id of `rev` in `repo`, from git itself.
 fn id(repo: &TestRepo, rev: &str) -> String {
     text(repo.git(&["rev-parse", rev]))
-}
-
-fn commit_all(repo: &TestRepo, message: &str) {
-    repo.git(&["add", "-A"]);
-    repo.git(&["commit", "-q", "-m", message]);
 }
 
 /// A repository whose `crlf.txt` is committed as `one\ntwo\n` under `eol=crlf`.
@@ -44,7 +35,7 @@ fn crlf_repo() -> TestRepo {
     let repo = TestRepo::new("crlf");
     repo.write(".gitattributes", b"crlf.txt text eol=crlf\n");
     repo.write("crlf.txt", b"one\ntwo\n");
-    commit_all(&repo, "crlf");
+    repo.commit_all("crlf");
     repo
 }
 
@@ -55,7 +46,7 @@ fn smudge_repo() -> TestRepo {
     repo.git(&["config", "filter.up.smudge", "tr a-z A-Z"]);
     repo.write(".gitattributes", b"*.up filter=up\n");
     repo.write("f.up", b"hello");
-    commit_all(&repo, "smudge");
+    repo.commit_all("smudge");
     repo
 }
 
@@ -99,7 +90,7 @@ fn commit_in(dir: &Path, content: &str) -> String {
 }
 
 fn summary(repo: &TestRepo, base: &str, cached: bool) -> SubmoduleSummary {
-    read_submodule_summary(&runner(repo), Path::new("sub"), base, cached).expect("summary")
+    read_submodule_summary(&repo.runner(), Path::new("sub"), base, cached).expect("summary")
 }
 
 // ---- AC1 ----
@@ -111,7 +102,7 @@ fn ac1_revision_blob_is_in_working_tree_form() {
     let blob = id(&repo, "HEAD:crlf.txt");
     // Plain `cat-file -p` still gives the stored text.
     assert_eq!(repo.git(&["cat-file", "-p", &blob]), b"one\ntwo\n");
-    let bytes = read_blob(&runner(&repo), Path::new("crlf.txt"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("crlf.txt"), &blob).expect("read");
     assert_eq!(bytes, b"one\r\ntwo\r\n");
 }
 
@@ -139,9 +130,9 @@ fn ac1_without_attributes_the_bytes_are_unchanged() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("plain");
     repo.write("plain.txt", b"one\r\ntwo\nthree");
-    commit_all(&repo, "plain");
+    repo.commit_all("plain");
     let blob = id(&repo, "HEAD:plain.txt");
-    let bytes = read_blob(&runner(&repo), Path::new("plain.txt"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("plain.txt"), &blob).expect("read");
     assert_eq!(bytes, b"one\r\ntwo\nthree");
 }
 
@@ -153,7 +144,7 @@ fn ac2_smudge_filter_is_applied() {
     let repo = smudge_repo();
     let blob = id(&repo, "HEAD:f.up");
     assert_eq!(repo.git(&["cat-file", "-p", &blob]), b"hello");
-    let bytes = read_blob(&runner(&repo), Path::new("f.up"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("f.up"), &blob).expect("read");
     assert_eq!(bytes, b"HELLO");
 }
 
@@ -163,7 +154,7 @@ fn ac2_smudge_filter_is_applied_to_the_index_too() {
     let repo = smudge_repo();
     repo.write("f.up", b"staged");
     repo.git(&["add", "f.up"]);
-    let bytes = read_index_blob(&runner(&repo), Path::new("f.up")).expect("read");
+    let bytes = read_index_blob(&repo.runner(), Path::new("f.up")).expect("read");
     assert_eq!(bytes, b"STAGED");
 }
 
@@ -174,12 +165,12 @@ fn ac3_index_differs_from_head_when_staged_content_differs() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("staged");
     repo.write("s.txt", b"old\n");
-    commit_all(&repo, "s");
+    repo.commit_all("s");
     let head_blob = id(&repo, "HEAD:s.txt");
     repo.write("s.txt", b"new\n");
     repo.git(&["add", "s.txt"]);
     repo.write("s.txt", b"worktree\n");
-    let runner = runner(&repo);
+    let runner = repo.runner();
     let staged = read_index_blob(&runner, Path::new("s.txt")).expect("index");
     let head = read_blob(&runner, Path::new("s.txt"), &head_blob).expect("head");
     assert_eq!(staged, b"new\n");
@@ -192,7 +183,7 @@ fn ac3_index_is_in_working_tree_form_like_git() {
     let repo = crlf_repo();
     repo.write("crlf.txt", b"three\nfour\n");
     repo.git(&["add", "crlf.txt"]);
-    let staged = read_index_blob(&runner(&repo), Path::new("crlf.txt")).expect("index");
+    let staged = read_index_blob(&repo.runner(), Path::new("crlf.txt")).expect("index");
     assert_eq!(staged, b"three\r\nfour\r\n");
     assert_eq!(staged, repo.git(&["cat-file", "--filters", ":crlf.txt"]));
 }
@@ -218,7 +209,7 @@ fn ac3_runs_cat_file_with_filters_on_the_index_entry() {
 fn ac4_zero_id_reads_as_empty_without_error() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("zero");
-    let bytes = read_blob(&runner(&repo), Path::new("added.txt"), ZERO_ID).expect("no error");
+    let bytes = read_blob(&repo.runner(), Path::new("added.txt"), ZERO_ID).expect("no error");
     assert!(bytes.is_empty());
 }
 
@@ -258,7 +249,7 @@ fn ac4_absent_sides_are_empty_and_run_no_git() {
 fn ac5_missing_object_is_a_typed_error_with_git_message() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("missing");
-    let err = read_blob(&runner(&repo), Path::new("README"), MISSING_ID).expect_err("must fail");
+    let err = read_blob(&repo.runner(), Path::new("README"), MISSING_ID).expect_err("must fail");
     match &err {
         GitError::Failed { stderr, .. } => assert!(!stderr.is_empty()),
         other => panic!("expected Failed, got {other:?}"),
@@ -270,7 +261,7 @@ fn ac5_missing_object_is_a_typed_error_with_git_message() {
 fn ac5_path_missing_from_the_index_is_a_typed_error() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("nopath");
-    let err = read_index_blob(&runner(&repo), Path::new("nope")).expect_err("must fail");
+    let err = read_index_blob(&repo.runner(), Path::new("nope")).expect_err("must fail");
     assert!(matches!(err, GitError::Failed { .. }), "{err:?}");
     assert!(err.to_string().contains("nope"), "{err}");
 }
@@ -306,7 +297,7 @@ fn link_repo() -> TestRepo {
     let repo = TestRepo::new("link");
     repo.write("run.sh", b"#!/bin/sh\n");
     symlink("run.sh", repo.root.join("link")).expect("symlink");
-    commit_all(&repo, "link");
+    repo.commit_all("link");
     repo
 }
 
@@ -315,7 +306,7 @@ fn ac6_revision_symlink_is_its_target_without_newline() {
     let _env = TestEnv::new();
     let repo = link_repo();
     let blob = id(&repo, "HEAD:link");
-    let bytes = read_blob(&runner(&repo), Path::new("link"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("link"), &blob).expect("read");
     assert_eq!(bytes, b"run.sh");
 }
 
@@ -326,7 +317,7 @@ fn ac6_index_symlink_is_its_target() {
     fs::remove_file(repo.root.join("link")).expect("remove");
     symlink("other.txt", repo.root.join("link")).expect("symlink");
     repo.git(&["add", "link"]);
-    let bytes = read_index_blob(&runner(&repo), Path::new("link")).expect("read");
+    let bytes = read_index_blob(&repo.runner(), Path::new("link")).expect("read");
     assert_eq!(bytes, b"other.txt");
 }
 
@@ -337,7 +328,7 @@ fn ac6_changed_link_reads_left_from_head_and_right_from_the_link() {
     let blob = id(&repo, "HEAD:link");
     fs::remove_file(repo.root.join("link")).expect("remove");
     symlink("other.txt", repo.root.join("link")).expect("symlink");
-    let runner = runner(&repo);
+    let runner = repo.runner();
     let left = read_side(
         &runner,
         Path::new("link"),
@@ -388,7 +379,7 @@ fn ac7_changed_commit_gives_two_ids_and_not_dirty() {
     let repo = TestRepo::new("sub-changed");
     let tmp = TempDir::new("sub-changed-src");
     let (dir, first) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     let second = commit_in(&dir, "y\n");
     let got = summary(&repo, "HEAD", false);
     assert_eq!(got.old.as_deref(), Some(first.as_str()));
@@ -403,7 +394,7 @@ fn ac7_modified_file_with_the_same_commit_gives_equal_ids_and_dirty() {
     let repo = TestRepo::new("sub-dirty");
     let tmp = TempDir::new("sub-dirty-src");
     let (dir, first) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     fs::write(dir.join("f"), b"edited\n").expect("write");
     let got = summary(&repo, "HEAD", false);
     assert_eq!(got.old.as_deref(), Some(first.as_str()));
@@ -417,7 +408,7 @@ fn ac7_new_commit_and_edit_gives_different_ids_and_dirty() {
     let repo = TestRepo::new("sub-both");
     let tmp = TempDir::new("sub-both-src");
     let (dir, first) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     let second = commit_in(&dir, "y\n");
     fs::write(dir.join("f"), b"edited\n").expect("write");
     let got = summary(&repo, "HEAD", false);
@@ -453,10 +444,10 @@ fn ac8_summary_against_another_resolved_base() {
     let repo = TestRepo::new("sub-bases");
     let tmp = TempDir::new("sub-bases-src");
     let (dir, c1) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "sub at c1");
+    repo.commit_all("sub at c1");
     let earlier = id(&repo, "HEAD");
     let c2 = commit_in(&dir, "y\n");
-    commit_all(&repo, "sub at c2");
+    repo.commit_all("sub at c2");
     let later = id(&repo, "HEAD");
     let c3 = commit_in(&dir, "z\n");
     let against_earlier = summary(&repo, &earlier, false);
@@ -473,7 +464,7 @@ fn ac8_summary_against_the_index_uses_the_staged_commit() {
     let repo = TestRepo::new("sub-cached");
     let tmp = TempDir::new("sub-cached-src");
     let (dir, c1) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "sub at c1");
+    repo.commit_all("sub at c1");
     let c2 = commit_in(&dir, "y\n");
     repo.git(&["add", "sub"]);
     let c3 = commit_in(&dir, "z\n");
@@ -515,7 +506,7 @@ fn ac8_removed_submodule_has_no_new_commit() {
     let repo = TestRepo::new("sub-removed");
     let tmp = TempDir::new("sub-removed-src");
     let (_dir, first) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     repo.git(&["rm", "-q", "-f", "sub"]);
     for cached in [true, false] {
         let got = summary(&repo, "HEAD", cached);
@@ -538,9 +529,9 @@ fn ac9_binary_revision_content_is_returned_unchanged() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("png");
     repo.write("pic.png", PNG);
-    commit_all(&repo, "png");
+    repo.commit_all("png");
     let blob = id(&repo, "HEAD:pic.png");
-    let bytes = read_blob(&runner(&repo), Path::new("pic.png"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("pic.png"), &blob).expect("read");
     assert_eq!(bytes, PNG);
 }
 
@@ -550,7 +541,7 @@ fn ac9_binary_index_content_is_returned_unchanged() {
     let repo = TestRepo::new("png-index");
     repo.write("nul.bin", b"a\0b\r\nc\0");
     repo.git(&["add", "nul.bin"]);
-    let bytes = read_index_blob(&runner(&repo), Path::new("nul.bin")).expect("read");
+    let bytes = read_index_blob(&repo.runner(), Path::new("nul.bin")).expect("read");
     assert_eq!(bytes, b"a\0b\r\nc\0");
 }
 
@@ -560,9 +551,9 @@ fn ac9_large_binary_is_not_limited() {
     let repo = TestRepo::new("png-large");
     let big: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
     repo.write("big.bin", &big);
-    commit_all(&repo, "big");
+    repo.commit_all("big");
     let blob = id(&repo, "HEAD:big.bin");
-    let bytes = read_blob(&runner(&repo), Path::new("big.bin"), &blob).expect("read");
+    let bytes = read_blob(&repo.runner(), Path::new("big.bin"), &blob).expect("read");
     assert_eq!(bytes.len(), big.len());
     assert!(bytes == big);
 }
@@ -610,7 +601,7 @@ fn ac10_a_side_read_runs_one_command_and_a_link_read_runs_none() {
 fn file_repo() -> TestRepo {
     let repo = TestRepo::new("file-to-link");
     repo.write("x", b"text\n");
-    commit_all(&repo, "file");
+    repo.commit_all("file");
     repo
 }
 
@@ -621,7 +612,7 @@ fn ac11_file_to_symlink_reads_each_side_as_what_it_is() {
     let blob = id(&repo, "HEAD:x");
     fs::remove_file(repo.root.join("x")).expect("remove");
     symlink("target.txt", repo.root.join("x")).expect("symlink");
-    let runner = runner(&repo);
+    let runner = repo.runner();
     let left = read_side(
         &runner,
         Path::new("x"),
@@ -642,12 +633,12 @@ fn ac11_symlink_to_file_reads_the_target_then_the_file() {
     let _env = TestEnv::new();
     let repo = TestRepo::new("link-to-file");
     symlink("target.txt", repo.root.join("x")).expect("symlink");
-    commit_all(&repo, "link");
+    repo.commit_all("link");
     let blob = id(&repo, "HEAD:x");
     fs::remove_file(repo.root.join("x")).expect("remove");
     repo.write("x", b"now a file\n");
     repo.git(&["add", "x"]);
-    let runner = runner(&repo);
+    let runner = repo.runner();
     let left = read_side(
         &runner,
         Path::new("x"),
@@ -677,7 +668,7 @@ fn ac11_a_symlink_in_the_index_reads_as_one_line_without_newline() {
     symlink("target.txt", repo.root.join("x")).expect("symlink");
     repo.git(&["add", "x"]);
     let right = read_side(
-        &runner(&repo),
+        &repo.runner(),
         Path::new("x"),
         SideKind::Symlink,
         ContentSource::Index,
@@ -699,7 +690,7 @@ fn ac1_a_revision_symlink_is_not_filtered() {
     repo.write(".gitattributes", b"* filter=up\n");
     let blob = id(&repo, "HEAD:link");
     let side = read_side(
-        &runner(&repo),
+        &repo.runner(),
         Path::new("link"),
         SideKind::Symlink,
         ContentSource::Revision(&blob),
@@ -714,7 +705,7 @@ fn ac3_an_index_path_that_looks_like_a_stage_is_read_as_a_path() {
     let repo = TestRepo::new("stage-like");
     repo.write("1:x", b"staged\n");
     repo.git(&["add", "1:x"]);
-    let bytes = read_index_blob(&runner(&repo), Path::new("1:x")).expect("read");
+    let bytes = read_index_blob(&repo.runner(), Path::new("1:x")).expect("read");
     assert_eq!(bytes, b"staged\n");
 }
 
@@ -742,8 +733,8 @@ fn ac7_an_unchanged_submodule_is_unexpected_output() {
     let repo = TestRepo::new("sub-same");
     let tmp = TempDir::new("sub-same-src");
     add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
-    let err = read_submodule_summary(&runner(&repo), Path::new("sub"), "HEAD", false)
+    repo.commit_all("add sub");
+    let err = read_submodule_summary(&repo.runner(), Path::new("sub"), "HEAD", false)
         .expect_err("must fail");
     assert!(matches!(err, GitError::UnexpectedOutput(_)), "{err:?}");
 }
@@ -754,10 +745,10 @@ fn ac7_the_path_is_literal_not_a_pattern() {
     let repo = TestRepo::new("sub-glob");
     let tmp = TempDir::new("sub-glob-src");
     let (dir, _) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     commit_in(&dir, "y\n");
     // `s?b` names no entry; as a pattern it would match `sub`.
-    let err = read_submodule_summary(&runner(&repo), Path::new("s?b"), "HEAD", false)
+    let err = read_submodule_summary(&repo.runner(), Path::new("s?b"), "HEAD", false)
         .expect_err("must fail");
     assert!(matches!(err, GitError::UnexpectedOutput(_)), "{err:?}");
 }
@@ -768,7 +759,7 @@ fn ac7_ignore_settings_do_not_hide_the_change_or_the_dirty_marker() {
     let repo = TestRepo::new("sub-ignore");
     let tmp = TempDir::new("sub-ignore-src");
     let (dir, first) = add_submodule(&repo, &tmp);
-    commit_all(&repo, "add sub");
+    repo.commit_all("add sub");
     repo.git(&["config", "diff.ignoreSubmodules", "all"]);
     repo.git(&["config", "submodule.sub.ignore", "all"]);
     repo.git(&["config", "-f", ".gitmodules", "submodule.sub.ignore", "all"]);
