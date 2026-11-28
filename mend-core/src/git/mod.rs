@@ -31,6 +31,8 @@ pub enum GitError {
     NotARepository,
     /// The repository has no working tree (bare repository or inside `.git`).
     NoWorkingTree,
+    /// Git's output did not have the expected form; the text says which part.
+    UnexpectedOutput(String),
     /// Another I/O failure while running the command.
     Io(io::Error),
 }
@@ -58,6 +60,7 @@ impl fmt::Display for GitError {
             GitError::NoWorkingTree => {
                 f.write_str("no working tree (bare repository or inside .git)")
             }
+            GitError::UnexpectedOutput(what) => write!(f, "unexpected git output: {what}"),
             GitError::Io(err) => err.fmt(f),
         }
     }

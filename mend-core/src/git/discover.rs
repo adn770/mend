@@ -34,18 +34,23 @@ pub fn discover_repository(dir: &Path) -> Result<PathBuf, GitError> {
     if trim_newline(&inside) != b"true" {
         return Err(GitError::NoWorkingTree);
     }
+    show_toplevel(&runner)
+}
+
+/// The root of the working tree the runner's directory is in, as git prints it.
+pub(super) fn show_toplevel(runner: &GitRunner) -> Result<PathBuf, GitError> {
     let top = runner.run(["rev-parse", "--show-toplevel"])?;
     path_from_bytes(trim_newline(&top))
 }
 
 /// `bytes` without the one newline git ends a line of `rev-parse` output with.
-fn trim_newline(bytes: &[u8]) -> &[u8] {
+pub(super) fn trim_newline(bytes: &[u8]) -> &[u8] {
     bytes.strip_suffix(b"\n").unwrap_or(bytes)
 }
 
 /// The path git printed as `bytes`. On unix any bytes form a path; elsewhere a path must be
 /// UTF-8.
-fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, GitError> {
+pub(super) fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, GitError> {
     #[cfg(unix)]
     {
         use std::ffi::OsStr;

@@ -38,6 +38,14 @@ impl GitRunner {
         Self { timeout, ..self }
     }
 
+    /// The same runner, with its timeout, running commands in `dir` instead.
+    pub(super) fn in_dir(&self, dir: impl Into<PathBuf>) -> Self {
+        Self {
+            dir: dir.into(),
+            timeout: self.timeout,
+        }
+    }
+
     /// Runs `git --no-optional-locks --no-pager <args>` and returns its raw standard output.
     pub fn run<I, S>(&self, args: I) -> Result<Vec<u8>, GitError>
     where
