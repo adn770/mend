@@ -100,7 +100,7 @@ impl LineDiff {
 
 impl Change {
     /// The lines of this change on `side`.
-    fn range(&self, side: Side) -> &Range<usize> {
+    pub(super) fn range(&self, side: Side) -> &Range<usize> {
         match side {
             Side::Left => &self.left,
             Side::Right => &self.right,
