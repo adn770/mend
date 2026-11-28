@@ -1,6 +1,6 @@
 //! Resolving the left side of the comparison to one commit (D005, D034, D047).
 
-use super::discover::object_id;
+use super::discover::{object_id, short_id, verify};
 use super::{GitError, GitRunner};
 
 /// The left side of a review, resolved once; later git calls receive [`ResolvedBase::id`], never
@@ -108,23 +108,6 @@ fn find_merge_base(runner: &GitRunner, rev: &str, commit: &str) -> Result<String
         }
         Err(err) => Err(err),
     }
-}
-
-/// The full id `rev` resolves to, or `None` when git cannot resolve it.
-///
-/// With `--verify -q` git exits with 1 when the name resolves to nothing; other failures (a
-/// broken repository, exit 128) are errors, not an unknown name.
-fn verify(runner: &GitRunner, rev: &str) -> Result<Option<String>, GitError> {
-    match runner.run(["rev-parse", "--verify", "-q", "--end-of-options", rev]) {
-        Ok(out) => object_id(&out).map(Some),
-        Err(GitError::Failed { status, .. }) if status.code() == Some(1) => Ok(None),
-        Err(err) => Err(err),
-    }
-}
-
-/// Git's own abbreviation of `id`, honouring `core.abbrev` (D063).
-fn short_id(runner: &GitRunner, id: &str) -> Result<String, GitError> {
-    object_id(&runner.run(["rev-parse", "--short", id])?)
 }
 
 /// The id of the empty tree in the repository's hash function (D034). Standard input is

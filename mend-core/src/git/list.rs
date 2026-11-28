@@ -145,12 +145,12 @@ fn rename_option(runner: &GitRunner) -> Result<Option<&'static str>, GitError> {
 }
 
 /// A malformed piece of git's output.
-fn malformed(what: &str) -> GitError {
+pub(super) fn malformed(what: &str) -> GitError {
     GitError::UnexpectedOutput(what.to_string())
 }
 
 /// The NUL-terminated fields of git's `-z` output, without the empty field after the last NUL.
-fn nul_fields(out: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(super) fn nul_fields(out: &[u8]) -> impl Iterator<Item = &[u8]> {
     let body = out.strip_suffix(b"\0").unwrap_or(out);
     // Splitting nothing would still give one empty field; empty output has none.
     let body = if body.is_empty() { None } else { Some(body) };
