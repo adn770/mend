@@ -3,4 +3,5 @@
 
 pub mod compare;
 pub mod git;
+pub mod keymap;
 pub mod review;
