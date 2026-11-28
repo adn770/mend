@@ -40,6 +40,13 @@ pub struct Modifiers {
     pub shift: bool,
 }
 
+impl Modifiers {
+    /// The same modifiers with the shift flag set to `shift`.
+    fn with_shift(self, shift: bool) -> Modifiers {
+        Modifiers { shift, ..self }
+    }
+}
+
 /// A key with its modifiers; two events are the same key only if both are equal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KeyEvent {
@@ -61,24 +68,93 @@ pub struct KeyParseError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ErrorKind {
     UnknownModifier,
+    UnknownKey,
+    EmptyKey,
+    EmptySequence,
 }
 
 impl KeyParseError {
+    fn new(kind: ErrorKind, token: &str) -> KeyParseError {
+        KeyParseError {
+            kind,
+            token: token.to_string(),
+        }
+    }
+
     /// The offending token of the notation: an unknown modifier or key name, the whole key when
     /// its key name is missing, or the whole text of an empty sequence or of a sequence with an
     /// empty key.
     pub fn token(&self) -> &str {
-        todo!("S031")
+        &self.token
     }
 }
 
 impl fmt::Display for KeyParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S031")
+        let what = match self.kind {
+            ErrorKind::UnknownModifier => "unknown modifier",
+            ErrorKind::UnknownKey => "unknown key name",
+            ErrorKind::EmptyKey => "missing key name in",
+            ErrorKind::EmptySequence => "empty key sequence",
+        };
+        write!(f, "{what} '{}'", self.token)
     }
 }
 
 impl std::error::Error for KeyParseError {}
+
+/// The keys written by name; every other key is a single character written as itself (D063).
+const NAMED_KEYS: [(&str, KeyCode); 16] = [
+    ("space", KeyCode::Char(' ')),
+    ("plus", KeyCode::Char('+')),
+    ("enter", KeyCode::Enter),
+    ("esc", KeyCode::Esc),
+    ("tab", KeyCode::Tab),
+    ("backspace", KeyCode::Backspace),
+    ("delete", KeyCode::Delete),
+    ("insert", KeyCode::Insert),
+    ("home", KeyCode::Home),
+    ("end", KeyCode::End),
+    ("pageup", KeyCode::PageUp),
+    ("pagedown", KeyCode::PageDown),
+    ("up", KeyCode::Up),
+    ("down", KeyCode::Down),
+    ("left", KeyCode::Left),
+    ("right", KeyCode::Right),
+];
+
+/// The lower-case form of an upper-case letter, if it is one with a single-character lower case.
+fn lower_letter(c: char) -> Option<char> {
+    if !c.is_uppercase() {
+        return None;
+    }
+    let mut lower = c.to_lowercase();
+    match (lower.next(), lower.next()) {
+        (Some(l), None) if l != c => Some(l),
+        _ => None,
+    }
+}
+
+fn parse_key_name(name: &str) -> Option<KeyCode> {
+    if let Some((_, code)) = NAMED_KEYS.iter().find(|(n, _)| *n == name) {
+        return Some(*code);
+    }
+    if let Some(digits) = name.strip_prefix('f')
+        && !digits.starts_with('0')
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && let Ok(n) = digits.parse::<u8>()
+        && (1..=12).contains(&n)
+    {
+        return Some(KeyCode::F(n));
+    }
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c != '+' && !c.is_whitespace() && !c.is_control() => {
+            Some(KeyCode::Char(c))
+        }
+        _ => None,
+    }
+}
 
 impl KeyEvent {
     /// An event for `code` with `modifiers`, taken as given (see [`KeyEvent::normalized`]).
@@ -90,7 +166,24 @@ impl KeyEvent {
     /// joined with `+` to a lower-case key name. A single upper-case letter such as `G` is the
     /// same key as `shift+g` (D031, D063).
     pub fn parse(text: &str) -> Result<KeyEvent, KeyParseError> {
-        todo!("S031")
+        let mut parts: Vec<&str> = text.split('+').collect();
+        let name = parts.pop().unwrap_or_default();
+        let mut modifiers = Modifiers::default();
+        for part in parts {
+            match part {
+                "ctrl" => modifiers.ctrl = true,
+                "alt" => modifiers.alt = true,
+                "shift" => modifiers.shift = true,
+                "" => return Err(KeyParseError::new(ErrorKind::EmptyKey, text)),
+                _ => return Err(KeyParseError::new(ErrorKind::UnknownModifier, part)),
+            }
+        }
+        if name.is_empty() {
+            return Err(KeyParseError::new(ErrorKind::EmptyKey, text));
+        }
+        let code =
+            parse_key_name(name).ok_or_else(|| KeyParseError::new(ErrorKind::UnknownKey, name))?;
+        Ok(KeyEvent::new(code, modifiers).fold_capital())
     }
 
     /// The canonical form of an event arriving from a terminal (D063): an upper-case letter
@@ -98,14 +191,61 @@ impl KeyEvent {
     /// a character without case other than space drops the shift flag, since shifted symbols
     /// depend on the keyboard layout. Named keys keep their modifiers exactly.
     pub fn normalized(self) -> KeyEvent {
-        todo!("S031")
+        let event = self.fold_capital();
+        match event.code {
+            KeyCode::Char(c) if c != ' ' && !c.is_lowercase() => KeyEvent {
+                modifiers: event.modifiers.with_shift(false),
+                ..event
+            },
+            _ => event,
+        }
+    }
+
+    /// Writes an upper-case letter as its lower-case letter with shift, so `G` is `shift+g`.
+    fn fold_capital(self) -> KeyEvent {
+        match self.code {
+            KeyCode::Char(c) => match lower_letter(c) {
+                Some(lower) => KeyEvent {
+                    code: KeyCode::Char(lower),
+                    modifiers: self.modifiers.with_shift(true),
+                },
+                None => self,
+            },
+            _ => self,
+        }
     }
 }
 
 impl fmt::Display for KeyEvent {
     /// Prints the notation, modifiers in the order `ctrl`, `alt`, `shift`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S031")
+        let m = self.modifiers;
+        for (on, name) in [(m.ctrl, "ctrl+"), (m.alt, "alt+"), (m.shift, "shift+")] {
+            if on {
+                f.write_str(name)?;
+            }
+        }
+        let name = match self.code {
+            KeyCode::Char(' ') => "space",
+            KeyCode::Char('+') => "plus",
+            KeyCode::Char(c) => return write!(f, "{c}"),
+            KeyCode::F(n) => return write!(f, "f{n}"),
+            KeyCode::Up => "up",
+            KeyCode::Down => "down",
+            KeyCode::Left => "left",
+            KeyCode::Right => "right",
+            KeyCode::Home => "home",
+            KeyCode::End => "end",
+            KeyCode::PageUp => "pageup",
+            KeyCode::PageDown => "pagedown",
+            KeyCode::Enter => "enter",
+            KeyCode::Esc => "esc",
+            KeyCode::Tab => "tab",
+            KeyCode::Backspace => "backspace",
+            KeyCode::Delete => "delete",
+            KeyCode::Insert => "insert",
+        };
+        f.write_str(name)
     }
 }
 
@@ -113,18 +253,36 @@ impl KeySequence {
     /// Parses keys separated by single spaces, such as `ctrl+w l` (D031). A leading, trailing
     /// or doubled space leaves an empty key, an error that names the whole text.
     pub fn parse(text: &str) -> Result<KeySequence, KeyParseError> {
-        todo!("S031")
+        if text.trim().is_empty() {
+            return Err(KeyParseError::new(ErrorKind::EmptySequence, text));
+        }
+        text.split(' ')
+            .map(|key| {
+                if key.is_empty() {
+                    Err(KeyParseError::new(ErrorKind::EmptyKey, text))
+                } else {
+                    KeyEvent::parse(key)
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(KeySequence)
     }
 
     /// The keys of the sequence, in order.
     pub fn events(&self) -> &[KeyEvent] {
-        todo!("S031")
+        &self.0
     }
 }
 
 impl fmt::Display for KeySequence {
     /// Prints the keys in notation, separated by spaces.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S031")
+        for (i, event) in self.0.iter().enumerate() {
+            if i > 0 {
+                f.write_str(" ")?;
+            }
+            write!(f, "{event}")?;
+        }
+        Ok(())
     }
 }
