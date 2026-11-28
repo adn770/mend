@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::content::{ContentSource, SideKind, read_side};
+use super::content::{ContentSource, SideKind, is_submodule_mode, read_side};
 use super::discover::{hex_id, path_from_bytes, short_id, show_toplevel, trim_newline, verify};
 use super::list::{malformed, nul_fields};
 use super::{GitError, GitRunner};
@@ -79,7 +79,7 @@ impl UnmergedFile {
         [&self.ancestor, &self.ours, &self.theirs]
             .into_iter()
             .flatten()
-            .any(|v| v.mode & 0o170000 == SUBMODULE_MODE)
+            .any(|v| is_submodule_mode(v.mode))
     }
 
     /// The version on `side`, if it exists.
@@ -91,9 +91,6 @@ impl UnmergedFile {
         }
     }
 }
-
-/// The file type bits of a submodule entry (a gitlink).
-const SUBMODULE_MODE: u32 = 0o160000;
 
 /// The titles of the three versions in the current operation (D042, D063).
 #[derive(Debug, Clone, PartialEq, Eq)]

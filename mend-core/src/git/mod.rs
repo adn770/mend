@@ -20,8 +20,8 @@ pub use conflict::{
     detect_operation, list_unmerged, parse_unmerged, read_conflict_version,
 };
 pub use content::{
-    ContentSource, SideContent, SideKind, SubmoduleSummary, read_blob, read_index_blob, read_side,
-    read_size, read_submodule_summary, read_working_tree_symlink,
+    ContentSource, SideContent, SideKind, SubmoduleSummary, is_submodule_mode, read_blob,
+    read_index_blob, read_side, read_size, read_submodule_summary, read_working_tree_symlink,
 };
 pub use discover::discover_repository;
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};

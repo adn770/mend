@@ -23,12 +23,27 @@ impl SideKind {
     /// The kind of a side whose git file mode is `mode`; `None` for a mode that has no content to
     /// read, such as a submodule (`160000`), whose summary comes from [`read_submodule_summary`].
     pub fn from_mode(mode: u32) -> Option<SideKind> {
-        match mode & 0o170000 {
-            0o100000 => Some(SideKind::File),
-            0o120000 => Some(SideKind::Symlink),
+        match mode & TYPE_BITS {
+            FILE_TYPE => Some(SideKind::File),
+            SYMLINK_TYPE => Some(SideKind::Symlink),
             _ => None,
         }
     }
+}
+
+/// The object type bits of a git file mode.
+const TYPE_BITS: u32 = 0o170000;
+/// The object type of a regular file (`100644`, `100755`).
+const FILE_TYPE: u32 = 0o100000;
+/// The object type of a symlink (`120000`).
+const SYMLINK_TYPE: u32 = 0o120000;
+/// The object type of a submodule, a gitlink (`160000`).
+const SUBMODULE_TYPE: u32 = 0o160000;
+
+/// Whether the git file mode `mode` is a submodule's (a gitlink, `160000`), which has no content
+/// to read and is only summarised (D038).
+pub fn is_submodule_mode(mode: u32) -> bool {
+    mode & TYPE_BITS == SUBMODULE_TYPE
 }
 
 /// Where git reads one side of an entry from. A working-tree side is not read through git: a
@@ -178,8 +193,20 @@ pub fn read_size(
     path: &Path,
     source: ContentSource<'_>,
 ) -> Result<Option<u64>, GitError> {
-    let _ = (runner, path, source);
-    todo!("S024")
+    let out = match source {
+        ContentSource::Absent => return Ok(None),
+        ContentSource::Revision(object) if is_zero_id(object) => return Ok(None),
+        ContentSource::Revision(object) => {
+            check_object_id(object)?;
+            cat_file(runner, &["-s"], [OsString::from(object)])?
+        }
+        ContentSource::Index => cat_file(runner, &["-s"], [index_entry(path)])?,
+    };
+    std::str::from_utf8(&out)
+        .ok()
+        .and_then(|text| text.trim().parse().ok())
+        .map(Some)
+        .ok_or_else(|| GitError::UnexpectedOutput("object size from cat-file -s".to_string()))
 }
 
 /// Runs `git cat-file <options> <operands>`.

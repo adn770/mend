@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::git::ChangedFile;
+use crate::git::{ChangedFile, SideKind, is_submodule_mode};
 
 use super::model::EntryStatus;
 
@@ -55,9 +55,46 @@ impl EntryFacts {
     /// The facts a listed entry already carries; both sides' sizes and longest lines start
     /// empty, and the entry is not unmerged.
     pub fn from_change(change: &ChangedFile, staged: bool) -> Self {
-        let _ = (change, staged);
-        todo!("S024")
+        EntryFacts {
+            status: change.status.into(),
+            path: change.path.clone(),
+            old_mode: change.old_mode,
+            new_mode: change.new_mode,
+            binary: change.binary,
+            unmerged: false,
+            staged,
+            old: SideFacts::default(),
+            new: SideFacts::default(),
+        }
     }
+
+    /// The modes of the sides that exist.
+    fn modes(&self) -> impl Iterator<Item = u32> {
+        self.old_mode.into_iter().chain(self.new_mode)
+    }
+
+    /// The size compared with the limits: the larger of the two sides (D063).
+    fn larger_size(&self) -> u64 {
+        self.old.size.max(self.new.size).unwrap_or(0)
+    }
+
+    /// The mode change, when both sides exist with the same object type and different
+    /// permissions; a type change is not one (owner ruling on S024).
+    fn mode_change(&self) -> Option<ModeChange> {
+        let (old, new) = (self.old_mode?, self.new_mode?);
+        let object_type = |mode| (SideKind::from_mode(mode), is_submodule_mode(mode));
+        let change = ModeChange {
+            old: permissions(old),
+            new: permissions(new),
+        };
+        (object_type(old) == object_type(new) && change.old != change.new).then_some(change)
+    }
+}
+
+/// The last three octal digits of a git file mode.
+fn permissions(mode: u32) -> u16 {
+    // Masked to nine bits, so the value always fits.
+    (mode & 0o777) as u16
 }
 
 /// A change of file permissions between two sides of the same object type (D038, D063).
@@ -72,12 +109,12 @@ pub struct ModeChange {
 impl ModeChange {
     /// `644 → 755`.
     pub fn label(&self) -> String {
-        todo!("S024")
+        format!("{:03o} → {:03o}", self.old, self.new)
     }
 
     /// `mode 644 → 755`, as appended to a summary or a title.
     pub fn note(&self) -> String {
-        todo!("S024")
+        format!("mode {}", self.label())
     }
 }
 
@@ -118,7 +155,12 @@ pub enum EntryKind {
 impl EntryKind {
     /// The note a text comparison's titles carry, `long lines: no highlighting`, if any.
     pub fn title_note(&self) -> Option<&'static str> {
-        todo!("S024")
+        match self {
+            EntryKind::Text {
+                no_highlighting: true,
+            } => Some("long lines: no highlighting"),
+            _ => None,
+        }
     }
 }
 
@@ -138,20 +180,51 @@ pub struct ClassifiedEntry {
 /// Decides the kind of an entry, taking the first that applies: unmerged under `--staged`,
 /// submodule, symlink, too large, binary, text (D063).
 pub fn classify(facts: &EntryFacts) -> ClassifiedEntry {
-    let _ = facts;
-    todo!("S024")
+    ClassifiedEntry {
+        status: facts.status,
+        path: facts.path.clone(),
+        kind: kind_of(facts),
+        mode_change: facts.mode_change(),
+    }
+}
+
+/// The first kind that applies, in the order of [`classify`].
+fn kind_of(facts: &EntryFacts) -> EntryKind {
+    let is_symlink = |mode| SideKind::from_mode(mode) == Some(SideKind::Symlink);
+    if facts.unmerged && facts.staged {
+        EntryKind::UnmergedSummary
+    } else if facts.modes().any(is_submodule_mode) {
+        EntryKind::SubmoduleSummary
+    } else if facts.modes().next().is_some() && facts.modes().all(is_symlink) {
+        EntryKind::Symlink { read_only: true }
+    } else if facts.larger_size() > VERY_LARGE_BYTES {
+        EntryKind::TooLarge {
+            old_size: facts.old.size,
+            new_size: facts.new.size,
+        }
+    } else if facts.binary {
+        EntryKind::BinarySummary {
+            old_size: facts.old.size,
+            new_size: facts.new.size,
+        }
+    } else {
+        EntryKind::Text {
+            no_highlighting: facts.old.longest_line.max(facts.new.longest_line) > LONG_LINE_CHARS,
+        }
+    }
 }
 
 /// The longest line of `text` in Unicode scalar values, not counting its line ending.
 pub fn longest_line_chars(text: &str) -> usize {
-    let _ = text;
-    todo!("S024")
+    text.split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line).chars().count())
+        .max()
+        .unwrap_or(0)
 }
 
 /// Whether the word pass is skipped for a change with these word counts (D052).
 pub fn skip_word_pass(old_words: usize, new_words: usize) -> bool {
-    let _ = (old_words, new_words);
-    todo!("S024")
+    old_words.max(new_words) > WORD_PASS_MAX_WORDS
 }
 
 /// When the comparison is recomputed after an edit.
@@ -165,8 +238,11 @@ pub enum RediffTiming {
 
 /// The re-diff timing for a file of `size` bytes (the larger side).
 pub fn rediff_timing(size: u64) -> RediffTiming {
-    let _ = size;
-    todo!("S024")
+    if size <= IMMEDIATE_REDIFF_BYTES {
+        RediffTiming::AfterEveryEdit
+    } else {
+        RediffTiming::After(REDIFF_DELAY)
+    }
 }
 
 /// The size in bytes of a working-tree side, read from the file system without reading its
@@ -174,6 +250,8 @@ pub fn rediff_timing(size: u64) -> RediffTiming {
 /// relative to it. A git side's size comes from [`crate::git::read_size`]. An error keeps its
 /// kind and names the file.
 pub fn working_tree_size(root: &Path, path: &Path) -> io::Result<u64> {
-    let _ = (root, path);
-    todo!("S024")
+    let file = root.join(path);
+    std::fs::symlink_metadata(&file)
+        .map(|meta| meta.len())
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", file.display())))
 }
