@@ -26,4 +26,4 @@ and restore files safely, all proven by tests.
 | [S021](S021.md) | Review model: entries, groups, order, filter, selection across refresh | S012, S015, S020 | done |
 | [S022](S022.md) | `--no-index` sources: two files, two directories, temporary copies | S017 | done |
 | [S023](S023.md) | Indentation detection | S001 | done |
-| [S024](S024.md) | Size limits and entry kinds | S012, S017 | todo |
+| [S024](S024.md) | Size limits and entry kinds | S012, S017 | done |
