@@ -62,10 +62,21 @@ pub struct ChangeCounter {
 
 impl fmt::Display for ChangeCounter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.current {
-            Some(current) => write!(f, "change {current}/{}", self.total),
-            None => write!(f, "change \u{2013}/{}", self.total),
-        }
+        write_position(f, "change", self.current, self.total)
+    }
+}
+
+/// Writes a status line counter `<what> j/k`, with an en dash for `j` before the first item;
+/// shared by the change and conflict counters so both read alike (D063).
+pub(super) fn write_position(
+    f: &mut fmt::Formatter<'_>,
+    what: &str,
+    current: Option<usize>,
+    total: usize,
+) -> fmt::Result {
+    match current {
+        Some(current) => write!(f, "{what} {current}/{total}"),
+        None => write!(f, "{what} \u{2013}/{total}"),
     }
 }
 
@@ -184,7 +195,7 @@ fn navigation(diff: &LineDiff, found: Option<(usize, usize)>, stay: Stay) -> Nav
 
 /// The cursor after replacing `range` of the right side by `count` lines: the first replaced
 /// line, or the row above when nothing replaces the range (row 0 at the start of the file).
-fn cursor_after(range: &Range<usize>, count: usize) -> usize {
+pub(super) fn cursor_after(range: &Range<usize>, count: usize) -> usize {
     if count == 0 {
         row_above(range.start)
     } else {
