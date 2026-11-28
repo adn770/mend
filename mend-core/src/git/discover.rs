@@ -48,6 +48,19 @@ pub(super) fn trim_newline(bytes: &[u8]) -> &[u8] {
     bytes.strip_suffix(b"\n").unwrap_or(bytes)
 }
 
+/// The object id git printed as one line of hexadecimal digits.
+pub(super) fn object_id(out: &[u8]) -> Result<String, GitError> {
+    let line = trim_newline(out);
+    if line.is_empty() || !line.iter().all(u8::is_ascii_hexdigit) {
+        return Err(GitError::UnexpectedOutput(format!(
+            "object id {:?}",
+            String::from_utf8_lossy(line)
+        )));
+    }
+    // All bytes are ASCII hexadecimal digits, so this is valid UTF-8.
+    Ok(String::from_utf8_lossy(line).into_owned())
+}
+
 /// The path git printed as `bytes`. On unix any bytes form a path; elsewhere a path must be
 /// UTF-8.
 pub(super) fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, GitError> {
