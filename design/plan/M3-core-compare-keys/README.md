@@ -12,7 +12,7 @@ keys, configuration and the vim command line, all proven by tests.
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S025](S025.md) | Line diff and the change list | S001 | todo |
+| [S025](S025.md) | Line diff and the change list | S001 | done |
 | [S026](S026.md) | Changed words | S025 | todo |
 | [S027](S027.md) | Sync-row mapping | S025 | todo |
 | [S028](S028.md) | Change navigation, counter and take/put replacement | S025 | todo |
