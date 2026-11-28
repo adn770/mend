@@ -3,6 +3,7 @@
 
 mod decode;
 mod disk;
+mod recovery;
 mod save;
 
 pub use decode::{
@@ -11,5 +12,9 @@ pub use decode::{
 pub use disk::{
     CheckMoment, DiskCheck, DiskDecision, DiskFile, DiskReport, DiskStamp, MessageLevel,
     ReloadPosition, StatusMessage, reload_position,
+};
+pub use recovery::{
+    RecoveredFile, RecoveryError, RecoveryListing, RecoveryStore, UnreadableCopy,
+    recovered_message, recovery_dir_name, recovery_root,
 };
 pub use save::{SaveError, SaveIo, SaveOutcome, SavedFile, SystemIo};
