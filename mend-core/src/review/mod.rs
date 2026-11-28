@@ -4,6 +4,7 @@
 mod decode;
 mod disk;
 mod model;
+mod no_index;
 mod recovery;
 mod save;
 
@@ -15,6 +16,7 @@ pub use disk::{
     ReloadPosition, StatusMessage, reload_position,
 };
 pub use model::{EntryStatus, ReviewEntry, ReviewModel};
+pub use no_index::{NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, load_no_index};
 pub use recovery::{
     RecoveredFile, RecoveryError, RecoveryListing, RecoveryStore, UnreadableCopy,
     recovered_message, recovery_dir_name, recovery_root,
