@@ -14,7 +14,7 @@ use std::fmt;
 use std::io;
 use std::process::ExitStatus;
 
-pub use base::{ResolvedBase, resolve_base};
+pub use base::{NO_COMMITS_TITLE, ResolvedBase, resolve_base};
 pub use conflict::{
     ConflictLabels, ConflictSide, ConflictVersion, Operation, UnmergedFile, conflict_labels,
     detect_operation, list_unmerged, parse_unmerged, read_conflict_version,

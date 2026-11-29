@@ -2,16 +2,22 @@
 //! with the diff colours layered on top, and the underline of an empty side (S039; D013, D014,
 //! D020, D024, D033, D038, D043, D047, D052, D053, D057, D061, D063).
 
-use edtui::syntect::highlighting::Color as SyntectColor;
-use edtui::{EditorState, SyntaxHighlighter};
-use mend_core::compare::{LineDiff, Side, WordMarks};
+use std::ops::Range;
+use std::path::Path;
+use std::sync::{Arc, LazyLock};
+
+use edtui::syntect::highlighting::{Color as SyntectColor, ThemeSet};
+use edtui::syntect::parsing::{SyntaxReference, SyntaxSet};
+use edtui::{EditorState, EditorTheme, EditorView, Highlight, Index2, SyntaxHighlighter};
+use mend_core::compare::{Change as DiffChange, ChangeKind, LineDiff, Side, WordMarks};
+use mend_core::git::NO_COMMITS_TITLE;
 use mend_core::review::{Indent, ModeChange};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Color;
-use ratatui::widgets::Widget;
+use ratatui::style::{Color, Style};
+use ratatui::widgets::{Block, Clear, Widget};
 
-use super::colors::{Depth, Styles};
+use super::colors::{Change, Depth, Rgb, Styles, rgb_to_256};
 
 /// One pane: the buffer it shows and everything its drawing needs.
 pub struct Pane<'a> {
@@ -34,41 +40,319 @@ pub struct Pane<'a> {
 }
 
 impl Widget for Pane<'_> {
-    fn render(self, _area: Rect, _buf: &mut Buffer) {
-        todo!("S039")
+    fn render(mut self, area: Rect, buf: &mut Buffer) {
+        let block = Block::bordered().title(self.title);
+        let inner = block.inner(area);
+        block.render(area, buf);
+
+        let number_width = to_u16(number_column_width(self.diff)).min(inner.width);
+        let text = Rect {
+            x: inner.x + number_width,
+            width: inner.width - number_width,
+            ..inner
+        };
+        let rows = Rows {
+            diff: self.diff,
+            words: self.words,
+            side: self.side,
+            styles: self.styles,
+        };
+        self.state.set_highlights(rows.word_highlights());
+
+        // The line colours and the underline are painted before the text, across the whole
+        // row, so they reach past the end of each line; the text patches its own colours over
+        // them. edtui settles its vertical offset while drawing: if it moved, the rows were
+        // painted for the wrong lines, so they are painted and drawn again. The passes are
+        // bounded so an offset that never settles cannot hang the screen; the last one stands.
+        let mut offset = self.state.viewport_offset().1;
+        for _ in 0..DRAW_PASSES {
+            Clear.render(inner, buf);
+            rows.paint(inner, number_width, offset, buf);
+            self.view().render(text, buf);
+            let settled = self.state.viewport_offset().1;
+            if settled == offset {
+                break;
+            }
+            offset = settled;
+        }
     }
+}
+
+/// How many times a pane is drawn at most while edtui settles its vertical offset: once, and
+/// once more after the offset moved, with one spare pass.
+const DRAW_PASSES: usize = 3;
+
+impl Pane<'_> {
+    /// The editor view of the text: no wrapping, no line numbers or status line of its own, and
+    /// no style of its own over what the pane paints.
+    fn view(&mut self) -> EditorView<'_, '_> {
+        let theme = EditorTheme::default()
+            .base(Style::default())
+            .cursor_style(Style::default())
+            .line_numbers_style(Style::default())
+            .hide_status_line();
+        EditorView::new(self.state)
+            .theme(theme)
+            .wrap(false)
+            .tab_width(self.tab_width)
+            .syntax_highlighter(self.highlighter.clone())
+    }
+}
+
+/// What each line of one side of the comparison is drawn with.
+struct Rows<'a> {
+    diff: &'a LineDiff,
+    words: &'a [WordMarks],
+    side: Side,
+    styles: &'a Styles,
+}
+
+impl<'a> Rows<'a> {
+    /// `left` or `right`, whichever belongs to this side.
+    fn pick<T>(&self, left: T, right: T) -> T {
+        match self.side {
+            Side::Left => left,
+            Side::Right => right,
+        }
+    }
+
+    /// The lines of this side.
+    fn line_count(&self) -> usize {
+        self.pick(self.diff.left_lines, self.diff.right_lines)
+    }
+
+    /// The lines of `change` on this side.
+    fn range<'c>(&self, change: &'c DiffChange) -> &'c Range<usize> {
+        self.pick(&change.left, &change.right)
+    }
+
+    /// The change holding `line` on this side, if any.
+    fn change_of(&self, line: usize) -> Option<&'a DiffChange> {
+        // `change_at` also answers with the last change ending before `line`, hence the check.
+        let index = self.diff.change_at(self.side, line)?;
+        self.diff
+            .changes
+            .get(index)
+            .filter(|change| self.range(change).contains(&line))
+    }
+
+    /// The style of `line`: its change's line colour, and the underline when the gap of a
+    /// change with no lines on this side lies just below it (D013).
+    fn line_style(&self, line: usize) -> Style {
+        let mut style = Style::default();
+        if let Some(change) = self.change_of(line) {
+            style = style.patch(self.styles.line(colour_of(change.kind)));
+        }
+        if let Some(change) = self.gap_at(line + 1) {
+            style = style.patch(self.styles.empty_side(colour_of(change.kind)));
+        }
+        style
+    }
+
+    /// The change with no lines on this side whose gap lies at `line`, if any.
+    fn gap_at(&self, line: usize) -> Option<&'a DiffChange> {
+        // Changes are ordered on each side, so the ones starting at `line` follow those
+        // starting before it.
+        let from = self
+            .diff
+            .changes
+            .partition_point(|change| self.range(change).start < line);
+        self.diff
+            .changes
+            .iter()
+            .skip(from)
+            .take_while(|change| self.range(change).start == line)
+            .find(|change| self.range(change).is_empty())
+    }
+
+    /// The marker after the number of `line` (D053).
+    fn marker(&self, line: usize) -> char {
+        match self.change_of(line).map(|change| change.kind) {
+            Some(ChangeKind::Changed) => '~',
+            Some(ChangeKind::Added) => '+',
+            Some(ChangeKind::Removed) => '-',
+            None => ' ',
+        }
+    }
+
+    /// The changed words of this side as edtui highlight ranges in the stronger shade, layered
+    /// over the syntax colours (D033).
+    fn word_highlights(&self) -> Vec<Highlight> {
+        self.diff
+            .changes
+            .iter()
+            .zip(self.words)
+            .flat_map(|(change, marks)| {
+                let marks = self.pick(&marks.left, &marks.right);
+                let style = self.styles.word(colour_of(change.kind));
+                marks.iter().filter_map(move |mark| {
+                    // edtui's ranges include their end column.
+                    let last = mark.columns.end.checked_sub(1)?;
+                    (mark.columns.start <= last).then(|| {
+                        Highlight::new(
+                            Index2::new(mark.line, mark.columns.start),
+                            Index2::new(mark.line, last),
+                            style,
+                        )
+                    })
+                })
+            })
+            .collect()
+    }
+
+    /// Paints every row of `inner` showing a line, from line `offset` down: the number, the
+    /// marker, and the line's style across the row.
+    fn paint(&self, inner: Rect, number_width: u16, offset: usize, buf: &mut Buffer) {
+        let digits = usize::from(number_width.saturating_sub(1));
+        for (y, line) in (inner.y..inner.bottom()).zip(offset..self.line_count()) {
+            let row = Rect::new(inner.x, y, inner.width, 1);
+            buf.set_style(row, self.line_style(line));
+            let number = format!("{:>digits$}{}", line + 1, self.marker(line));
+            buf.set_stringn(
+                inner.x,
+                y,
+                number,
+                usize::from(number_width),
+                Style::default(),
+            );
+        }
+    }
+}
+
+/// The palette entry of a kind of change.
+fn colour_of(kind: ChangeKind) -> Change {
+    match kind {
+        ChangeKind::Changed => Change::Changed,
+        ChangeKind::Added => Change::Added,
+        ChangeKind::Removed => Change::Removed,
+    }
+}
+
+/// A width in cells, saturated at the largest a terminal can have.
+fn to_u16(width: usize) -> u16 {
+    u16::try_from(width).unwrap_or(u16::MAX)
 }
 
 /// The width of the line-number column of both panes: the digits of the larger line count of the
 /// two files, plus one column for the change marker.
-pub fn number_column_width(_diff: &LineDiff) -> usize {
-    todo!("S039")
+pub fn number_column_width(diff: &LineDiff) -> usize {
+    let lines = diff.left_lines.max(diff.right_lines).max(1);
+    lines.to_string().len() + 1
+}
+
+/// The grammars of `two-face`, loaded once.
+static SYNTAXES: LazyLock<Arc<SyntaxSet>> =
+    LazyLock::new(|| Arc::new(two_face::syntax::extra_newlines()));
+
+/// The themes of `two-face`, loaded once.
+static THEMES: LazyLock<Arc<ThemeSet>> =
+    LazyLock::new(|| Arc::new(ThemeSet::from(two_face::theme::extra())));
+
+/// The grammar syntect picks for a file: by its whole name (`Makefile`), then its extension,
+/// then its first line (`#!`), as syntect does for a file on disk (D024).
+fn find_syntax<'s>(
+    syntaxes: &'s SyntaxSet,
+    file_name: &str,
+    first_line: &str,
+) -> Option<&'s SyntaxReference> {
+    let path = Path::new(file_name);
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    // syntect lists whole file names such as `Makefile` among a grammar's extensions, so the
+    // extension lookup with the whole name is how it matches a file by name.
+    syntaxes
+        .find_syntax_by_extension(name)
+        .or_else(|| syntaxes.find_syntax_by_extension(extension))
+        .or_else(|| syntaxes.find_syntax_by_first_line(first_line))
 }
 
 /// The name of the grammar chosen from the right side's file name and first line, if any.
 #[cfg(test)]
-fn syntax_name(_file_name: &str, _first_line: &str) -> Option<String> {
-    todo!("S039")
+fn syntax_name(file_name: &str, first_line: &str) -> Option<String> {
+    find_syntax(&SYNTAXES, file_name, first_line).map(|syntax| syntax.name.clone())
 }
 
-/// The highlighter of both panes, its colours drawn at `depth`; `None` without colour.
+/// The highlighter of both panes: the grammar chosen from the right side's `file_name` and
+/// `first_line` (D024) and the `two-face` theme named `theme`, its colours drawn at `depth` (D053,
+/// D063): RGB in truecolor, the nearest of the palette entries 16 to 255 in 256 colours, and the
+/// `ansi` theme's palette indices in 16 colours (another theme's RGB is drawn as the nearest of the 16
+/// ANSI colours). A file no grammar recognises is plain text.
+///
+/// `None` without colour. `theme` is the syntax theme S037 resolved, whose name it has already
+/// checked (an unknown name is a configuration error there), so an unknown name here also gives
+/// `None` rather than an error. In 16 colours the `ansi` theme is decoded; another theme
+/// forced with `theme` is mapped to the nearest ANSI colours, as [`ansi_colour`] says.
 pub fn highlighter(
-    _theme: &str,
-    _depth: Depth,
-    _file_name: &str,
-    _first_line: &str,
+    theme: &str,
+    depth: Depth,
+    file_name: &str,
+    first_line: &str,
 ) -> Option<SyntaxHighlighter> {
-    todo!("S039")
+    if depth == Depth::None {
+        return None;
+    }
+    let themes = Arc::clone(&THEMES);
+    let found = themes.themes.get(theme)?.clone();
+    let syntaxes = Arc::clone(&SYNTAXES);
+    let syntax = find_syntax(&syntaxes, file_name, first_line)
+        .unwrap_or_else(|| syntaxes.find_syntax_plain_text())
+        .clone();
+    let highlighter = SyntaxHighlighter::with_sets(found, themes, syntax, syntaxes);
+    Some(match depth {
+        Depth::Colors256 => highlighter.color_map(nearest_256),
+        Depth::Colors16 => highlighter.color_map(ansi_colour),
+        Depth::Truecolor | Depth::None => highlighter,
+    })
 }
 
 /// A theme colour as the nearest of the palette entries 16 to 255 (S037).
-fn nearest_256(_colour: SyntectColor) -> Color {
-    todo!("S039")
+fn nearest_256(colour: SyntectColor) -> Color {
+    Color::Indexed(rgb_to_256(Rgb(colour.r, colour.g, colour.b)))
 }
 
-/// A colour in 16-colour mode (D053, D063).
-fn ansi_colour(_colour: SyntectColor) -> Color {
-    todo!("S039")
+/// xterm's default values for the palette indices 0 to 15 (D063).
+const XTERM_16: [(u8, u8, u8); 16] = [
+    (0x00, 0x00, 0x00),
+    (0xcd, 0x00, 0x00),
+    (0x00, 0xcd, 0x00),
+    (0xcd, 0xcd, 0x00),
+    (0x00, 0x00, 0xee),
+    (0xcd, 0x00, 0xcd),
+    (0x00, 0xcd, 0xcd),
+    (0xe5, 0xe5, 0xe5),
+    (0x7f, 0x7f, 0x7f),
+    (0xff, 0x00, 0x00),
+    (0x00, 0xff, 0x00),
+    (0xff, 0xff, 0x00),
+    (0x5c, 0x5c, 0xff),
+    (0xff, 0x00, 0xff),
+    (0x00, 0xff, 0xff),
+    (0xff, 0xff, 0xff),
+];
+
+/// A colour in 16-colour mode (D053, D063). The `ansi` theme stores a palette index in `r` with
+/// alpha 0, and the terminal's default colour as alpha 1; both are decoded. A colour of any other
+/// alpha is an RGB colour of a theme other than `ansi` forced with `theme`: it is drawn as the
+/// nearest of the 16 standard ANSI colours, by Euclidean distance against xterm's default values.
+fn ansi_colour(colour: SyntectColor) -> Color {
+    match colour.a {
+        0 => Color::Indexed(colour.r),
+        1 => Color::Reset,
+        _ => Color::Indexed(nearest_16(colour.r, colour.g, colour.b)),
+    }
+}
+
+/// The index 0 to 15 whose xterm default value lies nearest to the colour; the lowest on a tie.
+fn nearest_16(r: u8, g: u8, b: u8) -> u8 {
+    let distance = |&(pr, pg, pb): &(u8, u8, u8)| {
+        let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+        d(r, pr) + d(g, pg) + d(b, pb)
+    };
+    XTERM_16
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, entry)| distance(entry))
+        .map_or(0, |(index, _)| index as u8)
 }
 
 /// The notes a pane title can carry after the side, in the order they are shown.
@@ -91,11 +375,37 @@ pub struct TitleNotes<'a> {
     pub indent: Option<Indent>,
 }
 
+impl TitleNotes<'_> {
+    /// The notes that are set, as text, in the order of D063.
+    fn list(&self) -> Vec<String> {
+        let flag = |set: bool, text: &str| set.then(|| text.to_string());
+        [
+            self.read_only.map(str::to_string),
+            flag(self.symlink, "symlink"),
+            flag(self.long_lines, "long lines: no highlighting"),
+            flag(self.changed_on_disk, "changed on disk"),
+            flag(self.no_final_newline, "no final newline"),
+            self.mode_change.map(|mode| mode.note()),
+            self.indent.map(|indent| indent.label()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}
+
+/// What separates the notes of a title (D063).
+const NOTE_SEPARATOR: &str = " · ";
+/// The mark of unsaved edits (D017).
+const UNSAVED: &str = "●";
+
 /// What a pane title starts with, before its notes; each pane has its own.
 #[derive(Debug, Clone, Copy)]
 pub enum TitleHead<'a> {
     /// The left pane: the text of the revision, as the resolved base gives it (`HEAD`,
     /// `main (a1b2c3d)`, `(no commits)`), and the path, the old one of a rename or copy.
+    /// `(no commits)` is shown alone, without the path: the resolved base says "no commits"
+    /// only through that title.
     Left {
         /// The revision text.
         revision: &'a str,
@@ -125,7 +435,29 @@ pub struct PaneTitle<'a> {
 impl PaneTitle<'_> {
     /// The title text, without the border.
     pub fn text(&self) -> String {
-        todo!("S039")
+        let mut text = match self.head {
+            TitleHead::Left { revision, .. } if revision == NO_COMMITS_TITLE => {
+                revision.to_string()
+            }
+            TitleHead::Left { revision, path } => format!("{revision}:{path}"),
+            TitleHead::Right {
+                side_name,
+                new_path: Some(path),
+            } => format!("{side_name}: {path}"),
+            TitleHead::Right {
+                side_name,
+                new_path: None,
+            } => side_name.to_string(),
+        };
+        for note in self.notes.list() {
+            text.push_str(NOTE_SEPARATOR);
+            text.push_str(&note);
+        }
+        if self.unsaved {
+            text.push(' ');
+            text.push_str(UNSAVED);
+        }
+        text
     }
 }
 

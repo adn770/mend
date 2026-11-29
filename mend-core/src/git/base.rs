@@ -20,7 +20,7 @@ pub struct ResolvedBase {
 const HEAD: &str = "HEAD";
 
 /// The title of the left side in a repository without commits (D063).
-const NO_COMMITS_TITLE: &str = "(no commits)";
+pub const NO_COMMITS_TITLE: &str = "(no commits)";
 
 /// Resolves the left side: `HEAD` when `base` is `None`, else the commit `base` names, or with
 /// `merge_base` the merge-base of `base` and `HEAD`.
