@@ -20,7 +20,7 @@ bands, status line, linked scrolling and quitting.
 | [S039](S039.md) | Pane: editor view, line numbers, markers, diff colours, underline | S008, S009, S017, S023, S024, S025, S026, S037, S063 | done |
 | [S040](S040.md) | Gutter bands | S029, S037 | done |
 | [S041](S041.md) | Status line, find bar, command line and prompts | S035, S037 | done |
-| [S042](S042.md) | Summary views and messages | S037 | todo |
+| [S042](S042.md) | Summary views and messages | S037 | done |
 | [S043](S043.md) | Keys overlay | S033, S037 | todo |
 | [S044](S044.md) | Screen layout and the narrow-terminal rule | S038, S039, S040, S041 | todo |
 | [S045](S045.md) | Terminal session: capabilities, set-up, restore on exit, signals and panics | S037 | todo |
