@@ -8,10 +8,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::Widget;
 
+use super::WIDE_TERMINAL;
 use super::colors::{Change, Styles};
-
-/// The terminal width from which `auto` gives the wider gutter (D035).
-const WIDE_TERMINAL: u16 = 120;
 
 /// The gutter's width in columns for a terminal `terminal_width` columns wide (D035): 5 from 120
 /// columns and 3 below for `auto`, or the fixed number of columns.

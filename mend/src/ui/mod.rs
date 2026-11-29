@@ -10,3 +10,7 @@ pub mod sidebar;
 pub mod status;
 pub mod summary;
 mod text;
+
+/// The terminal width from which the sidebar is shown at start (D012) and `auto` gives the wider
+/// gutter (D035).
+pub const WIDE_TERMINAL: u16 = 120;

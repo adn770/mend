@@ -4,9 +4,10 @@
 use mend_core::config::GutterWidth;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::widgets::Widget;
+use ratatui::widgets::{Clear, Widget};
 
-use super::gutter::Gutter;
+use super::WIDE_TERMINAL;
+use super::gutter::{Gutter, gutter_width as gutter_columns};
 use super::pane::Pane;
 use super::sidebar::Sidebar;
 use super::status::StatusLine;
@@ -23,36 +24,58 @@ pub enum Placement {
 }
 
 /// Whether the sidebar is shown, and the rule of D012 that changes it.
+///
+/// Invariant: `shown` implies `present`, so a review without a sidebar never shows one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SidebarState {
+    /// The sidebar is drawn, docked or floating as `wide` says.
     shown: bool,
+    /// The terminal was at least [`WIDE_TERMINAL`] columns wide at start or at the last resize;
+    /// a resize that changes it is a crossing of the threshold.
+    wide: bool,
+    /// The review has a sidebar at all (false with `--no-index`).
+    present: bool,
 }
 
 impl SidebarState {
     /// The state at start on a terminal `width` columns wide; `present` is false when the review
     /// has no sidebar (`--no-index`), which then never takes space (D009, D012).
-    pub fn new(_width: u16, _present: bool) -> Self {
-        todo!("S044")
+    pub fn new(width: u16, present: bool) -> Self {
+        let wide = width >= WIDE_TERMINAL;
+        SidebarState {
+            shown: present && wide,
+            wide,
+            present,
+        }
     }
 
-    /// Applies a resize to `width` columns: crossing the threshold applies the start rule again.
-    pub fn resize(&mut self, _width: u16) {
-        todo!("S044")
+    /// Applies a resize to `width` columns: crossing the threshold applies the start rule again,
+    /// any other resize keeps the state (D012).
+    pub fn resize(&mut self, width: u16) {
+        if (width >= WIDE_TERMINAL) != self.wide {
+            *self = SidebarState::new(width, self.present);
+        }
     }
 
-    /// The manual toggle: shows or hides the sidebar.
+    /// The manual toggle: shows or hides the sidebar; on a narrow terminal it shows it floating.
     pub fn toggle(&mut self) {
-        todo!("S044")
+        self.shown = self.present && !self.shown;
     }
 
     /// A file was selected in the sidebar: a floating sidebar hides, a docked one stays (D012).
     pub fn file_selected(&mut self) {
-        todo!("S044")
+        if !self.wide {
+            self.shown = false;
+        }
     }
 
     /// Where the sidebar is now.
     pub fn placement(&self) -> Placement {
-        todo!("S044")
+        match (self.shown, self.wide) {
+            (false, _) => Placement::Hidden,
+            (true, true) => Placement::Docked,
+            (true, false) => Placement::Floating,
+        }
     }
 }
 
@@ -74,8 +97,32 @@ pub struct ScreenLayout {
 impl ScreenLayout {
     /// The layout of a screen filling `area`, with the sidebar at `placement` and the gutter of
     /// the setting `gutter_width`, which D035 evaluates against the terminal's width.
-    pub fn compute(_area: Rect, _placement: Placement, _gutter_width: GutterWidth) -> ScreenLayout {
-        todo!("S044")
+    pub fn compute(area: Rect, placement: Placement, gutter_width: GutterWidth) -> ScreenLayout {
+        let body_height = area.height.saturating_sub(1);
+        let status = Rect::new(area.x, area.y + body_height, area.width, area.height.min(1));
+        let column = |x: u16, width: u16| Rect::new(x, area.y, width, body_height);
+        let (sidebar, docked) = match placement {
+            Placement::Hidden => (None, 0),
+            Placement::Docked => {
+                let width = docked_width(area.width);
+                (Some(column(area.x, width)), width)
+            }
+            Placement::Floating => (Some(column(area.x, floating_width(area.width))), 0),
+        };
+        let rest = area.width.saturating_sub(docked);
+        let gutter = gutter_columns(gutter_width, area.width).min(rest);
+        let panes = rest - gutter;
+        let left_width = panes / 2;
+        let left = column(area.x + docked, left_width);
+        let gutter = column(left.right(), gutter);
+        let right = column(gutter.right(), panes - left_width);
+        ScreenLayout {
+            sidebar,
+            left,
+            gutter,
+            right,
+            status,
+        }
     }
 }
 
@@ -83,7 +130,8 @@ impl ScreenLayout {
 pub struct Screen<'a> {
     /// The sidebar; `None` reserves no space and draws none, whatever `placement` says (D009).
     pub sidebar: Option<Sidebar<'a>>,
-    /// Where the sidebar is; consulted only when `sidebar` is `Some`.
+    /// Where the sidebar is; consulted only when `sidebar` is `Some`, and `Hidden` then draws
+    /// none.
     pub placement: Placement,
     /// The left pane.
     pub left: Pane<'a>,
@@ -98,9 +146,37 @@ pub struct Screen<'a> {
 }
 
 impl Widget for Screen<'_> {
-    fn render(self, _area: Rect, _buf: &mut Buffer) {
-        todo!("S044")
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let placement = match self.sidebar {
+            Some(_) => self.placement,
+            None => Placement::Hidden,
+        };
+        let layout = ScreenLayout::compute(area, placement, self.gutter_width);
+        self.left.render(layout.left, buf);
+        self.gutter.render(layout.gutter, buf);
+        self.right.render(layout.right, buf);
+        self.status.render(layout.status, buf);
+        if let (Some(sidebar), Some(sidebar_area)) = (self.sidebar, layout.sidebar) {
+            // A floating sidebar is drawn last, over a cleared area, so the panes do not show
+            // through (D063).
+            Clear.render(sidebar_area, buf);
+            sidebar.render(sidebar_area, buf);
+        }
     }
+}
+
+/// The docked sidebar's width: a quarter of the terminal, from 20 to 32 columns (D063).
+fn docked_width(terminal_width: u16) -> u16 {
+    (terminal_width / 4).clamp(20, 32).min(terminal_width)
+}
+
+/// The floating sidebar's width: 60% of the terminal, from 20 to 40 columns (D063).
+fn floating_width(terminal_width: u16) -> u16 {
+    let width = u32::from(terminal_width) * 3 / 5;
+    u16::try_from(width)
+        .unwrap_or(u16::MAX)
+        .clamp(20, 40)
+        .min(terminal_width)
 }
 
 #[cfg(test)]
