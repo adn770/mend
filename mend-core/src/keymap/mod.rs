@@ -2,7 +2,10 @@
 
 use std::fmt;
 
+mod matcher;
 mod table;
+
+pub use matcher::{Focus, Interrupt, Matcher, MatcherState, Output, Situation, VimMode};
 
 pub use table::{
     Action, ActionParseError, Binding, Command, Context, ContextListing, Keymap, KeymapError,
