@@ -2,10 +2,14 @@
 
 use std::fmt;
 
+mod command_line;
 mod editor;
 mod matcher;
 mod table;
 
+pub use command_line::{
+    CommandLine, CommandLineError, CommandLineOutput, CommandStep, parse_command,
+};
 pub use matcher::{Focus, Interrupt, Matcher, MatcherState, Output, Situation, VimMode};
 
 pub use table::{
