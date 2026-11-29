@@ -7,3 +7,5 @@ license = "MIT"
 [dependencies]
 sha2 = "0.10.9"
 imara-diff = "0.2"
+toml = "1.2.3"
+serde = "1.0.229"

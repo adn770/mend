@@ -2,8 +2,10 @@
 //! D053, D057, D063). Pure: the functions take the file's text and the environment as arguments.
 
 mod error;
+mod parse;
 
 use std::ffi::OsStr;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::keymap::KeySequence;
@@ -131,19 +133,61 @@ pub struct Config {
 
 /// The default configuration path (D028): `$XDG_CONFIG_HOME/mend/config.toml` when the variable
 /// is set and non-empty, else `<home>/.config/mend/config.toml`, on every platform.
-pub fn config_path(_xdg_config_home: Option<&OsStr>, _home: &Path) -> PathBuf {
-    todo!("S032")
+pub fn config_path(xdg_config_home: Option<&OsStr>, home: &Path) -> PathBuf {
+    let base = match xdg_config_home {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => home.join(".config"),
+    };
+    base.join("mend").join("config.toml")
 }
 
 /// Parse and validate the text of the configuration file at `path` (used in errors only);
 /// `None` means the file is absent and gives the defaults.
-pub fn parse_config(_path: &Path, _text: Option<&str>) -> Result<Config, ConfigError> {
-    todo!("S032")
+pub fn parse_config(path: &Path, text: Option<&str>) -> Result<Config, ConfigError> {
+    let mut config = Config::default();
+    let Some(text) = text else {
+        return Ok(config);
+    };
+    parse::apply(path, text, &mut config)?;
+    Ok(config)
 }
 
 /// Read and parse the file at `path`. A missing file gives the defaults only when `explicit` is
-/// false (the default path); a file named with `--config` that cannot be read is an error whose
-/// message is `cannot read config <path>: <reason>` (D051, D063).
-pub fn load_config(_path: &Path, _explicit: bool) -> Result<Config, ConfigError> {
-    todo!("S032")
+/// false (the default path), including one under a path component that is not a directory; a
+/// file named with `--config` that cannot be read is an error whose message is
+/// `cannot read config <path>: <reason>` (D051, D063).
+pub fn load_config(path: &Path, explicit: bool) -> Result<Config, ConfigError> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => parse_config(path, Some(&text)),
+        Err(e)
+            if !explicit && matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
+        {
+            parse_config(path, None)
+        }
+        Err(e) => Err(ConfigError::read(path, e.to_string())),
+    }
+}
+
+impl Default for Config {
+    /// The defaults of `design/mend.md` §9 (D029, D030, D031, D035, D037, D053, D057).
+    fn default() -> Config {
+        let default_theme = |name: &str| ThemeName {
+            name: name.to_string(),
+            line: None,
+        };
+        Config {
+            keymap: KeymapName::Meld,
+            theme_dark: default_theme("Monokai Extended"),
+            theme_light: default_theme("Monokai Extended Light"),
+            theme: None,
+            underline_color: UnderlineColor::Auto,
+            gutter_width: GutterWidth::Auto,
+            color: ColorSetting::Auto,
+            indent: IndentSetting::Auto,
+            indent_width: 2,
+            tab_width: 4,
+            mouse: true,
+            key_overrides: Vec::new(),
+        }
+    }
 }
