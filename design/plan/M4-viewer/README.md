@@ -16,7 +16,8 @@ bands, status line, linked scrolling and quitting.
 | [S036](S036.md) | Command-line parsing, validation, exit codes and start-up messages | S032 | done |
 | [S037](S037.md) | Colours: depth detection, palettes, themes, underline support | S032 | done |
 | [S038](S038.md) | Sidebar | S021, S037 | done |
-| [S039](S039.md) | Pane: editor view, line numbers, markers, diff colours, underline | S008, S009, S017, S023, S024, S025, S026, S037 | todo |
+| [S063](S063.md) | edtui fork: converting syntax colours with a caller's function | S009 | todo |
+| [S039](S039.md) | Pane: editor view, line numbers, markers, diff colours, underline | S008, S009, S017, S023, S024, S025, S026, S037, S063 | todo |
 | [S040](S040.md) | Gutter bands | S029, S037 | todo |
 | [S041](S041.md) | Status line, find bar, command line and prompts | S035, S037 | todo |
 | [S042](S042.md) | Summary views and messages | S037 | todo |
