@@ -21,7 +21,7 @@ keys, configuration and the vim command line, all proven by tests.
 | [S031](S031.md) | Key notation and key events | S001 | done |
 | [S032](S032.md) | Configuration file: loading, validation, defaults | S031 | done |
 | [S033](S033.md) | Actions and the default vim and meld tables | S031, S032 | done |
-| [S034](S034.md) | Key sequence matching: prefixes, replay, counts, modes, panes | S033 | todo |
+| [S034](S034.md) | Key sequence matching: prefixes, replay, counts, modes, panes | S033 | done |
 | [S035](S035.md) | vim command line | S033 | todo |
 
 [D027]: ../../decisions/D027.md
