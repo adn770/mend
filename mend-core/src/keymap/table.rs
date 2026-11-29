@@ -266,17 +266,38 @@ pub struct Binding {
     pub scope: Option<PaneScope>,
     /// Bound only while the kitty keyboard protocol is active (D055).
     pub kitty_only: bool,
+    /// The fixed label of a key without an action, such as a prompt answer (D063); `None` for
+    /// a binding to an action, which shows the action's label.
+    fixed: Option<&'static str>,
 }
 
 impl Binding {
-    /// The words the keys overlay and the prompts show beside the keys (D050, D055, D063).
+    /// The words the keys overlay and the prompts show beside the keys: the action's label, or
+    /// the fixed label of a prompt answer or find-bar key (D050, D055, D063).
+    ///
+    /// Every binding of a table has one or the other; only a binding whose public `action` was
+    /// cleared afterwards has neither, and shows an empty label.
     pub fn label(&self) -> &'static str {
-        todo!("S043")
+        self.action
+            .map(Action::label)
+            .or(self.fixed)
+            .unwrap_or_default()
     }
 
     /// A binding of `keys` to `action`, with the scope of the action and the kitty mark of the
     /// keys.
-    fn new(keys: KeySequence, action: Option<Action>) -> Binding {
+    fn new(keys: KeySequence, action: Action) -> Binding {
+        Binding::build(keys, Some(action), None)
+    }
+
+    /// A binding of `keys` to no action, shown with the fixed `label` (D063).
+    fn fixed(keys: KeySequence, label: &'static str) -> Binding {
+        Binding::build(keys, None, Some(label))
+    }
+
+    /// A binding of `keys` to `action` or, without one, to the `fixed` label; only [`Binding::new`]
+    /// and [`Binding::fixed`] call it, so a binding has exactly one of the two.
+    fn build(keys: KeySequence, action: Option<Action>, fixed: Option<&'static str>) -> Binding {
         // Without the kitty protocol ctrl+i arrives as tab (D055).
         let ctrl_i = KeyEvent::new(
             KeyCode::Char('i'),
@@ -290,6 +311,7 @@ impl Binding {
             scope: action.and_then(Action::scope),
             keys,
             action,
+            fixed,
         }
     }
 }
@@ -383,13 +405,21 @@ impl Table {
         lookup
     }
 
-    /// A table of `bindings` and `commands`.
-    fn new(bindings: &[(Context, &str, Option<Action>)], commands: Vec<Command>) -> Table {
+    /// A table of `bindings`, the keys without an action `fixed` with their labels, and
+    /// `commands`.
+    fn new(
+        bindings: &[(Context, &str, Action)],
+        fixed: &[(Context, &str, &'static str)],
+        commands: Vec<Command>,
+    ) -> Table {
+        let bound = bindings
+            .iter()
+            .map(|&(context, keys, action)| (context, Binding::new(notation(keys), action)));
+        let fixed = fixed
+            .iter()
+            .map(|&(context, keys, label)| (context, Binding::fixed(notation(keys), label)));
         Table {
-            entries: bindings
-                .iter()
-                .map(|&(context, keys, action)| (context, Binding::new(notation(keys), action)))
-                .collect(),
+            entries: bound.chain(fixed).collect(),
             commands,
         }
     }
@@ -417,7 +447,7 @@ impl Table {
             return;
         };
         let home = action.home();
-        let binding = Binding::new(keys.clone(), Some(action));
+        let binding = Binding::new(keys.clone(), action);
         let mut placed = false;
         self.entries.retain_mut(|(c, b)| {
             if !c.shares_keys_with(home) || b.keys != *keys {
@@ -480,8 +510,8 @@ impl Keymap {
                 (KeySection::VimNormal, defaults::vim_normal()),
                 // mend binds nothing of its own in these modes (D055); the editor's keys are
                 // edtui's.
-                (KeySection::VimInsert, Table::new(&[], Vec::new())),
-                (KeySection::VimVisual, Table::new(&[], Vec::new())),
+                (KeySection::VimInsert, Table::new(&[], &[], Vec::new())),
+                (KeySection::VimVisual, Table::new(&[], &[], Vec::new())),
             ],
         };
         Keymap { name, tables }
@@ -552,139 +582,140 @@ mod defaults {
     use Context::{Comparison, Conflicts, FindBar, Prompts, Sidebar};
 
     /// The sidebar keys, the same in both keymaps (D055).
-    const SIDEBAR: [(Context, &str, Option<Action>); 14] = [
-        (Sidebar, "up", Some(SidebarUp)),
-        (Sidebar, "k", Some(SidebarUp)),
-        (Sidebar, "down", Some(SidebarDown)),
-        (Sidebar, "j", Some(SidebarDown)),
-        (Sidebar, "home", Some(SidebarFirst)),
-        (Sidebar, "g", Some(SidebarFirst)),
-        (Sidebar, "end", Some(SidebarLast)),
-        (Sidebar, "G", Some(SidebarLast)),
-        (Sidebar, "enter", Some(OpenFile)),
-        (Sidebar, "r", Some(RestoreFile)),
-        (Sidebar, "x", Some(DiscardRecovery)),
-        (Sidebar, "?", Some(ShowKeys)),
-        (Sidebar, "/", Some(FilterFiles)),
-        (Sidebar, "esc", Some(CloseSidebar)),
+    const SIDEBAR: [(Context, &str, Action); 14] = [
+        (Sidebar, "up", SidebarUp),
+        (Sidebar, "k", SidebarUp),
+        (Sidebar, "down", SidebarDown),
+        (Sidebar, "j", SidebarDown),
+        (Sidebar, "home", SidebarFirst),
+        (Sidebar, "g", SidebarFirst),
+        (Sidebar, "end", SidebarLast),
+        (Sidebar, "G", SidebarLast),
+        (Sidebar, "enter", OpenFile),
+        (Sidebar, "r", RestoreFile),
+        (Sidebar, "x", DiscardRecovery),
+        (Sidebar, "?", ShowKeys),
+        (Sidebar, "/", FilterFiles),
+        (Sidebar, "esc", CloseSidebar),
     ];
 
     /// The fixed answers of the quit prompt (`s`, `d`, `c`, `esc`) and the file-changed prompt
-    /// (`o`, `r`, `c`, `esc`); `enter` answers nothing (D017, D018, D055).
-    const PROMPTS_AND_FIND_BAR: [(Context, &str, Option<Action>); 10] = [
-        (Prompts, "s", None),
-        (Prompts, "d", None),
-        (Prompts, "o", None),
-        (Prompts, "r", None),
-        (Prompts, "c", None),
-        (Prompts, "esc", None),
-        (FindBar, "enter", None),
-        (FindBar, "up", None),
-        (FindBar, "down", None),
-        (FindBar, "esc", None),
+    /// (`o`, `r`, `c`, `esc`), and the find bar's keys, with the labels the overlay and the
+    /// prompts show; `enter` answers no prompt (D017, D018, D055, D063).
+    const PROMPTS_AND_FIND_BAR: [(Context, &str, &str); 10] = [
+        (Prompts, "s", "save all"),
+        (Prompts, "d", "discard"),
+        (Prompts, "o", "overwrite"),
+        (Prompts, "r", "reload"),
+        (Prompts, "c", "cancel"),
+        (Prompts, "esc", "cancel"),
+        (FindBar, "enter", "next match"),
+        (FindBar, "up", "previous match"),
+        (FindBar, "down", "next match"),
+        (FindBar, "esc", "close"),
     ];
 
     /// The meld keymap (D036, D042, D044, D054, D055, D059).
     pub(super) fn meld() -> Table {
-        let own: &[(Context, &str, Option<Action>)] = &[
-            (Comparison, "alt+down", Some(NextChange)),
-            (Comparison, "ctrl+d", Some(NextChange)),
-            (Comparison, "alt+up", Some(PreviousChange)),
-            (Comparison, "ctrl+e", Some(PreviousChange)),
-            (Comparison, "alt+shift+down", Some(NextFile)),
-            (Comparison, "alt+shift+up", Some(PreviousFile)),
-            (Comparison, "ctrl+o", Some(FocusNext)),
-            (Comparison, "ctrl+shift+o", Some(FocusPrevious)),
-            (Comparison, "alt+shift+right", Some(TakeChange)),
-            (Comparison, "alt+right", Some(PutChange)),
-            (Comparison, "ctrl+b", Some(ToggleSidebar)),
-            (Comparison, "ctrl+s", Some(Save)),
-            (Comparison, "ctrl+shift+l", Some(SaveAll)),
-            (Comparison, "ctrl+r", Some(Refresh)),
-            (Comparison, "f5", Some(Refresh)),
-            (Comparison, "ctrl+q", Some(Quit)),
-            (Comparison, "ctrl+f", Some(Find)),
-            (Comparison, "ctrl+g", Some(FindNext)),
-            (Comparison, "f3", Some(FindNext)),
-            (Comparison, "ctrl+shift+g", Some(FindPrevious)),
-            (Comparison, "shift+f3", Some(FindPrevious)),
-            (Comparison, "ctrl+i", Some(GoToLine)),
-            (Comparison, "ctrl+l", Some(GoToLine)),
-            (Comparison, "ctrl+z", Some(Undo)),
-            (Comparison, "ctrl+shift+z", Some(Redo)),
-            (Comparison, "ctrl+y", Some(Redo)),
-            (Comparison, "ctrl+p", Some(ShowKeys)),
+        let own: &[(Context, &str, Action)] = &[
+            (Comparison, "alt+down", NextChange),
+            (Comparison, "ctrl+d", NextChange),
+            (Comparison, "alt+up", PreviousChange),
+            (Comparison, "ctrl+e", PreviousChange),
+            (Comparison, "alt+shift+down", NextFile),
+            (Comparison, "alt+shift+up", PreviousFile),
+            (Comparison, "ctrl+o", FocusNext),
+            (Comparison, "ctrl+shift+o", FocusPrevious),
+            (Comparison, "alt+shift+right", TakeChange),
+            (Comparison, "alt+right", PutChange),
+            (Comparison, "ctrl+b", ToggleSidebar),
+            (Comparison, "ctrl+s", Save),
+            (Comparison, "ctrl+shift+l", SaveAll),
+            (Comparison, "ctrl+r", Refresh),
+            (Comparison, "f5", Refresh),
+            (Comparison, "ctrl+q", Quit),
+            (Comparison, "ctrl+f", Find),
+            (Comparison, "ctrl+g", FindNext),
+            (Comparison, "f3", FindNext),
+            (Comparison, "ctrl+shift+g", FindPrevious),
+            (Comparison, "shift+f3", FindPrevious),
+            (Comparison, "ctrl+i", GoToLine),
+            (Comparison, "ctrl+l", GoToLine),
+            (Comparison, "ctrl+z", Undo),
+            (Comparison, "ctrl+shift+z", Redo),
+            (Comparison, "ctrl+y", Redo),
+            (Comparison, "ctrl+p", ShowKeys),
             // The editing keys of D054; alt+right moves by word where put-change does not
             // apply, in the right pane (D046).
-            (Comparison, "up", Some(MoveUp)),
-            (Comparison, "down", Some(MoveDown)),
-            (Comparison, "left", Some(MoveLeft)),
-            (Comparison, "right", Some(MoveRight)),
-            (Comparison, "alt+left", Some(MoveWordLeft)),
-            (Comparison, "alt+right", Some(MoveWordRight)),
-            (Comparison, "ctrl+left", Some(MoveWordLeft)),
-            (Comparison, "ctrl+right", Some(MoveWordRight)),
-            (Comparison, "home", Some(MoveLineStart)),
-            (Comparison, "end", Some(MoveLineEnd)),
-            (Comparison, "ctrl+home", Some(MoveFileStart)),
-            (Comparison, "ctrl+end", Some(MoveFileEnd)),
-            (Comparison, "pageup", Some(MovePageUp)),
-            (Comparison, "pagedown", Some(MovePageDown)),
-            (Comparison, "shift+up", Some(SelectUp)),
-            (Comparison, "shift+down", Some(SelectDown)),
-            (Comparison, "shift+left", Some(SelectLeft)),
-            (Comparison, "shift+right", Some(SelectRight)),
-            (Comparison, "ctrl+shift+left", Some(SelectWordLeft)),
-            (Comparison, "ctrl+shift+right", Some(SelectWordRight)),
-            (Comparison, "shift+home", Some(SelectLineStart)),
-            (Comparison, "shift+end", Some(SelectLineEnd)),
-            (Comparison, "ctrl+shift+home", Some(SelectFileStart)),
-            (Comparison, "ctrl+shift+end", Some(SelectFileEnd)),
-            (Comparison, "shift+pageup", Some(SelectPageUp)),
-            (Comparison, "shift+pagedown", Some(SelectPageDown)),
-            (Comparison, "ctrl+a", Some(SelectAll)),
-            (Comparison, "ctrl+c", Some(Copy)),
-            (Comparison, "ctrl+x", Some(Cut)),
-            (Comparison, "ctrl+v", Some(Paste)),
-            (Comparison, "backspace", Some(DeleteBefore)),
-            (Comparison, "delete", Some(DeleteAfter)),
-            (Comparison, "ctrl+w", Some(DeleteWordBefore)),
-            (Comparison, "enter", Some(NewLine)),
-            (Comparison, "tab", Some(Indent)),
-            (Comparison, "shift+tab", Some(Unindent)),
-            (Comparison, "esc", Some(ClearSelection)),
-            (Conflicts, "ctrl+k", Some(NextConflict)),
-            (Conflicts, "ctrl+j", Some(PreviousConflict)),
-            (Conflicts, "ctrl+u", Some(TakeBoth)),
-            (Conflicts, "ctrl+t", Some(CycleConflictSide)),
+            (Comparison, "up", MoveUp),
+            (Comparison, "down", MoveDown),
+            (Comparison, "left", MoveLeft),
+            (Comparison, "right", MoveRight),
+            (Comparison, "alt+left", MoveWordLeft),
+            (Comparison, "alt+right", MoveWordRight),
+            (Comparison, "ctrl+left", MoveWordLeft),
+            (Comparison, "ctrl+right", MoveWordRight),
+            (Comparison, "home", MoveLineStart),
+            (Comparison, "end", MoveLineEnd),
+            (Comparison, "ctrl+home", MoveFileStart),
+            (Comparison, "ctrl+end", MoveFileEnd),
+            (Comparison, "pageup", MovePageUp),
+            (Comparison, "pagedown", MovePageDown),
+            (Comparison, "shift+up", SelectUp),
+            (Comparison, "shift+down", SelectDown),
+            (Comparison, "shift+left", SelectLeft),
+            (Comparison, "shift+right", SelectRight),
+            (Comparison, "ctrl+shift+left", SelectWordLeft),
+            (Comparison, "ctrl+shift+right", SelectWordRight),
+            (Comparison, "shift+home", SelectLineStart),
+            (Comparison, "shift+end", SelectLineEnd),
+            (Comparison, "ctrl+shift+home", SelectFileStart),
+            (Comparison, "ctrl+shift+end", SelectFileEnd),
+            (Comparison, "shift+pageup", SelectPageUp),
+            (Comparison, "shift+pagedown", SelectPageDown),
+            (Comparison, "ctrl+a", SelectAll),
+            (Comparison, "ctrl+c", Copy),
+            (Comparison, "ctrl+x", Cut),
+            (Comparison, "ctrl+v", Paste),
+            (Comparison, "backspace", DeleteBefore),
+            (Comparison, "delete", DeleteAfter),
+            (Comparison, "ctrl+w", DeleteWordBefore),
+            (Comparison, "enter", NewLine),
+            (Comparison, "tab", Indent),
+            (Comparison, "shift+tab", Unindent),
+            (Comparison, "esc", ClearSelection),
+            (Conflicts, "ctrl+k", NextConflict),
+            (Conflicts, "ctrl+j", PreviousConflict),
+            (Conflicts, "ctrl+u", TakeBoth),
+            (Conflicts, "ctrl+t", CycleConflictSide),
         ];
-        Table::new(&[own, &SIDEBAR, &PROMPTS_AND_FIND_BAR].concat(), Vec::new())
+        Table::new(&[own, &SIDEBAR].concat(), &PROMPTS_AND_FIND_BAR, Vec::new())
     }
 
     /// The vim keymap's normal mode and command line (D036, D041, D042, D044, D050, D055).
     pub(super) fn vim_normal() -> Table {
-        let own: &[(Context, &str, Option<Action>)] = &[
-            (Comparison, "] c", Some(NextChange)),
-            (Comparison, "[ c", Some(PreviousChange)),
-            (Comparison, "] f", Some(NextFile)),
-            (Comparison, "[ f", Some(PreviousFile)),
-            (Comparison, "ctrl+w h", Some(FocusLeft)),
-            (Comparison, "ctrl+w l", Some(FocusRight)),
-            (Comparison, "ctrl+w w", Some(FocusNext)),
-            (Comparison, "ctrl+w shift+w", Some(FocusPrevious)),
-            (Comparison, "d o", Some(TakeChange)),
-            (Comparison, "d p", Some(PutChange)),
-            (Comparison, "-", Some(ToggleSidebar)),
-            (Comparison, "/", Some(Find)),
-            (Comparison, "n", Some(FindNext)),
-            (Comparison, "shift+n", Some(FindPrevious)),
-            (Comparison, "u", Some(Undo)),
-            (Comparison, "ctrl+r", Some(Redo)),
-            (Comparison, "?", Some(ShowKeys)),
-            (Conflicts, "] n", Some(NextConflict)),
-            (Conflicts, "[ n", Some(PreviousConflict)),
-            (Conflicts, "g b", Some(TakeBoth)),
-            (Conflicts, "g s", Some(CycleConflictSide)),
+        let own: &[(Context, &str, Action)] = &[
+            (Comparison, "] c", NextChange),
+            (Comparison, "[ c", PreviousChange),
+            (Comparison, "] f", NextFile),
+            (Comparison, "[ f", PreviousFile),
+            (Comparison, "ctrl+w h", FocusLeft),
+            (Comparison, "ctrl+w l", FocusRight),
+            (Comparison, "ctrl+w w", FocusNext),
+            (Comparison, "ctrl+w shift+w", FocusPrevious),
+            (Comparison, "d o", TakeChange),
+            (Comparison, "d p", PutChange),
+            (Comparison, "-", ToggleSidebar),
+            (Comparison, "/", Find),
+            (Comparison, "n", FindNext),
+            (Comparison, "shift+n", FindPrevious),
+            (Comparison, "u", Undo),
+            (Comparison, "ctrl+r", Redo),
+            (Comparison, "?", ShowKeys),
+            (Conflicts, "] n", NextConflict),
+            (Conflicts, "[ n", PreviousConflict),
+            (Conflicts, "g b", TakeBoth),
+            (Conflicts, "g s", CycleConflictSide),
         ];
         let commands = [
             (":w", &[Save][..]),
@@ -707,6 +738,6 @@ mod defaults {
             actions: actions.to_vec(),
         })
         .collect();
-        Table::new(&[own, &SIDEBAR, &PROMPTS_AND_FIND_BAR].concat(), commands)
+        Table::new(&[own, &SIDEBAR].concat(), &PROMPTS_AND_FIND_BAR, commands)
     }
 }

@@ -2,6 +2,7 @@
 
 pub mod colors;
 pub mod gutter;
+mod input;
 pub mod keys;
 pub mod pane;
 pub mod sidebar;
