@@ -1,0 +1,26 @@
+---
+source: mend/src/ui/pane/tests.rs
+expression: "format!(\"{left:?}\\n{right:?}\")"
+---
+Buffer {
+    area: Rect { x: 0, y: 0, width: 50, height: 3 },
+    content: [
+        "┌HEAD:old/path───────────────────────────────────┐",
+        "│1 a                                             │",
+        "└────────────────────────────────────────────────┘",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}
+Buffer {
+    area: Rect { x: 0, y: 0, width: 50, height: 3 },
+    content: [
+        "┌working tree: new/path · mode 644 → 755 ●───────┐",
+        "│1 a                                             │",
+        "└────────────────────────────────────────────────┘",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}
