@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::KeySequence;
+use super::{KeyCode, KeyEvent, KeySequence, Modifiers};
 use crate::config::{KeyOverride, KeySection, KeymapName};
 
 /// Declares the action table: one row per action with its kebab-case name, its label for the
@@ -18,7 +18,34 @@ macro_rules! actions {
             )*
         }
 
+        const ACTIONS: &[Action] = &[$(Action::$variant),*];
+
+        impl Action {
+            /// The name, label and kind of the action's row.
+            fn row(self) -> (&'static str, &'static str, Kind) {
+                match self {
+                    $(Action::$variant => ($name, $label, Kind::$kind),)*
+                }
+            }
+        }
     };
+}
+
+/// What an action is for, which decides where it applies and where an override lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// A review action that works only in a pane.
+    Pane,
+    /// A review action that also works with the sidebar focused (D055, D063).
+    Global,
+    /// A review action on conflict blocks (D042).
+    Conflict,
+    /// A review action of the sidebar.
+    SidebarReview,
+    /// Moving in and leaving the sidebar (D055).
+    Sidebar,
+    /// An editing action of the editor (D054, D055).
+    Editing,
 }
 
 actions! {
@@ -113,33 +140,68 @@ impl std::error::Error for ActionParseError {}
 impl Action {
     /// Every action of the table, once each.
     pub fn all() -> &'static [Action] {
-        todo!("S033")
+        ACTIONS
     }
 
     /// The action with the kebab-case `name`; `none` and unknown names are errors.
     pub fn parse(name: &str) -> Result<Action, ActionParseError> {
-        let _ = name;
-        todo!("S033")
+        ACTIONS
+            .iter()
+            .copied()
+            .find(|a| a.name() == name)
+            .ok_or_else(|| ActionParseError {
+                name: name.to_string(),
+            })
     }
 
     /// The kebab-case name.
     pub fn name(self) -> &'static str {
-        todo!("S033")
+        self.row().0
     }
 
     /// The short human label used by the keys overlay (D050, D063).
     pub fn label(self) -> &'static str {
-        todo!("S033")
+        self.row().1
     }
 
     /// Whether this is one of mend's review actions (not an editing or sidebar action).
     pub fn is_review(self) -> bool {
-        todo!("S033")
+        matches!(
+            self.row().2,
+            Kind::Pane | Kind::Global | Kind::Conflict | Kind::SidebarReview
+        )
     }
 
     /// Whether the action also applies with the sidebar focused (D055, D063).
     pub fn applies_in_sidebar(self) -> bool {
-        todo!("S033")
+        matches!(
+            self.row().2,
+            Kind::Global | Kind::SidebarReview | Kind::Sidebar
+        )
+    }
+
+    /// Whether this is an editing action, the only kind the vim insert and visual tables may
+    /// bind (D061).
+    fn is_editing(self) -> bool {
+        self.row().2 == Kind::Editing
+    }
+
+    /// The context an override binding this action lands in.
+    fn home(self) -> Context {
+        match self.row().2 {
+            Kind::Conflict => Context::Conflicts,
+            Kind::SidebarReview | Kind::Sidebar => Context::Sidebar,
+            Kind::Pane | Kind::Global | Kind::Editing => Context::Comparison,
+        }
+    }
+
+    /// The pane the action's keys act in (D036, D046).
+    fn scope(self) -> Option<PaneScope> {
+        match self {
+            Action::TakeChange => Some(PaneScope::Right),
+            Action::PutChange => Some(PaneScope::Left),
+            _ => None,
+        }
     }
 }
 
@@ -158,6 +220,25 @@ pub enum Context {
     FindBar,
     /// The vim command-line commands (D055).
     CommandLine,
+}
+
+/// The contexts in the order of the listing (D050).
+const CONTEXT_ORDER: [Context; 6] = [
+    Context::Comparison,
+    Context::Sidebar,
+    Context::Conflicts,
+    Context::Prompts,
+    Context::FindBar,
+    Context::CommandLine,
+];
+
+impl Context {
+    /// Whether keys of the two contexts are active together, so that one key sequence names
+    /// one binding across both: the comparison and conflict keys of a pane (D042).
+    fn shares_keys_with(self, other: Context) -> bool {
+        let pane = |c| matches!(c, Context::Comparison | Context::Conflicts);
+        self == other || (pane(self) && pane(other))
+    }
 }
 
 /// The pane a binding acts in (D046).
@@ -185,6 +266,27 @@ pub struct Binding {
     pub scope: Option<PaneScope>,
     /// Bound only while the kitty keyboard protocol is active (D055).
     pub kitty_only: bool,
+}
+
+impl Binding {
+    /// A binding of `keys` to `action`, with the scope of the action and the kitty mark of the
+    /// keys.
+    fn new(keys: KeySequence, action: Option<Action>) -> Binding {
+        // Without the kitty protocol ctrl+i arrives as tab (D055).
+        let ctrl_i = KeyEvent::new(
+            KeyCode::Char('i'),
+            Modifiers {
+                ctrl: true,
+                ..Modifiers::default()
+            },
+        );
+        Binding {
+            kitty_only: keys.events().contains(&ctrl_i),
+            scope: action.and_then(Action::scope),
+            keys,
+            action,
+        }
+    }
 }
 
 /// A vim command-line command and the actions it runs in order (D055).
@@ -227,14 +329,112 @@ impl Table {
     /// All bindings grouped by context in the order comparison, sidebar, conflicts, prompts,
     /// find bar, command line (D050); contexts without bindings or commands are left out.
     pub fn listing(&self) -> Vec<ContextListing> {
-        todo!("S033")
+        CONTEXT_ORDER
+            .iter()
+            .map(|&context| ContextListing {
+                context,
+                bindings: self
+                    .entries
+                    .iter()
+                    .filter(|(c, _)| *c == context)
+                    .map(|(_, b)| b.clone())
+                    .collect(),
+                commands: if context == Context::CommandLine {
+                    self.commands.clone()
+                } else {
+                    Vec::new()
+                },
+            })
+            .filter(|l| !l.bindings.is_empty() || !l.commands.is_empty())
+            .collect()
     }
 
-    /// What `keys` is in `context`: bound, a prefix, both or neither (D033).
+    /// What `keys` is in `context`: bound, a prefix, both or neither. The comparison and
+    /// conflict contexts are asked together, as both are active in a pane (D042). A key with
+    /// a pane-scoped binding and an unscoped one, such as meld's `alt+right` (see [`Binding`]),
+    /// answers with the first in table order, the scoped one; pane gating is S034's.
     pub fn lookup(&self, context: Context, keys: &KeySequence) -> Lookup {
-        let _ = (context, keys);
-        todo!("S033")
+        let wanted = keys.events();
+        let mut lookup = Lookup {
+            action: None,
+            prefix: false,
+        };
+        let mut bound = false;
+        for (_, b) in self
+            .entries
+            .iter()
+            .filter(|(c, _)| c.shares_keys_with(context))
+        {
+            let events = b.keys.events();
+            if events == wanted {
+                if !bound {
+                    bound = true;
+                    lookup.action = b.action;
+                }
+            } else if events.starts_with(wanted) {
+                lookup.prefix = true;
+            }
+        }
+        lookup
     }
+
+    /// A table of `bindings` and `commands`.
+    fn new(bindings: &[(Context, &str, Option<Action>)], commands: Vec<Command>) -> Table {
+        Table {
+            entries: bindings
+                .iter()
+                .map(|&(context, keys, action)| (context, Binding::new(notation(keys), action)))
+                .collect(),
+            commands,
+        }
+    }
+
+    /// Binds `keys` to `action` in the action's context, replacing every binding of the same
+    /// keys among the keys active with it (both of meld's `alt+right` pair, see [`Binding`]).
+    ///
+    /// When `action` is `None` (the override `none`, D031) the override names no context: it
+    /// removes the bindings of `keys` in the panes (comparison and conflicts) when there are
+    /// any, and otherwise its sidebar binding, so a key bound in both places stays bound in the
+    /// sidebar (D063).
+    fn apply(&mut self, keys: &KeySequence, action: Option<Action>) {
+        let Some(action) = action else {
+            let in_pane = self
+                .entries
+                .iter()
+                .any(|(c, b)| c.shares_keys_with(Context::Comparison) && b.keys == *keys);
+            let reach = if in_pane {
+                Context::Comparison
+            } else {
+                Context::Sidebar
+            };
+            self.entries
+                .retain(|(c, b)| !(c.shares_keys_with(reach) && b.keys == *keys));
+            return;
+        };
+        let home = action.home();
+        let binding = Binding::new(keys.clone(), Some(action));
+        let mut placed = false;
+        self.entries.retain_mut(|(c, b)| {
+            if !c.shares_keys_with(home) || b.keys != *keys {
+                return true;
+            }
+            if !placed && *c == home {
+                *b = binding.clone();
+                placed = true;
+                return true;
+            }
+            false
+        });
+        if !placed {
+            self.entries.push((home, binding));
+        }
+    }
+}
+
+/// A key sequence of the built-in tables.
+fn notation(keys: &str) -> KeySequence {
+    // The tables are constant, so a failure is a bug in them; the S033 tests build every table.
+    KeySequence::parse(keys).expect("built-in tables use valid key notation")
 }
 
 /// A keymap: its tables, with any overrides applied.
@@ -253,14 +453,13 @@ pub struct KeymapError {
 impl KeymapError {
     /// The 1-based line of the offending override.
     pub fn line(&self) -> usize {
-        todo!("S033")
+        self.line
     }
 }
 
 impl fmt::Display for KeymapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let _ = f;
-        todo!("S033")
+        write!(f, "line {}: {}", self.line, self.message)
     }
 }
 
@@ -269,8 +468,17 @@ impl std::error::Error for KeymapError {}
 impl Keymap {
     /// The default tables of `name`.
     pub fn defaults(name: KeymapName) -> Keymap {
-        let _ = name;
-        todo!("S033")
+        let tables = match name {
+            KeymapName::Meld => vec![(KeySection::Meld, defaults::meld())],
+            KeymapName::Vim => vec![
+                (KeySection::VimNormal, defaults::vim_normal()),
+                // mend binds nothing of its own in these modes (D055); the editor's keys are
+                // edtui's.
+                (KeySection::VimInsert, Table::new(&[], Vec::new())),
+                (KeySection::VimVisual, Table::new(&[], Vec::new())),
+            ],
+        };
+        Keymap { tables }
     }
 
     /// The default tables of `name` with `overrides` merged over them in order (D031, D061).
@@ -279,13 +487,215 @@ impl Keymap {
         name: KeymapName,
         overrides: &[KeyOverride],
     ) -> Result<Keymap, KeymapError> {
-        let _ = (name, overrides);
-        todo!("S033")
+        let mut keymap = Keymap::defaults(name);
+        for o in overrides {
+            let action = override_action(o)?;
+            if let Some((_, table)) = keymap.tables.iter_mut().find(|(s, _)| *s == o.section) {
+                table.apply(&o.keys, action);
+            }
+        }
+        Ok(keymap)
     }
 
     /// The table of a section, `None` if the keymap has no such table.
     pub fn table(&self, section: KeySection) -> Option<&Table> {
-        let _ = section;
-        todo!("S033")
+        self.tables
+            .iter()
+            .find(|(s, _)| *s == section)
+            .map(|(_, t)| t)
+    }
+}
+
+/// The action of an override, `None` for the removal marker `none`.
+fn override_action(o: &KeyOverride) -> Result<Option<Action>, KeymapError> {
+    if o.action == "none" {
+        return Ok(None);
+    }
+    let action = Action::parse(&o.action).map_err(|e| KeymapError {
+        line: o.line,
+        message: e.to_string(),
+    })?;
+    let mode = match o.section {
+        KeySection::Meld | KeySection::VimNormal => return Ok(Some(action)),
+        KeySection::VimInsert => "insert",
+        KeySection::VimVisual => "visual",
+    };
+    if action.is_editing() {
+        return Ok(Some(action));
+    }
+    Err(KeymapError {
+        line: o.line,
+        message: format!(
+            "'{}' is a mend action and cannot be bound in [keys.vim.{mode}]; \
+             bind it in [keys.vim.normal]",
+            action.name()
+        ),
+    })
+}
+
+/// The built-in tables (`design/mend.md` §6, D036, D041, D042, D044, D046, D050, D054, D055).
+mod defaults {
+    use super::{Action, Command, Context, Table};
+
+    use Action::*;
+    use Context::{Comparison, Conflicts, FindBar, Prompts, Sidebar};
+
+    /// The sidebar keys, the same in both keymaps (D055).
+    const SIDEBAR: [(Context, &str, Option<Action>); 14] = [
+        (Sidebar, "up", Some(SidebarUp)),
+        (Sidebar, "k", Some(SidebarUp)),
+        (Sidebar, "down", Some(SidebarDown)),
+        (Sidebar, "j", Some(SidebarDown)),
+        (Sidebar, "home", Some(SidebarFirst)),
+        (Sidebar, "g", Some(SidebarFirst)),
+        (Sidebar, "end", Some(SidebarLast)),
+        (Sidebar, "G", Some(SidebarLast)),
+        (Sidebar, "enter", Some(OpenFile)),
+        (Sidebar, "r", Some(RestoreFile)),
+        (Sidebar, "x", Some(DiscardRecovery)),
+        (Sidebar, "?", Some(ShowKeys)),
+        (Sidebar, "/", Some(FilterFiles)),
+        (Sidebar, "esc", Some(CloseSidebar)),
+    ];
+
+    /// The fixed answers of the quit prompt (`s`, `d`, `c`, `esc`) and the file-changed prompt
+    /// (`o`, `r`, `c`, `esc`); `enter` answers nothing (D017, D018, D055).
+    const PROMPTS_AND_FIND_BAR: [(Context, &str, Option<Action>); 10] = [
+        (Prompts, "s", None),
+        (Prompts, "d", None),
+        (Prompts, "o", None),
+        (Prompts, "r", None),
+        (Prompts, "c", None),
+        (Prompts, "esc", None),
+        (FindBar, "enter", None),
+        (FindBar, "up", None),
+        (FindBar, "down", None),
+        (FindBar, "esc", None),
+    ];
+
+    /// The meld keymap (D036, D042, D044, D054, D055, D059).
+    pub(super) fn meld() -> Table {
+        let own: &[(Context, &str, Option<Action>)] = &[
+            (Comparison, "alt+down", Some(NextChange)),
+            (Comparison, "ctrl+d", Some(NextChange)),
+            (Comparison, "alt+up", Some(PreviousChange)),
+            (Comparison, "ctrl+e", Some(PreviousChange)),
+            (Comparison, "alt+shift+down", Some(NextFile)),
+            (Comparison, "alt+shift+up", Some(PreviousFile)),
+            (Comparison, "ctrl+o", Some(FocusNext)),
+            (Comparison, "ctrl+shift+o", Some(FocusPrevious)),
+            (Comparison, "alt+shift+right", Some(TakeChange)),
+            (Comparison, "alt+right", Some(PutChange)),
+            (Comparison, "ctrl+b", Some(ToggleSidebar)),
+            (Comparison, "ctrl+s", Some(Save)),
+            (Comparison, "ctrl+shift+l", Some(SaveAll)),
+            (Comparison, "ctrl+r", Some(Refresh)),
+            (Comparison, "f5", Some(Refresh)),
+            (Comparison, "ctrl+q", Some(Quit)),
+            (Comparison, "ctrl+f", Some(Find)),
+            (Comparison, "ctrl+g", Some(FindNext)),
+            (Comparison, "f3", Some(FindNext)),
+            (Comparison, "ctrl+shift+g", Some(FindPrevious)),
+            (Comparison, "shift+f3", Some(FindPrevious)),
+            (Comparison, "ctrl+i", Some(GoToLine)),
+            (Comparison, "ctrl+l", Some(GoToLine)),
+            (Comparison, "ctrl+z", Some(Undo)),
+            (Comparison, "ctrl+shift+z", Some(Redo)),
+            (Comparison, "ctrl+y", Some(Redo)),
+            (Comparison, "ctrl+p", Some(ShowKeys)),
+            // The editing keys of D054; alt+right moves by word where put-change does not
+            // apply, in the right pane (D046).
+            (Comparison, "up", Some(MoveUp)),
+            (Comparison, "down", Some(MoveDown)),
+            (Comparison, "left", Some(MoveLeft)),
+            (Comparison, "right", Some(MoveRight)),
+            (Comparison, "alt+left", Some(MoveWordLeft)),
+            (Comparison, "alt+right", Some(MoveWordRight)),
+            (Comparison, "ctrl+left", Some(MoveWordLeft)),
+            (Comparison, "ctrl+right", Some(MoveWordRight)),
+            (Comparison, "home", Some(MoveLineStart)),
+            (Comparison, "end", Some(MoveLineEnd)),
+            (Comparison, "ctrl+home", Some(MoveFileStart)),
+            (Comparison, "ctrl+end", Some(MoveFileEnd)),
+            (Comparison, "pageup", Some(MovePageUp)),
+            (Comparison, "pagedown", Some(MovePageDown)),
+            (Comparison, "shift+up", Some(SelectUp)),
+            (Comparison, "shift+down", Some(SelectDown)),
+            (Comparison, "shift+left", Some(SelectLeft)),
+            (Comparison, "shift+right", Some(SelectRight)),
+            (Comparison, "ctrl+shift+left", Some(SelectWordLeft)),
+            (Comparison, "ctrl+shift+right", Some(SelectWordRight)),
+            (Comparison, "shift+home", Some(SelectLineStart)),
+            (Comparison, "shift+end", Some(SelectLineEnd)),
+            (Comparison, "ctrl+shift+home", Some(SelectFileStart)),
+            (Comparison, "ctrl+shift+end", Some(SelectFileEnd)),
+            (Comparison, "shift+pageup", Some(SelectPageUp)),
+            (Comparison, "shift+pagedown", Some(SelectPageDown)),
+            (Comparison, "ctrl+a", Some(SelectAll)),
+            (Comparison, "ctrl+c", Some(Copy)),
+            (Comparison, "ctrl+x", Some(Cut)),
+            (Comparison, "ctrl+v", Some(Paste)),
+            (Comparison, "backspace", Some(DeleteBefore)),
+            (Comparison, "delete", Some(DeleteAfter)),
+            (Comparison, "ctrl+w", Some(DeleteWordBefore)),
+            (Comparison, "enter", Some(NewLine)),
+            (Comparison, "tab", Some(Indent)),
+            (Comparison, "shift+tab", Some(Unindent)),
+            (Comparison, "esc", Some(ClearSelection)),
+            (Conflicts, "ctrl+k", Some(NextConflict)),
+            (Conflicts, "ctrl+j", Some(PreviousConflict)),
+            (Conflicts, "ctrl+u", Some(TakeBoth)),
+            (Conflicts, "ctrl+t", Some(CycleConflictSide)),
+        ];
+        Table::new(&[own, &SIDEBAR, &PROMPTS_AND_FIND_BAR].concat(), Vec::new())
+    }
+
+    /// The vim keymap's normal mode and command line (D036, D041, D042, D044, D050, D055).
+    pub(super) fn vim_normal() -> Table {
+        let own: &[(Context, &str, Option<Action>)] = &[
+            (Comparison, "] c", Some(NextChange)),
+            (Comparison, "[ c", Some(PreviousChange)),
+            (Comparison, "] f", Some(NextFile)),
+            (Comparison, "[ f", Some(PreviousFile)),
+            (Comparison, "ctrl+w h", Some(FocusLeft)),
+            (Comparison, "ctrl+w l", Some(FocusRight)),
+            (Comparison, "ctrl+w w", Some(FocusNext)),
+            (Comparison, "ctrl+w shift+w", Some(FocusPrevious)),
+            (Comparison, "d o", Some(TakeChange)),
+            (Comparison, "d p", Some(PutChange)),
+            (Comparison, "-", Some(ToggleSidebar)),
+            (Comparison, "/", Some(Find)),
+            (Comparison, "n", Some(FindNext)),
+            (Comparison, "shift+n", Some(FindPrevious)),
+            (Comparison, "u", Some(Undo)),
+            (Comparison, "ctrl+r", Some(Redo)),
+            (Comparison, "?", Some(ShowKeys)),
+            (Conflicts, "] n", Some(NextConflict)),
+            (Conflicts, "[ n", Some(PreviousConflict)),
+            (Conflicts, "g b", Some(TakeBoth)),
+            (Conflicts, "g s", Some(CycleConflictSide)),
+        ];
+        let commands = [
+            (":w", &[Save][..]),
+            (":wa", &[SaveAll]),
+            (":e", &[Refresh]),
+            (":q", &[Quit]),
+            (":qa", &[Quit]),
+            (":q!", &[QuitDiscard]),
+            (":qa!", &[QuitDiscard]),
+            (":wq", &[Save, Quit]),
+            (":x", &[Save, Quit]),
+            (":wqa", &[SaveAll, Quit]),
+            (":xa", &[SaveAll, Quit]),
+            (":help", &[ShowKeys]),
+            (":<n>", &[GoToLine]),
+        ]
+        .into_iter()
+        .map(|(name, actions)| Command {
+            name: name.to_string(),
+            actions: actions.to_vec(),
+        })
+        .collect();
+        Table::new(&[own, &SIDEBAR, &PROMPTS_AND_FIND_BAR].concat(), commands)
     }
 }
