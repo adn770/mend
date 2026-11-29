@@ -6,10 +6,10 @@ use mend_core::review::{EntryStatus, ReviewEntry, ReviewModel};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
-use ratatui::text::Span;
 use ratatui::widgets::{Block, Widget};
 
 use super::colors::Styles;
+use super::text::{ELLIPSIS, tail_within, text_width};
 
 /// The sidebar: a bordered list with one row per file of the review model.
 pub struct Sidebar<'a> {
@@ -43,8 +43,6 @@ const STATUS_COLUMN: u16 = 2;
 const UNSAVED: &str = "●";
 /// The note of a file that left the list while it has unsaved edits (D058).
 const NO_LONGER_CHANGED: &str = " (no longer changed)";
-/// What stands for the part of a path left out (D010).
-const ELLIPSIS: &str = "…";
 /// What joins the two paths of a rename (D011).
 const ARROW: &str = " → ";
 /// The rows of context kept above and below the selection (D063).
@@ -195,32 +193,6 @@ fn shorten(path: &str, room: usize) -> String {
     }
     let tail = tail_within(name, room.saturating_sub(text_width(ELLIPSIS)));
     format!("{ELLIPSIS}{tail}")
-}
-
-/// The longest end of `name` at most `room` columns wide. It never starts with a zero-width
-/// character, such as a combining mark whose base character did not fit (D063).
-fn tail_within(name: &str, room: usize) -> &str {
-    let mut room = room;
-    let mut start = name.len();
-    for (i, c) in name.char_indices().rev() {
-        let w = char_width(c);
-        if w > room {
-            break;
-        }
-        room -= w;
-        start = i;
-    }
-    name[start..].trim_start_matches(|c| char_width(c) == 0)
-}
-
-/// The width of one character in terminal columns.
-fn char_width(c: char) -> usize {
-    text_width(c.encode_utf8(&mut [0; 4]))
-}
-
-/// The width of `text` in terminal columns.
-fn text_width(text: &str) -> usize {
-    Span::raw(text).width()
 }
 
 #[cfg(test)]
