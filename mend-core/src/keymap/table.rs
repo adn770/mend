@@ -269,6 +269,11 @@ pub struct Binding {
 }
 
 impl Binding {
+    /// The words the keys overlay and the prompts show beside the keys (D050, D055, D063).
+    pub fn label(&self) -> &'static str {
+        todo!("S043")
+    }
+
     /// A binding of `keys` to `action`, with the scope of the action and the kitty mark of the
     /// keys.
     fn new(keys: KeySequence, action: Option<Action>) -> Binding {
