@@ -2,6 +2,13 @@
 
 use std::fmt;
 
+mod table;
+
+pub use table::{
+    Action, ActionParseError, Binding, Command, Context, ContextListing, Keymap, KeymapError,
+    Lookup, PaneScope, Table,
+};
+
 /// A key, independent of any terminal library.
 ///
 /// Every key that [`KeyEvent::parse`] produces prints back as notation that parses again. Codes
