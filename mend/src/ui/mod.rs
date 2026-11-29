@@ -4,3 +4,4 @@ pub mod colors;
 pub mod gutter;
 pub mod pane;
 pub mod sidebar;
+pub mod status;
