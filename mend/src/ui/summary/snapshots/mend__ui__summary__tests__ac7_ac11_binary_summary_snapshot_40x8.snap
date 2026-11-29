@@ -1,0 +1,20 @@
+---
+source: mend/src/ui/summary/tests.rs
+expression: "format!(\"{buf:?}\")"
+---
+Buffer {
+    area: Rect { x: 0, y: 0, width: 40, height: 8 },
+    content: [
+        "                                        ",
+        "                                        ",
+        "                                        ",
+        "  binary file · 12,480 → 13,102 bytes   ",
+        "                                        ",
+        "                                        ",
+        "                                        ",
+        "                                        ",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}

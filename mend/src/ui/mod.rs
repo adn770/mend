@@ -5,4 +5,5 @@ pub mod gutter;
 pub mod pane;
 pub mod sidebar;
 pub mod status;
+pub mod summary;
 mod text;

@@ -1,0 +1,20 @@
+---
+source: mend/src/ui/summary/tests.rs
+expression: "format!(\"{buf:?}\")"
+---
+Buffer {
+    area: Rect { x: 0, y: 0, width: 39, height: 8 },
+    content: [
+        "                                       ",
+        "                                       ",
+        "                                       ",
+        "          terminal too small           ",
+        "                                       ",
+        "                                       ",
+        "                                       ",
+        "                                       ",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}
