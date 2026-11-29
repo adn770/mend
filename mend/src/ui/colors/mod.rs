@@ -5,6 +5,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use mend_core::compare::ChangeKind;
 use mend_core::config::{ColorSetting, Config, ThemeName, UnderlineColor};
 use ratatui::style::{Color, Modifier, Style};
 use two_face::re_exports::syntect::highlighting::Theme;
@@ -45,6 +46,13 @@ pub enum Change {
     Added,
     /// A removed line or word.
     Removed,
+}
+
+impl From<ChangeKind> for Change {
+    /// The palette entry of a kind of change in the comparison.
+    fn from(_kind: ChangeKind) -> Change {
+        todo!("S040")
+    }
 }
 
 /// The sections of a conflict block (D042).
@@ -415,6 +423,17 @@ impl Styles {
             Some(p) => Style::new().bg(p.bg.line.get(change)),
             None => Style::new().add_modifier(Modifier::BOLD),
         }
+    }
+
+    /// Whether any colour is used; `false` with colour off (D053).
+    pub fn coloured(&self) -> bool {
+        todo!("S040")
+    }
+
+    /// The colour of a gutter band: its change's line colour, which bands use as foreground
+    /// (D063); `None` with colour off.
+    pub fn band(&self, _change: Change) -> Option<Color> {
+        todo!("S040")
     }
 
     /// A changed word (background, stronger than the line).
