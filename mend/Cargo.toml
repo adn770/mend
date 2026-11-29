@@ -9,6 +9,7 @@ mend-core = { path = "../mend-core" }
 edtui.workspace = true
 ratatui = "0.30"
 crossterm = "0.29"
+clap = { version = "4", default-features = false, features = ["std", "help", "usage", "error-context"] }
 
 [dev-dependencies]
 insta = "1"

@@ -5,7 +5,9 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use mend_core::config::{Config, KeymapName};
+use clap::error::ErrorKind;
+use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
+use mend_core::config::{Config, KeymapName, load_config};
 
 #[cfg(test)]
 mod tests;
@@ -79,7 +81,10 @@ impl Parsed {
     /// The exit code that ends the run right after parsing: `0` for help and version, `None`
     /// for a run.
     pub fn exit_code(&self) -> Option<i32> {
-        todo!("S036")
+        match self {
+            Parsed::Run(_) => None,
+            Parsed::Help(_) | Parsed::Version(_) => Some(0),
+        }
     }
 }
 
@@ -92,56 +97,227 @@ pub struct Exit {
 
 impl Exit {
     /// A usage error: exit code `2`, the line `mend: <message>`.
-    pub fn usage(_message: &str) -> Exit {
-        todo!("S036")
+    pub fn usage(message: &str) -> Exit {
+        Exit::with_code(2, message)
     }
 
     /// A runtime error: exit code `1`, the line `mend: <message>`.
-    pub fn runtime(_message: &str) -> Exit {
-        todo!("S036")
+    pub fn runtime(message: &str) -> Exit {
+        Exit::with_code(1, message)
     }
 
     /// Nothing to review: exit code `0`, the line `mend: no changes`, with the untracked hint
     /// when `untracked` is not zero.
-    pub fn no_changes(_untracked: usize) -> Exit {
-        todo!("S036")
+    pub fn no_changes(untracked: usize) -> Exit {
+        let message = match untracked {
+            0 => "no changes".to_string(),
+            1 => "no changes (1 untracked file; use --untracked)".to_string(),
+            n => format!("no changes ({n} untracked files; use --untracked)"),
+        };
+        Exit::with_code(0, &message)
     }
 
     /// No terminal on standard input or output: exit code `1`.
     pub fn needs_terminal() -> Exit {
-        todo!("S036")
+        Exit::with_code(1, "needs a terminal")
     }
 
     /// The process exit code.
     pub fn code(&self) -> i32 {
-        todo!("S036")
+        self.code
     }
 
     /// The single line, starting with `mend: ` and without a line end.
     pub fn line(&self) -> &str {
-        todo!("S036")
+        &self.line
+    }
+
+    /// Control characters, line ends included, become spaces: whatever the message quotes (a
+    /// path, an argument, a library's text), the result stays one line (D051).
+    fn with_code(code: i32, message: &str) -> Exit {
+        let message: String = message
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect();
+        Exit {
+            code,
+            line: format!("mend: {message}"),
+        }
     }
 }
 
+/// Both synopsis lines of D051; clap prints them after `Usage: `.
+const SYNOPSIS: &str =
+    "mend [options] [--] [<path>...]\n       mend --no-index [options] <old> <new>";
+
+/// The `--keymap` values and what each selects; the accepted values and the mapping both come
+/// from here.
+const KEYMAPS: [(&str, KeymapName); 2] = [("vim", KeymapName::Vim), ("meld", KeymapName::Meld)];
+
+/// The clap description of the command line (D051): long options only, except `-h` and `-V`.
+fn command() -> Command {
+    let flag = |name: &'static str, help: &'static str| {
+        Arg::new(name)
+            .long(name)
+            .action(ArgAction::SetTrue)
+            .help(help)
+    };
+    Command::new("mend")
+        .no_binary_name(true)
+        .version(env!("CARGO_PKG_VERSION"))
+        .about("Side-by-side diff viewer and editor for the terminal")
+        .override_usage(SYNOPSIS)
+        .arg(
+            flag(
+                "staged",
+                "Compare with the index instead of the working tree",
+            )
+            .visible_alias("cached"),
+        )
+        .arg(
+            Arg::new("base")
+                .long("base")
+                .value_name("rev")
+                .value_parser(value_parser!(String))
+                .help("Compare <rev> instead of HEAD"),
+        )
+        .arg(flag(
+            "merge-base",
+            "Use the merge-base of --base and HEAD as the left side",
+        ))
+        .arg(flag("untracked", "Include untracked files"))
+        .arg(flag(
+            "no-index",
+            "Compare two files or directories outside git",
+        ))
+        .arg(
+            Arg::new("keymap")
+                .long("keymap")
+                .value_name("keymap")
+                .value_parser(KEYMAPS.map(|(name, _)| name))
+                .help("Override the configured keymap"),
+        )
+        .arg(
+            Arg::new("config")
+                .long("config")
+                .value_name("path")
+                .value_parser(value_parser!(PathBuf))
+                .help("Read this configuration file instead of the default one"),
+        )
+        .arg(
+            Arg::new("paths")
+                .value_name("path")
+                .num_args(0..)
+                .action(ArgAction::Append)
+                .value_parser(value_parser!(PathBuf))
+                .help("Review only these files and folders; with --no-index, <old> and <new>"),
+        )
+}
+
+/// The one-line message of a clap usage error: the first line of its report, without the
+/// `error: ` prefix, since D051 allows a single line.
+fn clap_message(error: &clap::Error) -> String {
+    let rendered = error.render().to_string();
+    let first = rendered.lines().next().unwrap_or_default();
+    first.strip_prefix("error: ").unwrap_or(first).to_string()
+}
+
+/// The typed options from clap's matches, rejecting the combinations D008, D047 and D048 forbid.
+fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
+    let staged = matches.get_flag("staged");
+    let merge_base = matches.get_flag("merge-base");
+    let untracked = matches.get_flag("untracked");
+    let base = matches.get_one::<String>("base").cloned();
+    let paths: Vec<PathBuf> = matches
+        .get_many::<PathBuf>("paths")
+        .map(|values| values.cloned().collect())
+        .unwrap_or_default();
+    // clap accepts only the names in `KEYMAPS`, so the lookup always finds one.
+    let keymap = matches.get_one::<String>("keymap").and_then(|name| {
+        KEYMAPS
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, keymap)| *keymap)
+    });
+    let config = matches.get_one::<PathBuf>("config").cloned();
+
+    let mode = if matches.get_flag("no-index") {
+        let conflicts = [
+            (staged, "--staged"),
+            (base.is_some(), "--base"),
+            (merge_base, "--merge-base"),
+            (untracked, "--untracked"),
+        ];
+        if let Some((_, flag)) = conflicts.iter().find(|(set, _)| *set) {
+            return Err(Exit::usage(&format!(
+                "`--no-index` cannot be used with `{flag}`"
+            )));
+        }
+        let Ok([old, new]) = <[PathBuf; 2]>::try_from(paths) else {
+            return Err(Exit::usage(
+                "`--no-index` takes exactly two paths, <old> and <new>",
+            ));
+        };
+        Mode::NoIndex { old, new }
+    } else {
+        if untracked && staged {
+            return Err(Exit::usage("`--untracked` cannot be used with `--staged`"));
+        }
+        let left = match (base, merge_base) {
+            (None, true) => return Err(Exit::usage("`--merge-base` needs `--base <rev>`")),
+            (None, false) => LeftSide::Head,
+            (Some(rev), false) => LeftSide::Rev(rev),
+            (Some(rev), true) => LeftSide::MergeBase(rev),
+        };
+        let right = if staged {
+            RightSide::Index
+        } else {
+            RightSide::WorkingTree
+        };
+        Mode::Review {
+            left,
+            right,
+            untracked,
+            paths,
+        }
+    };
+    Ok(Options {
+        mode,
+        keymap,
+        config,
+    })
+}
+
 /// Parses the arguments after the program name.
-pub fn parse<I, S>(_args: I) -> Result<Parsed, Exit>
+pub fn parse<I, S>(args: I) -> Result<Parsed, Exit>
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString> + Clone,
 {
-    todo!("S036")
+    match command().try_get_matches_from(args) {
+        Ok(matches) => options_from(&matches).map(Parsed::Run),
+        Err(error) => match error.kind() {
+            ErrorKind::DisplayHelp => Ok(Parsed::Help(error.render().to_string())),
+            ErrorKind::DisplayVersion => Ok(Parsed::Version(error.render().to_string())),
+            _ => Err(Exit::usage(&clap_message(&error))),
+        },
+    }
 }
 
 /// Reads the configuration: the file named with `--config` (which must be readable), else the
 /// default file at `default_path` (which may be absent). Any problem is a usage error naming the
 /// file, line and problem.
-pub fn load_configuration(_options: &Options, _default_path: &Path) -> Result<Config, Exit> {
-    todo!("S036")
+pub fn load_configuration(options: &Options, default_path: &Path) -> Result<Config, Exit> {
+    let (path, explicit) = match &options.config {
+        Some(path) => (path.as_path(), true),
+        None => (default_path, false),
+    };
+    load_config(path, explicit).map_err(|error| Exit::usage(&error.to_string()))
 }
 
 /// The keymap of the run: `--keymap` when given, else the configured one.
-pub fn effective_keymap(_options: &Options, _config: &Config) -> KeymapName {
-    todo!("S036")
+pub fn effective_keymap(options: &Options, config: &Config) -> KeymapName {
+    options.keymap.unwrap_or(config.keymap)
 }
 
 /// What the review turned out to hold, once the repository and revisions were resolved.
@@ -178,6 +354,24 @@ pub struct StartUp {
 
 /// The first problem of the start-up, in the order options, configuration, repository and
 /// revisions, empty review, terminal; `None` when the screen can open.
-pub fn check_startup(_startup: StartUp) -> Option<Exit> {
-    todo!("S036")
+pub fn check_startup(startup: StartUp) -> Option<Exit> {
+    let StartUp {
+        options,
+        config,
+        review,
+        stdin_is_terminal,
+        stdout_is_terminal,
+    } = startup;
+    if let Err(exit) = options.and(config) {
+        return Some(exit);
+    }
+    match review {
+        Err(exit) => return Some(exit),
+        Ok(ReviewState::Empty {
+            untracked,
+            recovery_copies: false,
+        }) => return Some(Exit::no_changes(untracked)),
+        Ok(_) => {}
+    }
+    (!(stdin_is_terminal && stdout_is_terminal)).then(Exit::needs_terminal)
 }
