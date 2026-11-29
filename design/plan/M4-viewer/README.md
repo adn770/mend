@@ -14,7 +14,7 @@ bands, status line, linked scrolling and quitting.
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S036](S036.md) | Command-line parsing, validation, exit codes and start-up messages | S032 | done |
-| [S037](S037.md) | Colours: depth detection, palettes, themes, underline support | S032 | todo |
+| [S037](S037.md) | Colours: depth detection, palettes, themes, underline support | S032 | done |
 | [S038](S038.md) | Sidebar | S021, S037 | todo |
 | [S039](S039.md) | Pane: editor view, line numbers, markers, diff colours, underline | S008, S009, S017, S023, S024, S025, S026, S037 | todo |
 | [S040](S040.md) | Gutter bands | S029, S037 | todo |
