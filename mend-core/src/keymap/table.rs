@@ -182,7 +182,7 @@ impl Action {
 
     /// Whether this is an editing action, the only kind the vim insert and visual tables may
     /// bind (D061).
-    fn is_editing(self) -> bool {
+    pub(super) fn is_editing(self) -> bool {
         self.row().2 == Kind::Editing
     }
 
@@ -440,6 +440,7 @@ fn notation(keys: &str) -> KeySequence {
 /// A keymap: its tables, with any overrides applied.
 #[derive(Clone, Debug)]
 pub struct Keymap {
+    name: KeymapName,
     tables: Vec<(KeySection, Table)>,
 }
 
@@ -478,7 +479,12 @@ impl Keymap {
                 (KeySection::VimVisual, Table::new(&[], Vec::new())),
             ],
         };
-        Keymap { tables }
+        Keymap { name, tables }
+    }
+
+    /// Which keymap this is.
+    pub(super) fn name(&self) -> KeymapName {
+        self.name
     }
 
     /// The default tables of `name` with `overrides` merged over them in order (D031, D061).

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+mod editor;
 mod matcher;
 mod table;
 
