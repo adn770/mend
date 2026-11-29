@@ -4,4 +4,7 @@
 #[allow(dead_code)] // used by the event loop (S046)
 mod cli;
 
+#[allow(dead_code)] // used by the widgets (S038 onwards)
+mod ui;
+
 fn main() {}
