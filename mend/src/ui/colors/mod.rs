@@ -50,8 +50,12 @@ pub enum Change {
 
 impl From<ChangeKind> for Change {
     /// The palette entry of a kind of change in the comparison.
-    fn from(_kind: ChangeKind) -> Change {
-        todo!("S040")
+    fn from(kind: ChangeKind) -> Change {
+        match kind {
+            ChangeKind::Changed => Change::Changed,
+            ChangeKind::Added => Change::Added,
+            ChangeKind::Removed => Change::Removed,
+        }
     }
 }
 
@@ -427,13 +431,13 @@ impl Styles {
 
     /// Whether any colour is used; `false` with colour off (D053).
     pub fn coloured(&self) -> bool {
-        todo!("S040")
+        self.palette.is_some()
     }
 
     /// The colour of a gutter band: its change's line colour, which bands use as foreground
     /// (D063); `None` with colour off.
-    pub fn band(&self, _change: Change) -> Option<Color> {
-        todo!("S040")
+    pub fn band(&self, change: Change) -> Option<Color> {
+        self.palette.as_ref().map(|p| p.bg.line.get(change))
     }
 
     /// A changed word (background, stronger than the line).

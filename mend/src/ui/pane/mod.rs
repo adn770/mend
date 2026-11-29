@@ -141,10 +141,10 @@ impl<'a> Rows<'a> {
     fn line_style(&self, line: usize) -> Style {
         let mut style = Style::default();
         if let Some(change) = self.change_of(line) {
-            style = style.patch(self.styles.line(colour_of(change.kind)));
+            style = style.patch(self.styles.line(Change::from(change.kind)));
         }
         if let Some(change) = self.gap_at(line + 1) {
-            style = style.patch(self.styles.empty_side(colour_of(change.kind)));
+            style = style.patch(self.styles.empty_side(Change::from(change.kind)));
         }
         style
     }
@@ -184,7 +184,7 @@ impl<'a> Rows<'a> {
             .zip(self.words)
             .flat_map(|(change, marks)| {
                 let marks = self.pick(&marks.left, &marks.right);
-                let style = self.styles.word(colour_of(change.kind));
+                let style = self.styles.word(Change::from(change.kind));
                 marks.iter().filter_map(move |mark| {
                     // edtui's ranges include their end column.
                     let last = mark.columns.end.checked_sub(1)?;
@@ -216,15 +216,6 @@ impl<'a> Rows<'a> {
                 Style::default(),
             );
         }
-    }
-}
-
-/// The palette entry of a kind of change.
-fn colour_of(kind: ChangeKind) -> Change {
-    match kind {
-        ChangeKind::Changed => Change::Changed,
-        ChangeKind::Added => Change::Added,
-        ChangeKind::Removed => Change::Removed,
     }
 }
 
