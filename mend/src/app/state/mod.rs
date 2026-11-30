@@ -5,6 +5,7 @@
 mod draw;
 mod file;
 mod hints;
+mod scroll;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -126,6 +127,8 @@ pub struct App {
     status: StatusState,
     /// The quit prompt is open (D017).
     quit_prompt: bool,
+    /// The digits typed in the meld go-to-line prompt, while it is open (D055).
+    go_to_line_prompt: Option<String>,
     exit_code: Option<i32>,
     styles: Styles,
     /// The panes' side names.
@@ -169,6 +172,7 @@ impl App {
             placeholders: HashMap::new(),
             status: StatusState::new(),
             quit_prompt: false,
+            go_to_line_prompt: None,
             exit_code: None,
             styles: look.styles,
             sides: look.sides,
@@ -237,6 +241,7 @@ impl App {
 
     /// Draws the whole screen into `buf`, over `buf.area`.
     pub fn render(&mut self, buf: &mut Buffer) {
+        self.link_panes();
         draw::render(self, buf);
     }
 
@@ -252,6 +257,10 @@ impl App {
 
     fn open_file(&self) -> Option<&FileView> {
         self.files.get(self.open.as_ref()?)
+    }
+
+    fn open_file_mut(&mut self) -> Option<&mut FileView> {
+        self.files.get_mut(self.open.as_ref()?)
     }
 
     /// The screen's layout at the terminal's size.
@@ -292,6 +301,10 @@ impl App {
             self.command_line_key(event);
             return;
         }
+        if self.go_to_line_prompt.is_some() {
+            self.go_to_line_key(event);
+            return;
+        }
         let situation = Situation {
             focus: self.focus,
             mode: self.vim_mode().unwrap_or(VimMode::Normal),
@@ -303,8 +316,7 @@ impl App {
         for output in self.matcher.key(event, situation) {
             match output {
                 Output::Action(action) => self.run(action),
-                // Editing is S047's.
-                Output::Editor(_) => {}
+                Output::Editor(event) => self.editor_key(event, situation.mode),
             }
         }
     }
@@ -329,6 +341,30 @@ impl App {
         }
     }
 
+    /// A key of the meld go-to-line prompt: digits are typed, `enter` goes, `esc` cancels;
+    /// other keys do nothing (D055).
+    fn go_to_line_key(&mut self, event: KeyEvent) {
+        if event.modifiers != Modifiers::default() {
+            return;
+        }
+        match event.code {
+            KeyCode::Char(digit) if digit.is_ascii_digit() => {
+                if let Some(digits) = self.go_to_line_prompt.as_mut() {
+                    digits.push(digit);
+                }
+            }
+            KeyCode::Enter => {
+                let digits = self.go_to_line_prompt.take().unwrap_or_default();
+                if !digits.is_empty() {
+                    // Only digits are typed, so parsing fails only on overflow: the last line.
+                    self.go_to_line(digits.parse().unwrap_or(usize::MAX));
+                }
+            }
+            KeyCode::Esc => self.go_to_line_prompt = None,
+            _ => {}
+        }
+    }
+
     /// A key of the vim command line; a command run carries out its steps (D055).
     fn command_line_key(&mut self, event: KeyEvent) {
         match self.command_line.key(event) {
@@ -336,8 +372,7 @@ impl App {
                 for step in steps {
                     match step {
                         CommandStep::Action(action) => self.run(action),
-                        // Going to a line comes with the navigation stories.
-                        CommandStep::GoToLine(_) => {}
+                        CommandStep::GoToLine(number) => self.go_to_line(number),
                     }
                 }
             }
@@ -392,6 +427,7 @@ impl App {
                 }
             }
             Action::QuitDiscard => self.exit_code = Some(0),
+            Action::GoToLine => self.go_to_line_prompt = Some(String::new()),
             _ => {}
         }
     }
@@ -495,11 +531,12 @@ impl App {
         self.open = Some(path);
     }
 
-    /// A left click: on a row of the sidebar it opens that file (D012). While the quit prompt or
-    /// the command line is open it takes every key, and a click changes nothing behind it.
+    /// A left click: on a row of the sidebar it opens that file (D012). While the quit prompt, the
+    /// command line or the go-to-line prompt is open it takes every key, and a click changes
+    /// nothing behind it.
     fn click(&mut self, column: u16, row: u16) {
         self.matcher.interrupt(Interrupt::MouseClick);
-        if self.quit_prompt || self.command_line.is_open() {
+        if self.quit_prompt || self.command_line.is_open() || self.go_to_line_prompt.is_some() {
             return;
         }
         if is_too_small(self.size.0, self.size.1) {
@@ -567,9 +604,5 @@ impl App {
         if let Some(view) = self.open_file_mut() {
             view.unsaved = unsaved;
         }
-    }
-
-    fn open_file_mut(&mut self) -> Option<&mut FileView> {
-        self.files.get_mut(self.open.as_ref()?)
     }
 }

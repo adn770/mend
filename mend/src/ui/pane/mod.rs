@@ -45,12 +45,8 @@ impl Widget for Pane<'_> {
         let inner = block.inner(area);
         block.render(area, buf);
 
-        let number_width = to_u16(number_column_width(self.diff)).min(inner.width);
-        let text = Rect {
-            x: inner.x + number_width,
-            width: inner.width - number_width,
-            ..inner
-        };
+        let text = text_area(area, self.diff);
+        let number_width = text.x - inner.x;
         let rows = Rows {
             diff: self.diff,
             words: self.words,
@@ -85,18 +81,50 @@ const DRAW_PASSES: usize = 3;
 impl Pane<'_> {
     /// The editor view of the text: no wrapping, no line numbers or status line of its own, and
     /// no style of its own over what the pane paints.
+    ///
+    /// The horizontal offset is free: both panes share one offset (D039), which a pane keeps even
+    /// when its cursor sits on a line shorter than the offset. The focused pane follows its cursor
+    /// sideways through [`settle`] before it is drawn.
     fn view(&mut self) -> EditorView<'_, '_> {
-        let theme = EditorTheme::default()
-            .base(Style::default())
-            .cursor_style(Style::default())
-            .line_numbers_style(Style::default())
-            .hide_status_line();
-        EditorView::new(self.state)
-            .theme(theme)
-            .wrap(false)
-            .tab_width(self.tab_width)
+        editor_view(self.state, self.tab_width)
+            .free_hscroll(true)
             .syntax_highlighter(self.highlighter.clone())
     }
+}
+
+/// The editor view of a pane's text without syntax colours: no wrapping, no line numbers or
+/// status line of its own, and no style of its own over what the pane paints.
+fn editor_view(state: &mut EditorState, tab_width: usize) -> EditorView<'_, '_> {
+    let theme = EditorTheme::default()
+        .base(Style::default())
+        .cursor_style(Style::default())
+        .line_numbers_style(Style::default())
+        .hide_status_line();
+    EditorView::new(state)
+        .theme(theme)
+        .wrap(false)
+        .tab_width(tab_width)
+}
+
+/// The area of a pane's text in a pane drawn over `area`: inside its border, right of the
+/// line-number column of `diff`'s two files (D061).
+pub fn text_area(area: Rect, diff: &LineDiff) -> Rect {
+    let inner = Block::bordered().inner(area);
+    let number_width = to_u16(number_column_width(diff)).min(inner.width);
+    Rect {
+        x: inner.x + number_width,
+        width: inner.width - number_width,
+        ..inner
+    }
+}
+
+/// Lets edtui move the offsets of `state`, whose text is drawn in `text`, so that its cursor is
+/// in view both ways, as it does on drawing a pane whose offset follows the cursor. Panes are
+/// drawn with a free horizontal offset (D039), so the pane being scrolled settles here first,
+/// drawn into a scratch buffer, before the other pane follows it (D033, D045).
+pub fn settle(state: &mut EditorState, text: Rect, tab_width: usize) {
+    let mut scratch = Buffer::empty(text);
+    editor_view(state, tab_width).render(text, &mut scratch);
 }
 
 /// What each line of one side of the comparison is drawn with.

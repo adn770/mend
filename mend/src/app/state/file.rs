@@ -7,6 +7,7 @@ use mend_core::compare::{
 };
 
 use super::Loaded;
+use super::scroll::Linked;
 
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
 /// buffer's edits, its undo history and its `●` survive opening another file (D017).
@@ -27,6 +28,9 @@ pub(super) struct FileView {
     pub(super) unsaved: bool,
     /// The syntax highlighter of both panes; `None` draws no syntax colours (S039).
     pub(super) highlighter: Option<SyntaxHighlighter>,
+    /// Both panes' offsets after the other pane last followed the driving one; `None` until
+    /// the panes are first linked (S049).
+    pub(super) linked: Option<Linked>,
 }
 
 impl FileView {
@@ -41,6 +45,7 @@ impl FileView {
             current: None,
             unsaved: false,
             highlighter,
+            linked: None,
         };
         view.rediff();
         view
@@ -71,6 +76,8 @@ impl FileView {
         let offset = line.saturating_sub(sync_row(text_rows)).min(last_offset);
         self.right.cursor = Index2::new(line, 0);
         self.right.set_viewport_offset(0, offset);
+        // The left pane follows the new place, whatever offset it was given before (D045).
+        self.linked = None;
     }
 
     /// The change counter of the pane on `side`, from its cursor (D046).

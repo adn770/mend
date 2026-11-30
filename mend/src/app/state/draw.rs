@@ -187,7 +187,8 @@ fn titles(
 }
 
 impl App {
-    /// The quit prompt or the vim command line, whichever is open (D017, D055).
+    /// The quit prompt, the vim command line or the go-to-line prompt, whichever is open (D017,
+    /// D055).
     fn bar(&self) -> Option<Bar> {
         if self.quit_prompt {
             Some(Bar::QuitPrompt {
@@ -199,7 +200,9 @@ impl App {
                 cursor: self.command_line.cursor(),
             })
         } else {
-            None
+            self.go_to_line_prompt.as_ref().map(|digits| Bar::GoToLine {
+                digits: digits.clone(),
+            })
         }
     }
 
