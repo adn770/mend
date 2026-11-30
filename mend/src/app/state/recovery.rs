@@ -194,6 +194,19 @@ impl App {
         self.recovery.zone = zone;
     }
 
+    /// The paths of the copies still offered as `!` entries, as the review model lists them; the
+    /// model reads only their paths, so their contents are left empty (D044, D058).
+    pub(super) fn offered_rows(&self) -> Vec<RecoveredFile> {
+        self.recovery
+            .offered
+            .keys()
+            .map(|path| RecoveredFile {
+                path: path.clone(),
+                content: Vec::new(),
+            })
+            .collect()
+    }
+
     /// Opens the `!` entry `key`, which must be the open row: the copy on the left, the file on
     /// disk on the right (D044). Before the copies are known nothing opens.
     pub(super) fn open_recovered(&mut self, key: FileKey) {

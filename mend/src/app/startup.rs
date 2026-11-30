@@ -5,7 +5,10 @@
 use std::path::{Path, PathBuf};
 
 use mend_core::config::Config;
-use mend_core::git::{ChangeStatus, ChangedFile, GitError, GitRunner, ReviewList};
+use mend_core::git::{
+    ChangeStatus, ChangedFile, GitError, GitRunner, ReviewList, list_changes, list_unmerged,
+    resolve_base,
+};
 
 use super::Capabilities;
 use super::loader::{RelistFn, Relisted};
@@ -64,24 +67,45 @@ pub fn review_entries(
     (entries, state)
 }
 
-/// Reads the review again for a refresh (S053; D018, D047, D058).
+/// Reads the review again for a refresh: resolves the left side `request` names, lists the
+/// changed files under `paths` (untracked ones only when `untracked`) and the unmerged files
+/// (S053; D018, D047, D058).
 pub fn reread_review(
-    _runner: &GitRunner,
-    _request: &SideRequest<'_>,
-    _untracked: bool,
-    _paths: &[PathBuf],
+    runner: &GitRunner,
+    request: &SideRequest<'_>,
+    untracked: bool,
+    paths: &[PathBuf],
 ) -> Result<Relisted, GitError> {
-    todo!("S053")
+    let base = resolve_base(runner, request.base, request.merge_base)?;
+    let list = list_changes(runner, &base.id, request.staged, paths)?;
+    let unmerged = list_unmerged(runner, paths)?;
+    let (entries, _) = review_entries(list, untracked, false);
+    Ok(Relisted {
+        base,
+        entries,
+        unmerged,
+    })
 }
 
-/// How a refresh lists the review again (S053; D018, D047).
+/// How a refresh lists the review again: [`reread_review`] of `request`, the left side resolved
+/// afresh, and of the files under `paths`, untracked ones only with `untracked`, running git
+/// with `runner` as at start (S053; D018, D047).
 pub fn relist_fn(
-    _runner: GitRunner,
-    _request: &SideRequest<'_>,
-    _untracked: bool,
-    _paths: Vec<PathBuf>,
+    runner: GitRunner,
+    request: &SideRequest<'_>,
+    untracked: bool,
+    paths: Vec<PathBuf>,
 ) -> RelistFn {
-    todo!("S053")
+    let base = request.base.map(str::to_string);
+    let (merge_base, staged) = (request.merge_base, request.staged);
+    Box::new(move || {
+        let request = SideRequest {
+            base: base.as_deref(),
+            merge_base,
+            staged,
+        };
+        reread_review(&runner, &request, untracked, &paths)
+    })
 }
 
 /// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it

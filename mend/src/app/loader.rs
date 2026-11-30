@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use mend_core::git::{ChangedFile, GitError, GitRunner, ResolvedBase, UnmergedFile};
@@ -66,33 +67,41 @@ pub trait Loader {
         Vec::new()
     }
 
-    /// Reads the review again for a refresh (S053; D018, D047, D058).
+    /// Reads the review again for a refresh: resolves the left side afresh and lists the changed
+    /// and the unmerged files, and points later reads at the new left side and the new list
+    /// (S053; D018, D047, D058). The error is the text to show. A loader that cannot list the
+    /// review again says so.
     fn relist(&mut self) -> Result<Refreshed, String> {
-        todo!("S053")
+        Err(NO_REFRESH.to_string())
     }
 }
 
-/// What a refresh reads again from git (S053; D018, D042, D047, D058).
+/// What a refresh reads again from git: the left side resolved afresh, the changed files and the
+/// unmerged ones (S053; D018, D042, D047, D058).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Relisted {
-    /// The left side as it resolves now (D047).
+    /// The left side as it resolves now, so that a moved `--base` is picked up (D047).
     pub base: ResolvedBase,
-    /// The files under review.
+    /// The files under review, without the untracked ones when `--untracked` is not given.
     pub entries: Vec<ChangedFile>,
     /// The unmerged files (D042).
     pub unmerged: Vec<UnmergedFile>,
 }
 
-/// What a loader answers to a refresh.
+/// What a loader answers to a refresh: the review listed again, and whether the left side now
+/// resolves to another commit than the one files were read against until then (D047).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refreshed {
     /// The review as git lists it now.
     pub listing: Relisted,
-    /// The left side moved (D047).
+    /// The left side moved, so the files already read have another left text.
     pub base_moved: bool,
 }
 
-/// How a refresh lists the review again (S053).
+/// What a loader that cannot list the review again answers to a refresh.
+const NO_REFRESH: &str = "cannot refresh this review";
+
+/// How a refresh lists the review again: resolves the left side and lists the files (S053).
 pub type RelistFn = Box<dyn FnMut() -> Result<Relisted, GitError>>;
 
 /// What the worker does with one entry.
@@ -159,6 +168,16 @@ pub struct GitLoader {
     worker: Option<JoinHandle<()>>,
     /// Files that arrived without text, kept for [`Loader::unshown`].
     unshown: Vec<Unshown>,
+    /// How a refresh lists the review again, and the sides the worker reads with, whose left
+    /// side it moves; `None` for a loader that cannot refresh.
+    relister: Option<Relister>,
+}
+
+/// What a [`GitLoader`] refreshes through.
+struct Relister {
+    relist: RelistFn,
+    /// The sides the worker reads each file with.
+    sides: Arc<Mutex<ReviewSides>>,
 }
 
 impl GitLoader {
@@ -186,21 +205,30 @@ impl GitLoader {
             outcomes,
             worker: Some(worker),
             unshown: Vec::new(),
+            relister: None,
         })
     }
 
     /// A loader reading the review's `entries` from git with `runner`, which works in the
-    /// repository root, and from the working tree of `sides`.
+    /// repository root, and from the working tree of `sides`; a refresh lists the review again
+    /// with `relist` and reads later files against the left side it resolves (D047).
     pub fn for_review(
         entries: Vec<ChangedFile>,
         runner: GitRunner,
         sides: ReviewSides,
-        _relist: RelistFn,
+        relist: RelistFn,
     ) -> io::Result<GitLoader> {
-        GitLoader::spawn(
+        let sides = Arc::new(Mutex::new(sides));
+        let worker_sides = Arc::clone(&sides);
+        let mut loader = GitLoader::spawn(
             entries,
-            Box::new(move |change| mend_core::review::load_entry(&runner, &sides, change)),
-        )
+            Box::new(move |change| {
+                let sides = lock(&worker_sides).clone();
+                mend_core::review::load_entry(&runner, &sides, change)
+            }),
+        )?;
+        loader.relister = Some(Relister { relist, sides });
+        Ok(loader)
     }
 }
 
@@ -233,6 +261,34 @@ impl Loader for GitLoader {
     fn unshown(&mut self) -> Vec<Unshown> {
         std::mem::take(&mut self.unshown)
     }
+
+    fn relist(&mut self) -> Result<Refreshed, String> {
+        let Some(relister) = self.relister.as_mut() else {
+            return Err(NO_REFRESH.to_string());
+        };
+        let listing = (relister.relist)().map_err(|error| error.to_string())?;
+        let base_moved = {
+            let mut sides = lock(&relister.sides);
+            let moved = sides.base != listing.base.id;
+            sides.base.clone_from(&listing.base.id);
+            moved
+        };
+        self.entries = listing
+            .entries
+            .iter()
+            .map(|entry| (entry.path.clone(), entry.clone()))
+            .collect();
+        Ok(Refreshed {
+            listing,
+            base_moved,
+        })
+    }
+}
+
+/// The sides behind `sides`; a worker that panicked holding them left them whole, since it only
+/// clones them.
+fn lock(sides: &Mutex<ReviewSides>) -> MutexGuard<'_, ReviewSides> {
+    sides.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl GitLoader {

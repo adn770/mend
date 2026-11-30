@@ -10,6 +10,7 @@ mod file;
 mod hints;
 mod indent;
 mod recovery;
+mod refresh;
 mod save;
 mod scroll;
 
@@ -202,6 +203,9 @@ pub struct App {
     /// The files whose reading has been started, so each is read once (D034). A recovery row is
     /// not read by the loader: its left side is the copy and its right side the file on disk.
     requested: HashSet<PathBuf>,
+    /// The kept files whose left side moved, so that their next reading replaces only that side
+    /// (D047); any other reading of a kept file is ignored (D017).
+    left_rereads: HashSet<PathBuf>,
     /// The files whose reading ended without text, and what shows instead (D021, D034).
     placeholders: HashMap<FileKey, Placeholder>,
     status: StatusState,
@@ -270,6 +274,7 @@ impl App {
             open: None,
             files: HashMap::new(),
             requested: HashSet::new(),
+            left_rereads: HashSet::new(),
             placeholders: HashMap::new(),
             status: StatusState::new(),
             quit_prompt: false,
@@ -313,6 +318,8 @@ impl App {
                 self.sidebar.resize(width);
                 self.keep_focus_visible();
             }
+            // In every mode, as the refresh command (D058, D063).
+            Event::FocusGained => self.refresh(),
             _ => {}
         }
         self.publish_recovery();
@@ -352,13 +359,18 @@ impl App {
     pub fn poll(&mut self) {
         for loaded in self.loader.finished() {
             let key = FileKey::review(loaded.path.clone());
-            if self.files.contains_key(&key) {
-                // A kept buffer is never replaced (D017).
+            if let Some(view) = self.files.get_mut(&key) {
+                // A kept right buffer is never replaced (D017); the left side is, once it moved
+                // (D047).
+                if self.left_rereads.remove(&loaded.path) {
+                    view.reload_left(loaded.left, self.clipboard.as_ref());
+                }
                 continue;
             }
             self.insert_view(key, loaded);
         }
         for unshown in self.loader.unshown() {
+            self.left_rereads.remove(&unshown.path);
             let key = FileKey::review(unshown.path);
             self.placeholders.insert(key, unshown.placeholder);
         }
@@ -643,6 +655,7 @@ impl App {
                 self.save_all();
             }
             Action::DiscardRecovery => self.discard_recovery(),
+            Action::Refresh => self.refresh(),
             _ => {}
         }
     }
@@ -745,15 +758,23 @@ impl App {
             if !reloaded {
                 view.place_at_start(text_rows);
             }
+            // A kept file whose left side moved is read again for it (D047).
+            self.request(&key);
             self.open = Some(key);
         } else if key.recovered {
             self.open = Some(key.clone());
             self.open_recovered(key);
         } else {
-            if self.requested.insert(key.path.clone()) {
-                self.loader.start(&key.path);
-            }
+            self.request(&key);
             self.open = Some(key);
+        }
+    }
+
+    /// Starts reading the row `key` unless its reading has been started already, so each file is
+    /// read once (D034); a recovery row is never read by the loader.
+    fn request(&mut self, key: &FileKey) {
+        if !key.recovered && self.requested.insert(key.path.clone()) {
+            self.loader.start(&key.path);
         }
     }
 

@@ -22,7 +22,7 @@ use crate::app::clipboard::Clipboard;
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
 /// buffer's edits, its undo history and its `●` survive opening another file (D017).
 pub(super) struct FileView {
-    /// The left side's text, which never changes.
+    /// The left side's text, which changes only when a refresh finds the left side moved (D047).
     left_text: String,
     /// The left pane's buffer.
     pub(super) left: EditorState,
@@ -161,26 +161,28 @@ impl FileView {
         read_only: Option<ReadOnlyReason>,
         clipboard: Option<&Clipboard>,
     ) {
-        let mut right = EditorState::new(Lines::from(text));
-        right.mode = match self.right.mode {
-            EditorMode::Visual => EditorMode::Normal,
-            mode => mode,
-        };
-        let (x, y) = self.right.viewport_offset();
-        let kept = reload_position(self.right.cursor.row + 1, y + 1, right.lines.len());
-        right.cursor = Index2::new(kept.cursor_line - 1, self.right.cursor.col);
-        clamp_column(&mut right);
-        right.set_viewport_offset(x, kept.first_visible_line - 1);
-        if let Some(clipboard) = clipboard {
-            right.set_clipboard(clipboard.clone());
-        }
-        self.right = right;
+        self.right = reloaded(&self.right, text, clipboard);
         self.right_read_only = read_only;
+        self.mark_saved();
+        self.compare_reloaded();
+    }
+
+    /// Replaces the left buffer with `text`, the left side read again after it moved, keeping
+    /// its cursor and scroll lines as [`FileView::reload_right`] does; the right buffer and its
+    /// edits stay (D018, D047).
+    pub(super) fn reload_left(&mut self, text: String, clipboard: Option<&Clipboard>) {
+        self.left = reloaded(&self.left, &text, clipboard);
+        self.left_text = text;
+        self.compare_reloaded();
+    }
+
+    /// Compares the buffers again once one of them was replaced: the places and selections that
+    /// named the old text are dropped.
+    fn compare_reloaded(&mut self) {
         self.current = None;
         self.rediff_due = None;
         self.anchors = Anchors::default();
         self.linked = None;
-        self.mark_saved();
         self.rediff();
     }
 
@@ -272,6 +274,26 @@ impl FileView {
         let counter = change_counter(&self.diff, side, state.cursor.row, self.current);
         (counter.current, counter.total)
     }
+}
+
+/// A buffer of `text` in place of `old`: in its mode (visual becomes normal), with the cursor and
+/// scroll on the same line numbers clamped to the new length (D058), sharing `clipboard`. The
+/// length counts the text's lines, so a final newline does not count the empty row after it.
+fn reloaded(old: &EditorState, text: &str, clipboard: Option<&Clipboard>) -> EditorState {
+    let mut state = EditorState::new(Lines::from(text));
+    state.mode = match old.mode {
+        EditorMode::Visual => EditorMode::Normal,
+        mode => mode,
+    };
+    let (x, y) = old.viewport_offset();
+    let kept = reload_position(old.cursor.row + 1, y + 1, text_lines(text).count());
+    state.cursor = Index2::new(kept.cursor_line - 1, old.cursor.col);
+    clamp_column(&mut state);
+    state.set_viewport_offset(x, kept.first_visible_line - 1);
+    if let Some(clipboard) = clipboard {
+        state.set_clipboard(clipboard.clone());
+    }
+    state
 }
 
 /// Replaces the rows `range` of `lines`, clamped to the rows there are, with `new`, keeping the
