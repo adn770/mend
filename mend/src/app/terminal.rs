@@ -72,6 +72,7 @@ impl<W: Write> TerminalOps for CrosstermTerminal<W> {
             Command::PushKittyFlags => execute!(out, PushKeyboardEnhancementFlags(KITTY_FLAGS)),
             Command::PopKittyFlags => execute!(out, PopKeyboardEnhancementFlags),
             Command::ShowCursor => execute!(out, cursor::Show),
+            Command::BarCursor | Command::UserCursorShape => todo!("S047"),
         }
     }
 }
@@ -195,6 +196,21 @@ mod tests {
         let all = sent(&shared);
         assert!(!all.contains("\x1b[?1000"), "{all:?}");
         assert!(!all.contains("\x1b[?1006"), "{all:?}");
+    }
+
+    #[test]
+    fn ac17_writer_terminal_writes_the_bar_and_the_user_shape() {
+        let (mut terminal, shared) = fake();
+        terminal
+            .apply(Command::BarCursor)
+            .expect("the fake accepts");
+        // DECSCUSR: 5 is a blinking bar, 0 the shape the user set.
+        assert_eq!(sent(&shared), "\x1b[5 q");
+        screen(&shared).flushed.clear();
+        terminal
+            .apply(Command::UserCursorShape)
+            .expect("the fake accepts");
+        assert_eq!(sent(&shared), "\x1b[0 q");
     }
 
     /// A terminal that supports nothing and answers nothing.

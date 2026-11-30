@@ -100,6 +100,23 @@ pub enum Command {
     DisableRawMode,
     /// Show the cursor.
     ShowCursor,
+    #[allow(dead_code)]
+    /// Make the cursor a bar, for the vim keymap's insert mode (S047, D063).
+    BarCursor,
+    #[allow(dead_code)]
+    /// Put back the cursor shape the user set (crossterm's `SetCursorStyle::DefaultUserShape`).
+    UserCursorShape,
+}
+
+#[allow(dead_code)]
+/// The shape of the terminal cursor while mend runs (S047, D063).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CursorShape {
+    /// The shape the user set in the terminal.
+    #[default]
+    User,
+    /// A bar, while the focused pane is in the vim keymap's insert mode.
+    Bar,
 }
 
 /// Where the terminal commands go: the real terminal, or a fake in tests.
@@ -225,6 +242,14 @@ impl<T: TerminalOps> Session<T> {
             enabled,
             ended: None,
         })
+    }
+
+    /// Gives the terminal cursor `shape` (S047 AC17, D063). The bar is undone like a mode set-up
+    /// enabled, so every ending puts the user's shape back; an ended session changes nothing.
+    #[allow(dead_code)]
+    pub fn set_cursor_shape(&mut self, shape: CursorShape) -> io::Result<()> {
+        let _ = shape;
+        todo!("S047")
     }
 
     /// Ends the session: on SIGHUP, SIGTERM and a panic the recovery hook runs first, then the

@@ -9,6 +9,7 @@ mod scroll;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind, MouseButton, MouseEventKind};
 use edtui::{EditorMode, SyntaxHighlighter};
@@ -22,6 +23,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::Block;
 
+use super::CursorShape;
 use super::loader::{Loaded, Loader, Placeholder};
 use crate::ui::colors::{Background, Depth, Styles};
 use crate::ui::input::key_event;
@@ -32,6 +34,8 @@ use crate::ui::status::{Message, StatusState};
 use crate::ui::summary::is_too_small;
 use file::FileView;
 
+#[cfg(test)]
+mod edit_tests;
 #[cfg(test)]
 mod scroll_tests;
 #[cfg(test)]
@@ -96,6 +100,15 @@ pub struct Setup {
     pub size: (u16, u16),
     /// The titles, colours and highlighting.
     pub look: Look,
+}
+
+/// Time since an arbitrary start, injected so the pause of one second between typed characters
+/// and the 100 ms re-diff delay of large buffers are never measured with a real clock in tests
+/// (S047; D052, D056).
+#[allow(dead_code)]
+pub trait Clock {
+    /// How long since the clock's start.
+    fn now(&self) -> Duration;
 }
 
 /// The message of `next-file` on the last file (D063).
@@ -204,6 +217,29 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// Replaces the clock that times undo steps and the delayed re-diff of large buffers (S047).
+    /// Only tests replace the real clock.
+    #[cfg(test)]
+    pub fn set_clock(&mut self, clock: Box<dyn Clock>) {
+        let _ = clock;
+        todo!("S047")
+    }
+
+    /// Tells the application that the right side is the index (`--staged`), so both panes are
+    /// read-only (D006, S047).
+    #[allow(dead_code)]
+    pub fn set_staged(&mut self, staged: bool) {
+        let _ = staged;
+        todo!("S047")
+    }
+
+    /// The shape the terminal cursor should have: a bar while the focused pane is in the vim
+    /// keymap's insert mode, the user's own shape otherwise (S047 AC17, D063).
+    #[allow(dead_code)]
+    pub fn cursor_shape(&self) -> CursorShape {
+        todo!("S047")
     }
 
     /// Takes the contents that finished loading; the loop calls it on every pass.

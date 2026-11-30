@@ -75,6 +75,7 @@ fn queue(shared: &mut Shared, path: &Path) {
         path: path.to_path_buf(),
         left,
         right,
+        right_read_only: None,
     });
 }
 

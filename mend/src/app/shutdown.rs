@@ -4,9 +4,10 @@
 //! already ended.
 //!
 //! The contract for the event loop (S046): the main thread locks the session only through
-//! [`end_shared`], never across event handling, so a panic on it finds the session free or being
-//! ended by another thread that finishes in bounded time; a worker thread's panic is propagated
-//! to the main thread, which ends the session (see [`end_on_panic`]).
+//! [`end_shared`] and, for the cursor shape after drawing, [`set_cursor_shape`], never across
+//! event handling, so a panic on it finds the session free or being ended by another thread that
+//! finishes in bounded time; a worker thread's panic is propagated to the main thread, which ends
+//! the session (see [`end_on_panic`]).
 
 use std::cell::Cell;
 use std::io;
@@ -17,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use signal_hook::iterator::Signals;
 
-use super::{Ending, SIGHUP, SIGINT, SIGTERM, Session, TerminalOps};
+use super::{CursorShape, Ending, SIGHUP, SIGINT, SIGTERM, Session, TerminalOps};
 
 /// The session as the main thread, the signal thread and the panic hook share it.
 pub type SharedSession<T> = Arc<Mutex<Session<T>>>;
@@ -60,6 +61,17 @@ impl Drop for EndingFlag {
     fn drop(&mut self) {
         ENDING.with(|flag| flag.set(false));
     }
+}
+
+/// Gives the shared session's terminal cursor `shape`, holding the lock only for that (S047
+/// AC17); a poisoned session is still reached, as in [`end_shared`].
+#[allow(dead_code)]
+pub fn set_cursor_shape<T: TerminalOps>(
+    shared: &Mutex<Session<T>>,
+    shape: CursorShape,
+) -> io::Result<()> {
+    let _ = (shared, shape);
+    todo!("S047")
 }
 
 /// Handles the signals as they arrive: the first one mend handles ends the session and `exit` is
@@ -153,7 +165,7 @@ mod tests {
 
     use signal_hook::consts::{SIGQUIT, SIGTSTP, SIGWINCH};
 
-    use super::super::{Capabilities, Command};
+    use super::super::{Capabilities, Command, CursorShape};
     use super::*;
 
     #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -275,6 +287,49 @@ mod tests {
         expected.extend(RESTORE);
         expected.push(Step::Exit(129));
         assert_eq!(*lock(&log), expected);
+    }
+
+    // AC17 of S047 (D063): the user's cursor shape is put back after a signal or a panic.
+
+    fn with_bar() -> (SharedSession<FakeTerminal>, Log) {
+        let (shared, log) = shared();
+        set_cursor_shape(&shared, CursorShape::Bar).expect("the fake accepts");
+        assert_eq!(*lock(&log), [Step::Cmd(Command::BarCursor)]);
+        lock(&log).clear();
+        (shared, log)
+    }
+
+    #[test]
+    fn ac17_a_signal_puts_the_user_shape_back() {
+        for signal in [SIGHUP, SIGTERM, SIGINT] {
+            let (shared, log) = with_bar();
+            run_signal_loop([signal], &shared, |_| {});
+            let restored: Vec<Step> = lock(&log)
+                .iter()
+                .copied()
+                .filter(|step| *step != Step::Recovery)
+                .collect();
+            let mut expected = vec![Step::Cmd(Command::UserCursorShape)];
+            expected.extend(RESTORE);
+            assert_eq!(restored, expected, "signal {signal}");
+        }
+    }
+
+    #[test]
+    fn ac17_a_panic_puts_the_user_shape_back() {
+        let (shared, log) = with_bar();
+        end_on_panic(&shared, thread::current().id(), || false, || {});
+        let mut expected = vec![Step::Recovery, Step::Cmd(Command::UserCursorShape)];
+        expected.extend(RESTORE);
+        assert_eq!(*lock(&log), expected);
+    }
+
+    #[test]
+    fn ac17_the_shape_reaches_a_poisoned_session() {
+        let (shared, log) = shared();
+        poison(&shared);
+        set_cursor_shape(&shared, CursorShape::Bar).expect("the fake accepts");
+        assert_eq!(*lock(&log), [Step::Cmd(Command::BarCursor)]);
     }
 
     // AC3, AC4, AC11 (D044, D063): the panic hook.

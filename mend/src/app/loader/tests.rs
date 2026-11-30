@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mend_core::git::{ChangeStatus, ChangedFile, GitError, SubmoduleSummary};
-use mend_core::review::{ClassifiedEntry, EntryContent, EntryKind, EntryStatus, LoadError, decode};
+use mend_core::review::{
+    ClassifiedEntry, EntryContent, EntryKind, EntryStatus, LoadError, ReadOnlyReason, decode,
+};
 
 use super::{Arrival, GitLoader, Loaded, Loader, Placeholder, Unshown, arrival};
 use crate::ui::summary::{Notice, Summary};
@@ -58,6 +60,7 @@ fn ac10_a_text_comparison_arrives_as_both_decoded_texts() {
             path: PathBuf::from("a.rs"),
             left: "one\n".to_string(),
             right: "two\n".to_string(),
+            right_read_only: None,
         })
     );
 }
@@ -175,6 +178,7 @@ fn ac10_the_worker_reads_a_started_file_and_hands_it_over() {
             path: PathBuf::from("a.rs"),
             left: "left\n".to_string(),
             right: "right\n".to_string(),
+            right_read_only: None,
         }]
     );
     assert!(unshown.is_empty());
@@ -236,4 +240,57 @@ fn ac10_a_panic_on_the_worker_reaches_the_caller() {
         .cloned()
         .unwrap_or_default();
     assert!(message.contains("worker failed"), "{message:?}");
+}
+
+/// A text comparison of two byte strings, decoded as the real loading decodes them.
+fn bytes(left: &[u8], right: &[u8]) -> EntryContent {
+    EntryContent::Text {
+        left: decode(left),
+        right: decode(right),
+        entry: classified(EntryKind::Text {
+            no_highlighting: false,
+        }),
+    }
+}
+
+/// The reason the right side of an arrival is read-only, panicking when it is not a text one.
+fn right_read_only(content: EntryContent) -> Option<ReadOnlyReason> {
+    match arrival(PathBuf::from("a.rs"), Ok(content)) {
+        Arrival::Text(loaded) => loaded.right_read_only,
+        other => panic!("expected a text arrival, got {other:?}"),
+    }
+}
+
+#[test]
+fn ac4_a_right_side_that_is_not_utf8_arrives_read_only() {
+    // 0xE9 is Latin-1 `é` and invalid as UTF-8 (D043).
+    let got = right_read_only(bytes(b"a\n", b"caf\xe9\n"));
+    assert_eq!(got, Some(ReadOnlyReason::NotUtf8));
+}
+
+#[test]
+fn ac4_a_right_side_with_mixed_line_endings_arrives_read_only() {
+    let got = right_read_only(bytes(b"a\n", b"one\r\ntwo\n"));
+    assert_eq!(got, Some(ReadOnlyReason::MixedLineEndings));
+}
+
+#[test]
+fn ac4_a_right_side_that_is_valid_utf8_with_one_line_ending_style_is_editable() {
+    assert_eq!(right_read_only(bytes(b"a\n", b"one\ntwo\n")), None);
+    assert_eq!(right_read_only(bytes(b"a\n", b"one\r\ntwo\r\n")), None);
+    assert_eq!(
+        right_read_only(bytes(b"a\n", "h\u{e9}llo\n".as_bytes())),
+        None
+    );
+}
+
+#[test]
+fn ac4_only_the_right_side_decides_editability() {
+    // The left side is never editable, so its own problems change nothing for the right pane; the
+    // right side's problems are still seen.
+    assert_eq!(right_read_only(bytes(b"caf\xe9\n", b"fine\n")), None);
+    assert_eq!(
+        right_read_only(bytes(b"caf\xe9\n", b"caf\xe9\n")),
+        Some(ReadOnlyReason::NotUtf8)
+    );
 }

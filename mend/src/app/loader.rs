@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 
 use mend_core::git::{ChangedFile, GitError, GitRunner};
-use mend_core::review::{EntryContent, EntryKind, LoadError, ReviewSides};
+use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, ReviewSides};
 
 use crate::ui::summary::{Notice, Summary};
 
@@ -25,6 +25,9 @@ pub struct Loaded {
     pub left: String,
     /// The right side's text.
     pub right: String,
+    /// Why the right side cannot be edited: it is not valid UTF-8 or mixes line endings (D043,
+    /// S047). `None` when it may be edited.
+    pub right_read_only: Option<ReadOnlyReason>,
 }
 
 /// What the comparison area shows instead of the panes for a file that has no text to compare
@@ -86,6 +89,7 @@ pub fn arrival(path: PathBuf, result: Result<EntryContent, LoadError>) -> Arriva
                 path,
                 left: left.text,
                 right: right.text,
+                right_read_only: None,
             });
         }
         Ok(EntryContent::Submodule { summary, .. }) => {

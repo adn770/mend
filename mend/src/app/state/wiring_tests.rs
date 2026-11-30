@@ -38,6 +38,7 @@ impl Loader for Instant {
                 path: path.to_path_buf(),
                 left: left.clone(),
                 right: right.clone(),
+                right_read_only: None,
             });
         } else if let Some(placeholder) = self.placeholders.get(path) {
             self.unshown.push(Unshown {

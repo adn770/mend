@@ -668,3 +668,77 @@ fn ac6_ac9_opened_session_follows_the_configuration_and_the_probe() {
         ]
     );
 }
+
+// AC17 of S047 (D063): the cursor shape goes through the same terminal commands as the set-up and
+// the restore, and every ending puts the user's shape back.
+
+#[test]
+fn ac17_the_bar_and_the_user_shape_go_through_the_terminal_commands() {
+    let (mut session, log) = start(true, true, true);
+    take(&log);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("the fake accepts");
+    assert_eq!(commands(&log), [BarCursor]);
+    take(&log);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("the fake accepts");
+    assert!(
+        commands(&log).is_empty(),
+        "the shape is set only when it changes"
+    );
+    session
+        .set_cursor_shape(CursorShape::User)
+        .expect("the fake accepts");
+    assert_eq!(commands(&log), [UserCursorShape]);
+}
+
+#[test]
+fn ac17_a_normal_end_puts_the_user_shape_back() {
+    let (mut session, log) = start(true, true, true);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("the fake accepts");
+    take(&log);
+    session.finish(Ending::Normal);
+    let mut expected = vec![UserCursorShape];
+    expected.extend(FULL_RESTORE);
+    assert_eq!(commands(&log), expected);
+}
+
+#[test]
+fn ac17_a_dropped_session_puts_the_user_shape_back() {
+    let (mut session, log) = start(false, false, false);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("the fake accepts");
+    take(&log);
+    drop(session);
+    assert_eq!(commands(&log).first(), Some(&UserCursorShape));
+}
+
+#[test]
+fn ac17_the_user_shape_already_back_is_not_sent_again_at_the_end() {
+    let (mut session, log) = start(true, true, true);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("the fake accepts");
+    session
+        .set_cursor_shape(CursorShape::User)
+        .expect("the fake accepts");
+    take(&log);
+    session.finish(Ending::Normal);
+    assert_eq!(commands(&log), FULL_RESTORE);
+}
+
+#[test]
+fn ac17_an_ended_session_changes_no_shape() {
+    let (mut session, log) = start(true, true, true);
+    session.finish(Ending::Normal);
+    take(&log);
+    session
+        .set_cursor_shape(CursorShape::Bar)
+        .expect("an ended session accepts and ignores");
+    assert!(commands(&log).is_empty());
+}

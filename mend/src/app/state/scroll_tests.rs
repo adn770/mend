@@ -56,6 +56,7 @@ impl Loader for Instant {
             path: path.to_path_buf(),
             left: self.left.clone(),
             right: self.right.clone(),
+            right_read_only: None,
         });
     }
 
@@ -458,7 +459,7 @@ fn ac12_the_other_cursor_keeps_its_own_column() {
 /// [`replaced`] with left line 25 (inside the change) 30 characters long, and the panes'
 /// change checked: left `[20, 30)` against right `[20, 24)`, so left line 25 maps to right line
 /// 22, `new 2`, 5 characters long.
-fn replaced_with_long_left_25() -> Harness {
+fn replaced_with_long_left_25(keymap: KeymapName) -> Harness {
     let (_, right) = replaced();
     let long = "o".repeat(30);
     let left = format!(
@@ -468,7 +469,7 @@ fn replaced_with_long_left_25() -> Harness {
         lines(6..10, "old"),
         lines(20..40, "same")
     );
-    let h = Harness::meld((left, right));
+    let h = Harness::new(keymap, 14, (left, right));
     let changes = h.app.open_file().expect("open").diff.changes.clone();
     assert_eq!(changes.len(), 1);
     assert_eq!(
@@ -482,9 +483,9 @@ fn replaced_with_long_left_25() -> Harness {
 fn ac12_the_other_cursor_column_is_cut_to_the_line() {
     // The right cursor sits at column 6 of `same 10` (7 characters); the driver is at column 1
     // of its line 25. The mapped right line 22, `new 2`, has 5 characters: the own column 6 is
-    // cut to it, in normal mode to its last character, column 4 (edtui's limit there), and the
-    // driver's column 1 is not used.
-    let mut h = replaced_with_long_left_25();
+    // cut to it, in vim's normal mode to its last character, column 4 (edtui's limit there), and
+    // the driver's column 1 is not used.
+    let mut h = replaced_with_long_left_25(KeymapName::Vim);
     h.move_cursor(Side::Right, 10, 6);
     h.scroll(Side::Left, 20, 25, 1);
     assert_eq!(h.cursor(Side::Right), (22, 4));
@@ -492,11 +493,21 @@ fn ac12_the_other_cursor_column_is_cut_to_the_line() {
 
 #[test]
 fn ac12_in_insert_mode_the_column_is_cut_to_the_end_of_the_line() {
-    // As above with the right pane in insert mode, where the cursor may stand after the last
-    // character: the own column 6 is cut to column 5.
-    let mut h = replaced_with_long_left_25();
+    // As above with the right pane in vim's insert mode, where the cursor may stand after the
+    // last character: the own column 6 is cut to column 5.
+    let mut h = replaced_with_long_left_25(KeymapName::Vim);
     h.move_cursor(Side::Right, 10, 6);
     h.state(Side::Right).mode = EditorMode::Insert;
+    h.scroll(Side::Left, 20, 25, 1);
+    assert_eq!(h.cursor(Side::Right), (22, 5));
+}
+
+/// S047 AC16 (Q211): the meld keymap keeps its panes in edtui's insert mode, so the column is cut
+/// to the end of the line, after its last character, as in vim's insert mode.
+#[test]
+fn ac12_in_the_meld_keymap_the_column_is_cut_to_the_end_of_the_line() {
+    let mut h = replaced_with_long_left_25(KeymapName::Meld);
+    h.move_cursor(Side::Right, 10, 6);
     h.scroll(Side::Left, 20, 25, 1);
     assert_eq!(h.cursor(Side::Right), (22, 5));
 }
