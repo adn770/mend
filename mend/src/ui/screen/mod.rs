@@ -153,7 +153,10 @@ impl Widget for Screen<'_> {
         };
         let layout = ScreenLayout::compute(area, placement, self.gutter_width);
         self.left.render(layout.left, buf);
-        self.gutter.render(layout.gutter, buf);
+        // The rows beside the panes' borders hold no band: blank them, then draw the bands
+        // beside the text rows.
+        Clear.render(layout.gutter, buf);
+        self.gutter.render(beside_text(layout.gutter), buf);
         self.right.render(layout.right, buf);
         self.status.render(layout.status, buf);
         if let (Some(sidebar), Some(sidebar_area)) = (self.sidebar, layout.sidebar) {
@@ -162,6 +165,16 @@ impl Widget for Screen<'_> {
             Clear.render(sidebar_area, buf);
             sidebar.render(sidebar_area, buf);
         }
+    }
+}
+
+/// The rows of the gutter's column beside the panes' text: without the rows of the panes' top
+/// and bottom borders, so that the bands' rows are the rows of the lines they join.
+fn beside_text(gutter: Rect) -> Rect {
+    Rect {
+        y: gutter.y.saturating_add(1).min(gutter.bottom()),
+        height: gutter.height.saturating_sub(2),
+        ..gutter
     }
 }
 
