@@ -82,7 +82,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D046](D046.md) | Changes, change navigation, taking changes and focus order | Accepted |
 | [D047](D047.md) | `--merge-base` compares against the merge-base, as in git | Accepted |
 | [D048](D048.md) | `--no-index` compares two files or two directories, for difftool | Accepted |
-| [D049](D049.md) | One shared clipboard, copied to the system and through OSC 52 | Accepted |
+| [D049](D049.md) | One shared clipboard, copied to the system and through OSC 52 | Accepted, amended by D068 |
 | [D050](D050.md) | Help overlay, quit and help hints, message lifetime | Accepted |
 | [D051](D051.md) | Command line, exit codes and start-up errors | Accepted |
 | [D052](D052.md) | Limits for long lines and large files | Accepted |
@@ -101,3 +101,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D065](D065.md) | Signals are caught with `signal-hook` | Accepted |
 | [D066](D066.md) | terminfo is read with the `terminfo` crate | Accepted |
 | [D067](D067.md) | Dates are shown in local time with the `jiff` crate | Accepted |
+| [D068](D068.md) | OSC 52 text is base64-encoded with the `base64` crate | Accepted |
