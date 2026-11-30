@@ -152,11 +152,18 @@ impl FileView {
     }
 }
 
-/// Moves the cursor of `state` to column `x` unless it is already among the `width` columns
-/// shown from `x`, so that edtui keeps the shared horizontal offset (D039).
+/// Moves the cursor of `state` to the character drawn at screen column `x` unless it already
+/// starts among the `width` screen columns shown from `x`, so that edtui keeps the shared
+/// horizontal offset (D039, D063). Tabs and wide characters make a character index differ from
+/// its screen column, so both sides of the check count screen columns.
 fn keep_column_in_view(state: &mut EditorState, x: usize, width: usize) {
-    if !(x..x.saturating_add(width)).contains(&state.cursor.col) {
-        state.cursor.col = x;
+    let row = state.cursor.row;
+    // A row past the text has no tabs or wide characters: one column per position.
+    let start = state
+        .display_cell(row, state.cursor.col)
+        .map_or(state.cursor.col, |(start, _)| start);
+    if !(x..x.saturating_add(width)).contains(&start) {
+        state.cursor.col = state.char_at_column(row, x).unwrap_or(x);
     }
 }
 
