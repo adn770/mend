@@ -15,6 +15,17 @@ pub enum IndentSetting {
     Tabs,
 }
 
+impl From<crate::config::IndentSetting> for IndentSetting {
+    /// The `indent` setting as the configuration file reads it.
+    fn from(setting: crate::config::IndentSetting) -> Self {
+        match setting {
+            crate::config::IndentSetting::Auto => IndentSetting::Auto,
+            crate::config::IndentSetting::Spaces => IndentSetting::Spaces,
+            crate::config::IndentSetting::Tabs => IndentSetting::Tabs,
+        }
+    }
+}
+
 /// The indentation style of a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IndentStyle {

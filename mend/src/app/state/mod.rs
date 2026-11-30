@@ -7,6 +7,7 @@ mod draw;
 mod edit;
 mod file;
 mod hints;
+mod indent;
 mod scroll;
 
 use std::collections::{HashMap, HashSet};
@@ -20,7 +21,9 @@ use mend_core::keymap::{
     Action, CommandLine, CommandLineOutput, CommandStep, Focus, Interrupt, KeyCode, KeyEvent,
     Keymap, Matcher, Modifiers, Output, Situation, VimMode,
 };
-use mend_core::review::{LONG_LINE_CHARS, ReviewModel, longest_line_chars};
+use mend_core::review::{
+    IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewModel, longest_line_chars,
+};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::Block;
@@ -105,6 +108,15 @@ pub struct Setup {
     pub look: Look,
 }
 
+/// The indentation settings of `config` (D057).
+fn indent_settings(config: &Config) -> IndentSettings {
+    IndentSettings {
+        indent: IndentSetting::from(config.indent),
+        indent_width: usize::from(config.indent_width),
+        tab_width: usize::from(config.tab_width),
+    }
+}
+
 /// Time since an arbitrary start, injected so the pause of one second between typed characters
 /// and the 100 ms re-diff delay of large buffers are never measured with a real clock in tests
 /// (S047; D052, D056).
@@ -164,6 +176,8 @@ pub struct App {
     hints: String,
     gutter_width: GutterWidth,
     tab_width: usize,
+    /// The indentation settings each file's style is detected under (D057).
+    indent: IndentSettings,
     /// Where the last drawing put the terminal cursor (D063).
     cursor: Option<(u16, u16)>,
     /// The right side is the index (`--staged`), so both panes are read-only (D006).
@@ -213,6 +227,7 @@ impl App {
             hints,
             gutter_width: config.gutter_width,
             tab_width: usize::from(config.tab_width),
+            indent: indent_settings(&config),
             cursor: None,
             staged: false,
             clock: Box::new(SystemClock(Instant::now())),
@@ -262,7 +277,7 @@ impl App {
             }
             let highlighter = self.highlighter(&loaded);
             let modeless = self.keymap == KeymapName::Meld;
-            let mut view = FileView::new(loaded, highlighter, modeless);
+            let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
             if self.open.as_ref() == Some(&path) {
                 view.place_at_start(self.text_rows());
             }

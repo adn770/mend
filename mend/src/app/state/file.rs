@@ -7,7 +7,9 @@ use edtui::{EditorMode, EditorState, Index2, Lines, SyntaxHighlighter};
 use mend_core::compare::{
     LineDiff, Side, WordMarks, change_counter, diff_lines, diff_words_all, sync_row,
 };
-use mend_core::review::{ReadOnlyReason, RediffTiming, TextDigest, rediff_timing};
+use mend_core::review::{
+    Indent, IndentSettings, ReadOnlyReason, RediffTiming, TextDigest, detect_indent, rediff_timing,
+};
 
 use super::Loaded;
 use super::edit::Anchors;
@@ -45,17 +47,22 @@ pub(super) struct FileView {
     /// Both panes' offsets after the other pane last followed the driving one; `None` until
     /// the panes are first linked (S049).
     pub(super) linked: Option<Linked>,
+    /// The indentation editing follows, detected when the file opened (D057, D063).
+    pub(super) indent: Indent,
 }
 
 impl FileView {
-    /// The buffers of a file whose content has arrived, highlighted with `highlighter`. In a
-    /// modeless keymap (`modeless`, the meld keymap) both buffers stay in edtui's insert mode,
-    /// where the cursor may stand after a line's last character (D054).
+    /// The buffers of a file whose content has arrived, highlighted with `highlighter`, with the
+    /// indentation detected from its texts under `indent` (D057). In a modeless keymap
+    /// (`modeless`, the meld keymap) both buffers stay in edtui's insert mode, where the cursor
+    /// may stand after a line's last character (D054).
     pub(super) fn new(
         loaded: Loaded,
         highlighter: Option<SyntaxHighlighter>,
         modeless: bool,
+        indent: &IndentSettings,
     ) -> FileView {
+        let indent = detect_indent(&loaded.right, &loaded.left, indent);
         let mut left = EditorState::new(Lines::from(&loaded.left));
         let mut right = EditorState::new(Lines::from(&loaded.right));
         if modeless {
@@ -77,6 +84,7 @@ impl FileView {
             anchors: Anchors::default(),
             highlighter,
             linked: None,
+            indent,
         };
         view.rediff();
         view

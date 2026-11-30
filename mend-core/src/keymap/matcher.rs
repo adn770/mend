@@ -1,6 +1,6 @@
 //! Key sequence matching in front of the editor (D031, D033, D046, D055, D056, D061, D063).
 
-use super::editor::{VIM_LEAVING_NORMAL, VIM_NORMAL, VIM_NORMAL_WITH_ARGUMENT};
+use super::editor::{VIM_LEAVING_NORMAL, VIM_NORMAL, VIM_NORMAL_MEND, VIM_NORMAL_WITH_ARGUMENT};
 use super::{Action, Context, KeyCode, KeyEvent, KeySequence, Keymap, Modifiers, PaneScope};
 use crate::config::{KeySection, KeymapName};
 
@@ -183,6 +183,7 @@ impl Matcher {
             };
             editor.extend(builtin(VIM_NORMAL_WITH_ARGUMENT, true));
             editor.extend(builtin(VIM_NORMAL, false));
+            editor.extend(builtin(VIM_NORMAL_MEND, false));
         }
         Matcher {
             vim,

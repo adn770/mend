@@ -1,7 +1,7 @@
 //! Editing the panes: keys mend passes on reach edtui in the vim keymap and mend's own editing
 //! table in the meld keymap; the left pane, the index and files that cannot be edited are
 //! read-only; the meld keymap's selection and word-wise undo steps (S047; D006, D015, D017, D033,
-//! D043, D046, D052, D054, D055, D056, D063).
+//! D043, D046, D052, D054, D055, D056, D063); the indentation keys of both keymaps (S048, D057).
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -16,6 +16,9 @@ use mend_core::keymap::{Action, Focus, KeyCode, KeyEvent, Keymap, VimMode, vim_e
 
 use super::App;
 use super::file::FileView;
+use super::indent::{
+    Indentation, backspace_len, cursor_to_first_non_blank, insert_indentation, shift_rows,
+};
 
 /// The pause in typing after which the meld keymap starts a new undo step (D056).
 const TYPING_PAUSE: Duration = Duration::from_secs(1);
@@ -42,6 +45,8 @@ pub(super) struct Editing {
     typing: Option<Typing>,
     /// The typing in progress before the current key: only a typed character continues it.
     before: Option<Typing>,
+    /// The first `>` or `<` of a vim `>>` or `<<` the current key sends (D057).
+    shift_pending: Option<char>,
 }
 
 impl Editing {
@@ -65,6 +70,7 @@ impl Editing {
             vim_read_only: EditorEventHandler::new(read_only_vim()),
             typing: None,
             before: None,
+            shift_pending: None,
         }
     }
 
@@ -72,6 +78,8 @@ impl Editing {
     /// only a character the key types continues it further (D056).
     pub(super) fn begin_key(&mut self) {
         self.before = self.typing.take();
+        // The matcher sends both keys of a `>>` or `<<` for one key press (D056).
+        self.shift_pending = None;
     }
 }
 
@@ -180,6 +188,90 @@ fn delete_range(lines: &mut Lines, from: Index2, to: Index2) {
 /// Whether `c` ends a word when typed after a letter or digit (D056).
 fn ends_word(c: char) -> bool {
     !c.is_alphanumeric()
+}
+
+/// The vim keymap's indentation keys in an editable pane (D057): `tab`, `shift+tab` and
+/// `backspace` in insert mode, `>>` and `<<` in normal mode, whose first key waits in `pending`,
+/// and `>` and `<` in visual mode. Whether `event` was one of them.
+fn vim_indentation(
+    state: &mut EditorState,
+    rules: Indentation,
+    event: KeyEvent,
+    pending: &mut Option<char>,
+) -> bool {
+    let key = event.normalized();
+    if key.modifiers.ctrl || key.modifiers.alt {
+        return false;
+    }
+    let indent = rules.indent;
+    let row = state.cursor.row;
+    match (state.mode, key.code) {
+        (EditorMode::Insert, KeyCode::Tab) if key.modifiers.shift => {
+            shift_rows(state, row..=row, indent, false);
+        }
+        (EditorMode::Insert, KeyCode::Tab) => insert_indentation(state, rules),
+        (EditorMode::Insert, KeyCode::Backspace) if !key.modifiers.shift => {
+            let len = backspace_len(state, indent);
+            if len == 1 {
+                // One character: edtui's own backspace, which also joins lines.
+                return false;
+            }
+            state.execute(ed::DeleteChar(len));
+        }
+        (EditorMode::Normal, KeyCode::Char(c @ ('>' | '<'))) => {
+            if pending.take() == Some(c) {
+                shift_rows(state, row..=row, indent, c == '>');
+            } else {
+                *pending = Some(c);
+            }
+        }
+        (EditorMode::Visual, KeyCode::Char(c @ ('>' | '<'))) => {
+            let (from, to) = state
+                .selection
+                .as_ref()
+                .map_or((row, row), |s| (s.start.row, s.end.row));
+            let first = from.min(to);
+            shift_rows(state, first..=from.max(to), indent, c == '>');
+            state.execute(ed::SwitchMode(EditorMode::Normal));
+            cursor_to_first_non_blank(state, first);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// The meld keymap's `tab` (`indent`) or `shift+tab` in an editable pane, given the selection
+/// the carets ran between (D057, D063): `tab` inserts the indentation at the cursor, replacing a
+/// selection inside one line, and indents every line of a selection over several; `shift+tab`
+/// un-indents the cursor's line or every selected line. A selection ending at the start of a
+/// line holds none of its text, so that line is left alone. Each is one undo step.
+fn meld_indentation(
+    state: &mut EditorState,
+    rules: Indentation,
+    indents: bool,
+    selection: Option<(Index2, Index2)>,
+) {
+    let (from, to) = selection.unwrap_or((state.cursor, state.cursor));
+    match selection {
+        Some(_) if indents && from.row == to.row => {
+            state.capture();
+            delete_range(&mut state.lines, from, to);
+            state.cursor = from;
+            insert_indentation(state, rules);
+        }
+        None if indents => {
+            state.capture();
+            insert_indentation(state, rules);
+        }
+        _ => {
+            let last = if to.row > from.row && to.col == 0 {
+                to.row - 1
+            } else {
+                to.row
+            };
+            shift_rows(state, from.row..=last, rules.indent, indents);
+        }
+    }
 }
 
 /// Where a movement or selection key of the meld keymap moves the cursor (D054).
@@ -340,8 +432,15 @@ impl App {
         let Some(view) = self.open.as_ref().and_then(|open| self.files.get_mut(open)) else {
             return;
         };
+        let rules = Indentation {
+            indent: view.indent,
+            tab_width: self.tab_width,
+        };
         let state = view.pane_mut(side);
         clamp_column(state);
+        if editable && vim_indentation(state, rules, event, &mut self.editing.shift_pending) {
+            return;
+        }
         let handler = if editable {
             &mut self.editing.vim
         } else {
@@ -374,8 +473,7 @@ impl App {
     }
 
     /// One of the meld keymap's editing actions in the pane on `side`; in a read-only pane only
-    /// movement and selection act (D015, D054). Clipboard and indentation keys are S054's and
-    /// S048's.
+    /// movement and selection act (D015, D054). Clipboard keys are S054's.
     fn meld_action(&mut self, action: Action, side: Side, editable: bool) {
         if action == Action::NewLine {
             if editable {
@@ -383,6 +481,7 @@ impl App {
             }
             return;
         }
+        let tab_width = self.tab_width;
         let Some(view) = self.open_file_mut() else {
             return;
         };
@@ -409,12 +508,26 @@ impl App {
             Action::ClearSelection => {
                 view.take_selection(side);
             }
+            Action::Indent | Action::Unindent if editable => {
+                let rules = Indentation {
+                    indent: view.indent,
+                    tab_width,
+                };
+                let selection = view.take_selection(side);
+                let state = view.pane_mut(side);
+                clamp_column(state);
+                meld_indentation(state, rules, action == Action::Indent, selection);
+            }
             Action::DeleteBefore | Action::DeleteAfter | Action::DeleteWordBefore if editable => {
+                let indent = view.indent;
                 view.take_selection(side);
                 let state = view.pane_mut(side);
                 clamp_column(state);
                 match action {
-                    Action::DeleteBefore => state.execute(ed::DeleteChar(1)),
+                    Action::DeleteBefore => {
+                        let len = backspace_len(state, indent);
+                        state.execute(ed::DeleteChar(len));
+                    }
                     Action::DeleteAfter => state.execute(ed::DeleteCharForward(1)),
                     _ => state.execute(ed::DeleteWordBackward(1)),
                 }

@@ -23,6 +23,11 @@ pub(super) const VIM_NORMAL: &[&str] = &[
     "ctrl+r", ".", "y y", "p", "P", "ctrl+e",
 ];
 
+/// The vim normal-mode commands that mend's editing carries out itself in front of edtui, which
+/// has none of them: indenting and un-indenting the current line (S048, D057). They are complete
+/// commands, so a count sends them that many times (D056).
+pub(super) const VIM_NORMAL_MEND: &[&str] = &["> >", "< <"];
+
 /// The commands of edtui's vim normal mode that take the next key as a character argument.
 /// `r` is listed because S034 (AC18) names it, so that a count applies to `r` and its argument
 /// together.
