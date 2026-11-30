@@ -39,6 +39,7 @@ use crate::app::CursorShape;
 use crate::app::loader::{Loaded, Loader};
 use crate::ui::screen::Placement;
 
+mod clipboard;
 mod indent;
 
 const WIDTH: u16 = 120;

@@ -1772,3 +1772,58 @@ fn ac17_opening_a_file_from_the_sidebar_places_it_at_the_first_change() {
         assert_eq!(fx.app.right_view_offset(), 0, "{keymap:?}");
     }
 }
+
+// ---- S054 AC13: a terminal paste is saved with the file's own line ending ----
+
+/// [`DISK`] with CRLF line endings.
+const DISK_CRLF: &str = "hello world\r\nsecond line here\r\nthird\r\n";
+
+#[test]
+fn ac13_a_terminal_paste_into_a_crlf_file_is_saved_with_crlf_only() {
+    for keymap in BOTH {
+        let mut fx = Fx::files(keymap, &[("a.rs", DISK_CRLF.as_bytes())], false);
+        if keymap == KeymapName::Vim {
+            fx.keys("i");
+        }
+        fx.event(Event::Paste("one\r\ntwo\rthree\n".to_string()));
+        if keymap == KeymapName::Vim {
+            fx.keys("esc");
+        }
+        fx.save();
+        assert_eq!(
+            fx.disk("a.rs"),
+            "one\r\ntwo\r\nthree\r\nhello world\r\nsecond line here\r\nthird\r\n",
+            "{keymap:?}"
+        );
+    }
+}
+
+#[test]
+fn ac1_a_right_pane_reloaded_from_disk_still_pastes_from_the_shared_clipboard() {
+    use crate::app::clipboard::Clipboard;
+    use crate::app::clipboard::tests::{FakeSystem, FakeTerminal};
+    for keymap in BOTH {
+        let mut fx = Fx::new(keymap);
+        let system = FakeSystem::new(true);
+        fx.app.set_clipboard(Clipboard::new(
+            Box::new(system.clone()),
+            Box::new(FakeTerminal::default()),
+        ));
+        fx.edit();
+        fx.outside("a.rs", FORMATTED.as_bytes(), 10);
+        fx.save();
+        fx.keys("r");
+        assert_eq!(fx.right_text(), FORMATTED, "{keymap:?}: reloaded");
+        system.0.borrow_mut().text = "Q".to_string();
+        match keymap {
+            KeymapName::Meld => fx.keys("ctrl+v"),
+            KeymapName::Vim => fx.keys("p"),
+        }
+        // The cursor is after the `j`: the reload kept its column (meld), `p` pastes after it (vim).
+        assert!(
+            fx.right_text().starts_with("jQello world\n"),
+            "{keymap:?}: {:?}",
+            fx.right_text()
+        );
+    }
+}

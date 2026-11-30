@@ -6,6 +6,7 @@
 // its tests.
 #[allow(dead_code)]
 pub mod capabilities;
+pub mod clipboard;
 pub mod loader;
 pub mod probe;
 pub mod shutdown;

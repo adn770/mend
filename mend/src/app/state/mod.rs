@@ -316,6 +316,11 @@ impl App {
         self.clock = clock;
     }
 
+    /// Installs `clipboard` as the one both panes of every file share (S054; D049).
+    pub fn set_clipboard(&mut self, _clipboard: super::clipboard::Clipboard) {
+        todo!("S054")
+    }
+
     /// Tells the application that the right side is the index (`--staged`), so both panes are
     /// read-only (D006, S047).
     pub fn set_staged(&mut self, staged: bool) {
