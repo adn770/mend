@@ -21,6 +21,7 @@ use crate::ui::summary::{Notice, NoticeView, SummaryView, is_too_small, render_c
 pub(super) fn render(app: &mut App, buf: &mut Buffer) {
     let area = buf.area;
     Clear.render(area, buf);
+    app.cursor = None;
     let bar = app.bar();
     let position = app.position();
     let status = StatusLine {
@@ -87,7 +88,7 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
             title: &left_title,
             highlighter: view.highlighter.clone(),
             tab_width: app.tab_width,
-            focused: false,
+            focused: app.focus == Focus::LeftPane,
         },
         gutter,
         right: Pane {
@@ -99,12 +100,30 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
             title: &right_title,
             highlighter: view.highlighter.clone(),
             tab_width: app.tab_width,
-            focused: false,
+            focused: app.focus == Focus::RightPane,
         },
         gutter_width: app.gutter_width,
         status,
     };
+    let prompt_open = screen.status.bar.is_some();
     screen.render(area, buf);
+
+    // The terminal cursor shows the focused pane's cursor, unless the status line has a prompt
+    // with its own cursor or a floating sidebar covers the cell (D063).
+    let focused = match app.focus {
+        Focus::LeftPane => Some(&view.left),
+        Focus::RightPane => Some(&view.right),
+        Focus::Sidebar => None,
+    };
+    let floating = (placement == Placement::Floating)
+        .then(|| ScreenLayout::compute(area, placement, app.gutter_width).sidebar)
+        .flatten();
+    let cursor = focused
+        .filter(|_| !prompt_open)
+        .and_then(|state| state.cursor_screen_position())
+        .filter(|&position| floating.is_none_or(|sidebar| !sidebar.contains(position)))
+        .map(|position| (position.x, position.y));
+    app.cursor = cursor;
 }
 
 /// Only `terminal too small`, and the quit prompt on the last row while it is open (D051, D063).

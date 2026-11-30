@@ -181,7 +181,13 @@ fn run_loop(config: &Config, model: ReviewModel, loader: GitLoader, look: Look) 
         if let Some(code) = app.exit_code() {
             return Ok(code);
         }
-        terminal.draw(|frame| app.render(frame.buffer_mut()))?;
+        terminal.draw(|frame| {
+            app.render(frame.buffer_mut());
+            // Without a position ratatui hides the terminal cursor (D063).
+            if let Some(position) = app.cursor_position() {
+                frame.set_cursor_position(position);
+            }
+        })?;
         if event::poll(POLL_INTERVAL)? {
             // Every event already waiting is handled before the next drawing.
             loop {

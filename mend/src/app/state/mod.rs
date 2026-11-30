@@ -140,6 +140,8 @@ pub struct App {
     hints: String,
     gutter_width: GutterWidth,
     tab_width: usize,
+    /// Where the last drawing put the terminal cursor (D063).
+    cursor: Option<(u16, u16)>,
 }
 
 impl App {
@@ -181,6 +183,7 @@ impl App {
             hints,
             gutter_width: config.gutter_width,
             tab_width: usize::from(config.tab_width),
+            cursor: None,
         };
         app.model.select_first();
         app.open_selected();
@@ -248,7 +251,7 @@ impl App {
     /// Where the terminal shows its cursor after the last drawing: the focused pane's cursor,
     /// or `None` when nothing shows it (D063).
     pub fn cursor_position(&self) -> Option<(u16, u16)> {
-        todo!("Q212")
+        self.cursor
     }
 
     /// The exit code once the run has ended, `None` while it goes on.

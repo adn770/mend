@@ -43,7 +43,7 @@ pub struct Pane<'a> {
 
 impl Widget for Pane<'_> {
     fn render(mut self, area: Rect, buf: &mut Buffer) {
-        let block = Block::bordered().title(self.title);
+        let block = super::bordered(self.title, self.focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
 

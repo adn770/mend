@@ -50,7 +50,8 @@ const CONTEXT: usize = 2;
 
 impl Widget for Sidebar<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let block = Block::bordered().title(title(self.model.filter()));
+        let title = title(self.model.filter());
+        let block = super::bordered(&title, self.focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
 

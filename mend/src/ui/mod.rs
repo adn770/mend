@@ -19,6 +19,21 @@ pub mod status;
 pub mod summary;
 mod text;
 
+use ratatui::widgets::Block;
+
+use colors::Styles;
+
 /// The terminal width from which the sidebar is shown at start (D012) and `auto` gives the wider
 /// gutter (D035).
 pub const WIDE_TERMINAL: u16 = 120;
+
+/// The border of a pane or the sidebar titled `title`, in the focus style when `focused` (D063).
+pub fn bordered<'t>(title: &'t str, focused: bool, styles: &Styles) -> Block<'t> {
+    let block = Block::bordered().title(title);
+    if focused {
+        let style = styles.focused_border();
+        block.border_style(style).title_style(style)
+    } else {
+        block
+    }
+}

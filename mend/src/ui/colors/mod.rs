@@ -429,6 +429,17 @@ impl Styles {
         }
     }
 
+    /// The border and title of the focused pane or sidebar: bold in the terminal palette's ANSI
+    /// cyan, bold only with colour off (D063).
+    pub fn focused_border(&self) -> Style {
+        let bold = Style::new().add_modifier(Modifier::BOLD);
+        if self.coloured() {
+            bold.fg(Color::Cyan)
+        } else {
+            bold
+        }
+    }
+
     /// Whether any colour is used; `false` with colour off (D053).
     pub fn coloured(&self) -> bool {
         self.palette.is_some()
