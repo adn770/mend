@@ -131,6 +131,11 @@ impl FileView {
         true
     }
 
+    /// The right buffer's revision, which changes with every edit (D063).
+    pub(super) fn right_revision(&self) -> u64 {
+        self.right.revision()
+    }
+
     /// Records that the right buffer's text is now the file's text, as after a save: the buffer
     /// is clean until it is edited again (D017, D063).
     pub(super) fn mark_saved(&mut self) {

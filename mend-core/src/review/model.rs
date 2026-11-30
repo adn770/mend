@@ -340,6 +340,21 @@ impl ReviewModel {
         self.selected = Some(shown[index].clone());
     }
 
+    /// Removes the recovery row (`!`) of `path`, once its copy has been saved or discarded
+    /// (D044, D063). A selected row that leaves the list moves the selection as a refresh does.
+    /// Says whether there was such a row.
+    pub fn remove_recovered(&mut self, path: &Path) -> bool {
+        let before = self.entries.len();
+        let previous = self.entries.clone();
+        self.entries
+            .retain(|e| !(e.status == EntryStatus::Recovered && e.path == path));
+        if self.entries.len() == before {
+            return false;
+        }
+        self.selected = self.selection_after_refresh(&previous);
+        true
+    }
+
     /// Records whether the unmerged file at `path` still has conflict markers: without them its
     /// row shows `✓`, with them `U` (D042). Other paths are ignored.
     pub fn set_has_markers(&mut self, path: &Path, has_markers: bool) {

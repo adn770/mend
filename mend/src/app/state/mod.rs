@@ -25,7 +25,8 @@ use mend_core::keymap::{
     Modifiers, Output, Situation, VimMode,
 };
 use mend_core::review::{
-    IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewModel, longest_line_chars,
+    EntryStatus, IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewEntry, ReviewModel,
+    longest_line_chars,
 };
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -42,6 +43,8 @@ use crate::ui::status::{Message, StatusState};
 use crate::ui::summary::is_too_small;
 use edit::Editing;
 use file::FileView;
+use recovery::Recovery;
+pub use recovery::RecoveryCopies;
 use save::{Disk, DiskPrompts};
 
 #[cfg(test)]
@@ -58,6 +61,35 @@ mod scroll_tests;
 mod tests;
 #[cfg(test)]
 mod wiring_tests;
+
+/// Which of a file's rows a buffer belongs to: its review row, or its recovery row (`!`), which
+/// compares the recovered copy with the current file. A file with a recovery copy is listed twice,
+/// and each row has its own buffers (D044, D063).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(super) struct FileKey {
+    /// The file's path relative to the working tree.
+    pub(super) path: PathBuf,
+    /// The key of the `!` row.
+    pub(super) recovered: bool,
+}
+
+impl FileKey {
+    /// The key of the review row of `path`.
+    fn review(path: PathBuf) -> FileKey {
+        FileKey {
+            path,
+            recovered: false,
+        }
+    }
+
+    /// The key of the row `entry`.
+    fn of(entry: &ReviewEntry) -> FileKey {
+        FileKey {
+            path: entry.path.clone(),
+            recovered: entry.status == EntryStatus::Recovered,
+        }
+    }
+}
 
 /// What the panes are titled with: the review's two sides (D014, D047, D063).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -160,16 +192,15 @@ pub struct App {
     size: (u16, u16),
     sidebar: SidebarState,
     focus: Focus,
-    /// The file shown in the panes, by path. Two rows share a path only when a file also has a
-    /// recovery row (`!`, D063), which comes with S052; until then a path names one row, and
-    /// clicks select by row index only because the sidebar draws rows, not paths.
-    open: Option<PathBuf>,
-    /// The files whose content has arrived, kept for the session (D017).
-    files: HashMap<PathBuf, FileView>,
-    /// The files whose reading has been started, so each is read once (D034).
+    /// The row shown in the panes.
+    open: Option<FileKey>,
+    /// The rows whose content has arrived, kept for the session (D017).
+    files: HashMap<FileKey, FileView>,
+    /// The files whose reading has been started, so each is read once (D034). A recovery row is
+    /// not read by the loader: its left side is the copy and its right side the file on disk.
     requested: HashSet<PathBuf>,
     /// The files whose reading ended without text, and what shows instead (D021, D034).
-    placeholders: HashMap<PathBuf, Placeholder>,
+    placeholders: HashMap<FileKey, Placeholder>,
     status: StatusState,
     /// The quit prompt is open (D017).
     quit_prompt: bool,
@@ -198,11 +229,13 @@ pub struct App {
     editing: Editing,
     /// The working tree the files are read from and saved to; `None` until it is set (S051).
     root: Option<PathBuf>,
-    /// Each working-tree file as mend last read or wrote it, or why it could not be recorded
-    /// (D018, D043).
-    disks: HashMap<PathBuf, Result<Disk, String>>,
+    /// Each row's working-tree file as mend last read or wrote it, or why it could not be
+    /// recorded (D018, D043).
+    disks: HashMap<FileKey, Result<Disk, String>>,
     /// The prompts for files changed or deleted on disk (D017, D018, D055).
     disk_prompts: DiskPrompts,
+    /// The recovery copies: this session's and those offered back (D044).
+    recovery: Recovery,
 }
 
 impl App {
@@ -252,6 +285,7 @@ impl App {
             root: None,
             disks: HashMap::new(),
             disk_prompts: DiskPrompts::default(),
+            recovery: Recovery::new(),
         };
         app.model.select_first();
         app.open_selected();
@@ -272,6 +306,7 @@ impl App {
             }
             _ => {}
         }
+        self.publish_recovery();
     }
 
     /// Replaces the clock that times undo steps and the delayed re-diff of large buffers (S047).
@@ -297,25 +332,34 @@ impl App {
 
     /// Takes the contents that finished loading; the loop calls it on every pass.
     pub fn poll(&mut self) {
-        for mut loaded in self.loader.finished() {
-            let path = loaded.path.clone();
-            if self.files.contains_key(&path) {
+        for loaded in self.loader.finished() {
+            let key = FileKey::review(loaded.path.clone());
+            if self.files.contains_key(&key) {
                 // A kept buffer is never replaced (D017).
                 continue;
             }
-            self.record_on_disk(&mut loaded);
-            let highlighter = self.highlighter(&loaded);
-            let modeless = self.keymap == KeymapName::Meld;
-            let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
-            if self.open.as_ref() == Some(&path) {
-                view.place_at_start(self.text_rows());
-            }
-            self.files.insert(path, view);
+            self.insert_view(key, loaded);
         }
         for unshown in self.loader.unshown() {
-            self.placeholders.insert(unshown.path, unshown.placeholder);
+            let key = FileKey::review(unshown.path);
+            self.placeholders.insert(key, unshown.placeholder);
         }
         self.rediff_due();
+        self.publish_recovery();
+        self.recovery_timer();
+    }
+
+    /// Keeps the buffers of the row `key`, whose content `loaded` has arrived, recorded as the
+    /// file is on disk.
+    fn insert_view(&mut self, key: FileKey, mut loaded: Loaded) {
+        self.record_on_disk(&key, &mut loaded);
+        let highlighter = self.highlighter(&loaded);
+        let modeless = self.keymap == KeymapName::Meld;
+        let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
+        if self.open.as_ref() == Some(&key) {
+            view.place_at_start(self.text_rows());
+        }
+        self.files.insert(key, view);
     }
 
     /// The syntax highlighter of both panes of `loaded`: the grammar of the right side's file
@@ -361,9 +405,17 @@ impl App {
         self.exit_code
     }
 
-    /// The path of the file selected in the sidebar.
-    fn selected_path(&self) -> Option<PathBuf> {
-        self.model.selected().map(|entry| entry.path.clone())
+    /// The row selected in the sidebar.
+    fn selected_key(&self) -> Option<FileKey> {
+        self.model.selected().map(FileKey::of)
+    }
+
+    /// The index of the row `key` among the rows shown.
+    fn row_index(&self, key: &FileKey) -> Option<usize> {
+        self.model
+            .rows()
+            .into_iter()
+            .position(|entry| FileKey::of(entry) == *key)
     }
 
     fn open_file(&self) -> Option<&FileView> {
@@ -385,15 +437,22 @@ impl App {
         usize::from(Block::bordered().inner(self.layout().right).height)
     }
 
-    /// The paths of the files with unsaved edits.
-    fn unsaved_paths(&self) -> Vec<PathBuf> {
-        let mut paths: Vec<PathBuf> = self
+    /// The rows whose buffers have unsaved edits, by path.
+    fn unsaved_keys(&self) -> Vec<FileKey> {
+        let mut keys: Vec<FileKey> = self
             .files
             .iter()
             .filter(|(_, view)| view.unsaved)
-            .map(|(path, _)| path.clone())
+            .map(|(key, _)| key.clone())
             .collect();
-        paths.sort();
+        keys.sort();
+        keys
+    }
+
+    /// The paths of the files with unsaved edits.
+    fn unsaved_paths(&self) -> Vec<PathBuf> {
+        let mut paths: Vec<PathBuf> = self.unsaved_keys().into_iter().map(|k| k.path).collect();
+        paths.dedup();
         paths
     }
 
@@ -465,7 +524,7 @@ impl App {
                 self.quit_prompt = false;
                 self.save_all_and_quit();
             }
-            KeyCode::Char('d') if plain => self.exit_code = Some(0),
+            KeyCode::Char('d') if plain => self.quit(),
             KeyCode::Char('c') | KeyCode::Esc if plain => self.quit_prompt = false,
             _ => {}
         }
@@ -543,13 +602,13 @@ impl App {
                 self.toggle_sidebar()
             }
             Action::Quit => {
-                if self.unsaved_paths().is_empty() {
-                    self.exit_code = Some(0);
+                if self.unsaved_keys().is_empty() {
+                    self.quit();
                 } else {
                     self.quit_prompt = true;
                 }
             }
-            Action::QuitDiscard => self.exit_code = Some(0),
+            Action::QuitDiscard => self.quit(),
             Action::GoToLine => self.go_to_line_prompt = Some(String::new()),
             Action::Undo => self.undo_redo(false),
             Action::Redo => self.undo_redo(true),
@@ -562,6 +621,7 @@ impl App {
             Action::SaveAll => {
                 self.save_all();
             }
+            Action::DiscardRecovery => self.discard_recovery(),
             _ => {}
         }
     }
@@ -624,16 +684,16 @@ impl App {
     /// `next-file` (`delta` 1) and `previous-file` (-1): the file beside the open one, opened in
     /// the start-up state; at the ends the file stays and the status line says so (D046, D063).
     fn next_file(&mut self, delta: isize) {
-        if let Some(open) = self.open.clone() {
-            self.model.select_path(&open);
+        if let Some(index) = self.open.as_ref().and_then(|open| self.row_index(open)) {
+            self.model.select_row(index);
         }
-        let before = self.selected_path();
+        let before = self.selected_key();
         if delta > 0 {
             self.model.next_file();
         } else {
             self.model.previous_file();
         }
-        if self.selected_path() == before {
+        if self.selected_key() == before {
             let message = if delta > 0 { LAST_FILE } else { FIRST_FILE };
             self.status.show(Message::Info(message.to_string()));
             return;
@@ -652,22 +712,28 @@ impl App {
     /// content is read the first time it is shown (D034), and a kept buffer stays (D017). A kept
     /// file that changed on disk is reloaded instead, keeping its place (D018, D058, D063).
     fn open_selected(&mut self) {
-        let Some(path) = self.selected_path() else {
+        let Some(key) = self.selected_key() else {
             return;
         };
         self.matcher.interrupt(Interrupt::FileSwitch);
         self.set_focus(Focus::RightPane);
         let text_rows = self.text_rows();
         // A file reloaded when shown keeps its cursor and scroll lines (D058, D063).
-        let reloaded = self.files.contains_key(&path) && self.check_shown(&path);
-        if let Some(view) = self.files.get_mut(&path) {
+        let reloaded = self.files.contains_key(&key) && self.check_shown(&key);
+        if let Some(view) = self.files.get_mut(&key) {
             if !reloaded {
                 view.place_at_start(text_rows);
             }
-        } else if self.requested.insert(path.clone()) {
-            self.loader.start(&path);
+            self.open = Some(key);
+        } else if key.recovered {
+            self.open = Some(key.clone());
+            self.open_recovered(key);
+        } else {
+            if self.requested.insert(key.path.clone()) {
+                self.loader.start(&key.path);
+            }
+            self.open = Some(key);
         }
-        self.open = Some(path);
     }
 
     /// A left click: on a row of the sidebar it opens that file (D012). While the quit prompt, the
@@ -708,7 +774,7 @@ impl App {
 
     /// The path of the file shown in the panes.
     pub fn open_path(&self) -> Option<PathBuf> {
-        self.open.clone()
+        self.open.as_ref().map(|open| open.path.clone())
     }
 
     /// Where the sidebar is.

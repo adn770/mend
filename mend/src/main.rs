@@ -18,7 +18,7 @@ use std::time::Duration;
 use crossterm::event;
 use mend_core::config::{Config, config_path};
 use mend_core::git::{GitRunner, discover_repository, list_changes, resolve_base};
-use mend_core::review::{ReviewModel, ReviewSides};
+use mend_core::review::{RecoveredFile, RecoveryStore, ReviewModel, ReviewSides, recovery_root};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
@@ -26,7 +26,7 @@ use app::Ending;
 use app::loader::GitLoader;
 use app::shutdown::{SharedSession, end_shared, set_cursor_shape};
 use app::startup::{env_from, look, review_entries, side_request};
-use app::state::{App, Look, Setup, SideNames};
+use app::state::{App, Look, RecoveryCopies, Setup, SideNames};
 use app::terminal::CrosstermTerminal;
 use cli::{Exit, Mode, Parsed, StartUp, check_startup};
 use ui::colors::{Env, check_themes};
@@ -69,6 +69,10 @@ struct Prepared {
     loader: GitLoader,
     sides: SideNames,
     right: RightSide,
+    /// The repository's recovery store, unless the state folder is unknown (D044).
+    recovery: Option<RecoveryStore>,
+    /// The copies found in the store, from which the model's `!` rows were made.
+    recovered: Vec<RecoveredFile>,
 }
 
 /// Where the right side's files come from.
@@ -112,7 +116,18 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     let base = resolve_base(&runner, request.base, request.merge_base).map_err(|e| runtime(&e))?;
     let staged = request.staged;
     let list = list_changes(&runner, &base.id, staged, paths).map_err(|e| runtime(&e))?;
-    let (entries, state) = review_entries(list, *untracked, false);
+    let recovery = recovery_root(
+        std::env::var_os("XDG_STATE_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
+    .map(|state_root| RecoveryStore::new(&state_root, &root));
+    // A store that cannot be listed offers nothing; the review goes on without it.
+    let recovered = recovery
+        .as_ref()
+        .and_then(|store| store.list().ok())
+        .map(|listing| listing.copies)
+        .unwrap_or_default();
+    let (entries, state) = review_entries(list, *untracked, !recovered.is_empty());
     if let Some(exit) = check_startup(StartUp {
         options: Ok(()),
         config: Ok(()),
@@ -124,7 +139,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     }
 
     let mut model = ReviewModel::new();
-    model.refresh(&entries, &[], &[], &[]);
+    model.refresh(&entries, &[], &recovered, &[]);
     let sides = SideNames::new(&base.title, staged);
     let loader = GitLoader::for_review(
         entries,
@@ -144,6 +159,8 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
         loader,
         sides,
         right: RightSide { staged, root },
+        recovery,
+        recovered,
     })
 }
 
@@ -157,17 +174,29 @@ fn show(prepared: Prepared) -> i32 {
         loader,
         sides,
         right,
+        recovery,
+        recovered,
     } = prepared;
-    // The recovery copies come with S052; until then there is nothing to write.
-    let (capabilities, session) = match app::start_terminal(&config, &env, Box::new(|| {})) {
+    // The session starts before the application exists; the application publishes its copies
+    // into the same place the session's hook writes them from.
+    let copies = RecoveryCopies::default();
+    let (capabilities, session) = match app::start_terminal(&config, &env, copies.hook()) {
         Ok(started) => started,
         Err(error) => return report(&Exit::runtime(&error.to_string())),
     };
     let outcome = look(&config, &config_path, &env, &capabilities, sides)
         .map_err(|error| Exit::usage(&error.to_string()))
         .and_then(|look| {
-            run_loop(&config, model, loader, look, right, &session)
-                .map_err(|e| Exit::runtime(&e.to_string()))
+            let parts = LoopParts {
+                model,
+                loader,
+                look,
+                right,
+                recovery,
+                recovered,
+                copies,
+            };
+            run_loop(&config, parts, &session).map_err(|e| Exit::runtime(&e.to_string()))
         });
     // The session is locked only here, after the loop has ended (S045).
     end_shared(&session, Ending::Normal);
@@ -177,18 +206,38 @@ fn show(prepared: Prepared) -> i32 {
     }
 }
 
-/// The event loop: takes arrived contents, draws, and hands every terminal event to the
-/// application until it has an exit code. The `right` side says whether both panes are read-only
-/// (D006) and where files are checked and saved (S051). After each drawing the cursor gets its
-/// shape through the `session`'s terminal commands (S047 AC17).
-fn run_loop(
-    config: &Config,
+/// What the event loop builds the application from.
+struct LoopParts {
     model: ReviewModel,
     loader: GitLoader,
     look: Look,
+    /// Whether both panes are read-only (D006) and where files are checked and saved (S051).
     right: RightSide,
+    /// Where the recovery copies go and come from (D044).
+    recovery: Option<RecoveryStore>,
+    /// The copies a previous run left, offered as `!` entries.
+    recovered: Vec<RecoveredFile>,
+    /// Where the application publishes the copies the session's hook writes (S052).
+    copies: RecoveryCopies,
+}
+
+/// The event loop: takes arrived contents, draws, and hands every terminal event to the
+/// application until it has an exit code. After each drawing the cursor gets its shape through
+/// the `session`'s terminal commands (S047 AC17).
+fn run_loop(
+    config: &Config,
+    parts: LoopParts,
     session: &SharedSession<CrosstermTerminal<io::Stdout>>,
 ) -> io::Result<i32> {
+    let LoopParts {
+        model,
+        loader,
+        look,
+        right,
+        recovery,
+        recovered,
+        copies,
+    } = parts;
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let size = terminal.size()?;
     let mut app = App::new(Setup {
@@ -200,6 +249,9 @@ fn run_loop(
     });
     app.set_staged(right.staged);
     app.set_root(right.root);
+    if let Some(store) = recovery {
+        app.set_recovery(store, recovered, copies);
+    }
     loop {
         app.poll();
         if let Some(code) = app.exit_code() {

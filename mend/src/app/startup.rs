@@ -39,11 +39,12 @@ pub fn side_request(left: &LeftSide, right: RightSide) -> SideRequest<'_> {
 
 /// The files of a review from git's listing: every entry, or without `--untracked` only the
 /// tracked ones, and what the review holds, counting the untracked files left out for the
-/// `no changes` hint (D008, D051).
+/// `no changes` hint (D008, D051). An empty review with `recovery_copies` in the store still
+/// opens, to offer them (D044).
 pub fn review_entries(
     list: ReviewList,
     untracked: bool,
-    _recovery_copies: bool,
+    recovery_copies: bool,
 ) -> (Vec<ChangedFile>, ReviewState) {
     let untracked_count = list.untracked_count();
     let entries: Vec<ChangedFile> = list
@@ -54,8 +55,7 @@ pub fn review_entries(
     let state = if entries.is_empty() {
         ReviewState::Empty {
             untracked: untracked_count,
-            // Recovery copies come with S052.
-            recovery_copies: false,
+            recovery_copies,
         }
     } else {
         ReviewState::Files

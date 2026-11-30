@@ -5,7 +5,7 @@
 use mend_core::compare::{Navigation, RightSide, Side, Stay};
 use mend_core::review::EntryStatus;
 
-use super::App;
+use super::{App, FileKey};
 use crate::ui::status::Message;
 
 impl App {
@@ -63,6 +63,6 @@ impl App {
         self.model
             .rows()
             .into_iter()
-            .any(|entry| &entry.path == open && entry.status == EntryStatus::Deleted)
+            .any(|entry| FileKey::of(entry) == *open && entry.status == EntryStatus::Deleted)
     }
 }

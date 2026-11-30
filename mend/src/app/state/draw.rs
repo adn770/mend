@@ -9,7 +9,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Clear, Widget};
 
-use super::{App, Placeholder, SideNames};
+use super::{App, FileKey, Placeholder, SideNames};
 use crate::ui::gutter::Gutter;
 use crate::ui::pane::{Pane, PaneTitle, TitleHead, TitleNotes};
 use crate::ui::screen::{Placement, Screen, ScreenLayout};
@@ -45,10 +45,17 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         &app.styles,
         app.focus == Focus::Sidebar,
     );
-    let entry = app
+    let entry = app.open.as_ref().and_then(|open| {
+        app.model
+            .rows()
+            .into_iter()
+            .find(|e| FileKey::of(e) == *open)
+    });
+    let recovered = app
         .open
         .as_ref()
-        .and_then(|open| app.model.rows().into_iter().find(|e| &e.path == open));
+        .filter(|open| open.recovered)
+        .map(|open| app.recovered_left_title(&open.path));
     let Some(view) = app.open.as_ref().and_then(|open| app.files.get_mut(open)) else {
         let placeholder = app
             .open
@@ -63,13 +70,18 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         instead.render(placeholder, area, buf);
         return;
     };
-    let path = app.open.as_ref().map(|p| p.to_string_lossy().into_owned());
+    let path = app
+        .open
+        .as_ref()
+        .map(|open| open.path.to_string_lossy().into_owned());
     let (left_title, right_title) = titles(
         &app.sides,
         entry,
         path.as_deref().unwrap_or(""),
         view.unsaved,
     );
+    // A recovery row compares the recovered copy, titled by its time, with the file (D063).
+    let left_title = recovered.unwrap_or(left_title);
     let gutter = Gutter {
         changes: &view.diff.changes,
         left_offset: view.left.viewport_offset().1,
@@ -215,7 +227,7 @@ impl App {
             Some(bar)
         } else if self.quit_prompt {
             Some(Bar::QuitPrompt {
-                unsaved: self.unsaved_paths().len(),
+                unsaved: self.unsaved_keys().len(),
             })
         } else if self.command_line.is_open() {
             Some(Bar::Command {
@@ -235,7 +247,7 @@ impl App {
         let file = self
             .open
             .as_ref()
-            .and_then(|open| rows.iter().position(|e| &e.path == open))
+            .and_then(|open| rows.iter().position(|e| FileKey::of(e) == *open))
             .map_or(0, |index| index + 1);
         let side = match self.focus {
             Focus::LeftPane => Side::Left,
