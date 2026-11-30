@@ -1089,3 +1089,131 @@ fn ac11_go_to_line_counts_lines_from_one() {
     go_to(&mut h, KeymapName::Vim, "100");
     assert_eq!(h.cursor(Side::Right).0, 99);
 }
+
+// S065: the other pane's cursor is kept inside the shared columns measured in screen columns
+// (D039, D063). The tab width is the application's default, 4; the width of the shared view is
+// given to `link` directly, so the tests do not depend on the screen size.
+
+/// A meld application whose right line 0 is `line` and whose left line 0 is long, with the left
+/// pane scrolled sideways to `offset` and linked to the right pane showing `width` columns. The
+/// right cursor stands on character `cursor` of its line 0 before linking.
+fn linked_sideways(line: &str, cursor: usize, offset: usize, width: usize) -> Harness {
+    let left = format!("{}\nsecond\nthird\n", "0123456789".repeat(3));
+    let right = format!("{line}\nsecond\nthird\n");
+    let mut h = Harness::meld((left, right));
+    h.focus(Side::Left);
+    h.state(Side::Right).cursor = Index2::new(0, cursor);
+    let rows = h.rows();
+    let view = h.app.open_file_mut().expect("a file is open");
+    view.left.set_viewport_offset(offset, 0);
+    view.link(Side::Left, rows, width);
+    h
+}
+
+#[test]
+fn ac1_story_example_a_cursor_inside_the_columns_after_tabs_stays() {
+    // `\t\tx` with tab width 4: `x` is character 2 and starts at screen column 8, inside the
+    // 10 columns [6, 16) shown from offset 6. The cursor stays on it; the character index 2
+    // alone would have looked outside the view and moved it.
+    let mut h = linked_sideways("\t\tx", 2, 6, 10);
+    assert_eq!(h.state(Side::Right).display_cell(0, 2), Some((8, 1)));
+    assert_eq!(h.hoffset(Side::Right), 6);
+    assert_eq!(h.cursor(Side::Right), (0, 2));
+}
+
+#[test]
+fn ac1_a_cursor_left_of_the_columns_moves_to_the_character_at_the_first_column() {
+    // The cursor on the first tab (columns 0..4) is outside [6, 16). Column 6 is drawn by the
+    // second tab (columns 4..8), character 1, not by character 6.
+    let mut h = linked_sideways("\t\tx", 0, 6, 10);
+    assert_eq!(h.state(Side::Right).char_at_column(0, 6), Some(1));
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_a_cursor_right_of_the_columns_moves_to_the_character_at_the_first_column() {
+    // `x` starts at screen column 8, outside the 2 columns [4, 6) shown from offset 4. The
+    // character drawn at column 4 is character 1, the second tab (columns 4..8).
+    let mut h = linked_sideways("\t\tx", 2, 4, 2);
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_wide_characters_before_the_cursor_count_two_columns() {
+    // `中中中x`: the characters start at columns 0, 2, 4 and `x` at 6. From offset 4 with 4
+    // columns shown ([4, 8)) the cursor on `x` (character 3) is inside and stays; the
+    // character index 3 alone is outside [4, 8) and would have moved it.
+    let mut h = linked_sideways("中中中x", 3, 4, 4);
+    assert_eq!(h.state(Side::Right).display_cell(0, 3), Some((6, 1)));
+    assert_eq!(h.cursor(Side::Right), (0, 3));
+}
+
+#[test]
+fn ac1_wide_characters_a_cursor_outside_moves_to_the_character_at_the_first_column() {
+    // Column 3 is the second half of the second wide character (columns 2..4): the character
+    // drawn there is character 1.
+    let mut h = linked_sideways("中中中x", 0, 3, 4);
+    assert_eq!(h.state(Side::Right).char_at_column(0, 3), Some(1));
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_a_tab_starting_inside_the_columns_and_ending_past_them_stays() {
+    // `\t中`: the tab takes columns 0..4 and `中` columns 4..6. From offset 2 with 3 columns
+    // shown ([2, 5)) the cursor on `中` (character 1) starts inside and ends past the view; the
+    // start column decides, so it stays.
+    let mut h = linked_sideways("\t中", 1, 2, 3);
+    assert_eq!(h.state(Side::Right).display_cell(0, 1), Some((4, 2)));
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_a_wide_character_starting_before_the_columns_and_ending_inside_them_is_the_one_drawn() {
+    // `中中x`: the second `中` (character 1) takes columns 2..4. From offset 3 its start is left
+    // of the view, so the cursor moves to the character drawn at column 3: the same `中`.
+    let mut h = linked_sideways("中中x", 1, 3, 4);
+    assert_eq!(h.state(Side::Right).display_cell(0, 1), Some((2, 2)));
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_a_tab_starting_before_the_columns_and_ending_inside_them_is_the_one_drawn() {
+    // `a\tx`: the tab (character 1) takes columns 1..4. From offset 2 it is the character drawn
+    // at the view's first column, so the cursor on it ends on it.
+    let mut h = linked_sideways("a\tx", 1, 2, 4);
+    assert_eq!(h.cursor(Side::Right), (0, 1));
+}
+
+#[test]
+fn ac1_a_cursor_after_a_tabbed_line_counts_the_columns_of_the_tab() {
+    // `\tx` is 5 columns wide; the meld keymap's insert mode lets the cursor stand after `x`, at
+    // character 2 and screen column 5, inside [4, 8) shown from offset 4: it stays.
+    let mut h = linked_sideways("\tx", 2, 4, 4);
+    assert_eq!(h.state(Side::Right).display_cell(0, 2), Some((5, 1)));
+    assert_eq!(h.cursor(Side::Right), (0, 2));
+}
+
+#[test]
+fn ac1_a_tabbed_line_shorter_than_the_offset_counts_one_character_per_column_past_its_end() {
+    // `\tx` ends at column 5. Offset 10 is past it: the columns after the end count one position
+    // each, so the first column shown is position 2 + (10 - 5) = 7.
+    let mut h = linked_sideways("\tx", 0, 10, 4);
+    assert_eq!(h.state(Side::Right).char_at_column(0, 10), Some(7));
+    assert_eq!(h.cursor(Side::Right), (0, 7));
+}
+
+#[test]
+fn ac2_a_plain_line_shorter_than_the_offset_moves_the_cursor_to_the_offset_column() {
+    // `ab` with the cursor after it (column 2), left of [6, 16): as in S049 it moves to the
+    // offset's column 6.
+    let mut h = linked_sideways("ab", 2, 6, 10);
+    assert_eq!(h.cursor(Side::Right), (0, 6));
+}
+
+#[test]
+fn ac2_an_empty_line_moves_the_cursor_to_the_offset_column() {
+    // An empty line has no characters: the cursor at column 0 is left of [6, 16) and moves to
+    // column 6, as in S049.
+    let mut h = linked_sideways("", 0, 6, 10);
+    assert_eq!(h.cursor(Side::Right), (0, 6));
+}
