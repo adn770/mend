@@ -39,6 +39,8 @@ use crate::app::CursorShape;
 use crate::app::loader::{Loaded, Loader};
 use crate::ui::screen::Placement;
 
+mod indent;
+
 const WIDTH: u16 = 120;
 const HEIGHT: u16 = 14;
 
@@ -125,6 +127,8 @@ fn terminal_key(key: KeyEvent) -> Event {
 struct Options {
     right_read_only: Option<ReadOnlyReason>,
     staged: bool,
+    /// The `indent` and `indent_width` settings, when the test sets them (S048).
+    indent: Option<(mend_core::config::IndentSetting, u8)>,
 }
 
 struct Edit {
@@ -155,11 +159,16 @@ impl Edit {
             ..Look::default()
         };
         let staged = options.staged;
+        let mut config = Config {
+            keymap,
+            ..Config::default()
+        };
+        if let Some((indent, width)) = options.indent {
+            config.indent = indent;
+            config.indent_width = width;
+        }
         let mut app = App::new(Setup {
-            config: Config {
-                keymap,
-                ..Config::default()
-            },
+            config,
             model,
             loader: Box::new(loader),
             size: (WIDTH, HEIGHT),
