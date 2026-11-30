@@ -299,8 +299,8 @@ fn ac1_each_region_holds_its_widget() {
     );
     assert_region(
         &screen,
-        layout.gutter,
-        &alone_gutter(layout.gutter),
+        gutter_rows(layout.gutter),
+        &alone_gutter(gutter_rows(layout.gutter)),
         "gutter",
     );
     assert_region(
@@ -377,8 +377,8 @@ fn ac1_the_screen_is_laid_out_in_its_area() {
     );
     assert_region(
         &screen,
-        layout.gutter,
-        &alone_gutter(layout.gutter),
+        gutter_rows(layout.gutter),
+        &alone_gutter(gutter_rows(layout.gutter)),
         "gutter",
     );
     assert_region(
@@ -461,8 +461,8 @@ fn ac3_hidden_sidebar_draws_the_panes_over_the_full_width() {
     );
     assert_region(
         &screen,
-        layout.gutter,
-        &alone_gutter(layout.gutter),
+        gutter_rows(layout.gutter),
+        &alone_gutter(gutter_rows(layout.gutter)),
         "gutter",
     );
     assert_region(
@@ -649,8 +649,8 @@ fn ac6_drawn_gutter_has_the_width_of_the_setting() {
         let screen = draw(&setup);
         assert_region(
             &screen,
-            layout.gutter,
-            &alone_gutter(layout.gutter),
+            gutter_rows(layout.gutter),
+            &alone_gutter(gutter_rows(layout.gutter)),
             "gutter",
         );
     }
@@ -660,8 +660,8 @@ fn ac6_drawn_gutter_has_the_width_of_the_setting() {
     assert_eq!(layout.gutter.width, 8);
     assert_region(
         &draw(&setup),
-        layout.gutter,
-        &alone_gutter(layout.gutter),
+        gutter_rows(layout.gutter),
+        &alone_gutter(gutter_rows(layout.gutter)),
         "gutter",
     );
 }
@@ -696,6 +696,62 @@ fn ac7_the_gutter_holds_only_bands() {
         drawn += usize::from(cell.symbol() != " ");
     }
     assert!(drawn > 0, "the fixture has changes, so bands are drawn");
+}
+
+/// The gutter's rows beside the panes' text: its column without the rows of the panes' top and
+/// bottom borders.
+fn gutter_rows(column: Rect) -> Rect {
+    rect(
+        column.x,
+        column.y + 1,
+        column.width,
+        column.height.saturating_sub(2),
+    )
+}
+
+/// The first change is line 2 on both sides (`two` / `TWO`), drawn on screen row 2 below the top
+/// border on row 0 and line 1 on row 1: its band fills gutter row 2 and nothing above it, so the
+/// bands line up with the lines they join.
+#[test]
+fn ac7_gutter_bands_line_up_with_the_pane_text_rows() {
+    let setup = Setup::new(120, Placement::Docked);
+    let layout = setup.layout();
+    let screen = draw(&setup);
+    assert_eq!(
+        text(&screen, 2, layout.left.x + 3, layout.left.x + 6),
+        "two"
+    );
+    let gutter = layout.gutter;
+    let blank = " ".repeat(usize::from(gutter.width));
+    for y in [0, 1] {
+        assert_eq!(
+            text(&screen, y, gutter.x, gutter.right()),
+            blank,
+            "gutter row {y} has no band"
+        );
+    }
+    assert_eq!(
+        text(&screen, 2, gutter.x, gutter.right()),
+        "\u{2588}".repeat(usize::from(gutter.width)),
+        "the band of line 2 fills gutter row 2"
+    );
+}
+
+/// The gutter's rows beside the panes' top and bottom borders stay blank.
+#[test]
+fn ac7_gutter_border_rows_are_blank() {
+    let setup = Setup::new(120, Placement::Docked);
+    let layout = setup.layout();
+    let screen = draw(&setup);
+    let gutter = layout.gutter;
+    let blank = " ".repeat(usize::from(gutter.width));
+    for y in [gutter.y, gutter.bottom() - 1] {
+        assert_eq!(
+            text(&screen, y, gutter.x, gutter.right()),
+            blank,
+            "gutter row {y}"
+        );
+    }
 }
 
 // ---- AC8
@@ -971,8 +1027,8 @@ fn ac12_the_panes_stay_visible_beside_the_floating_sidebar() {
     assert_eq!(cells(&screen, visible), expected, "left pane beside it");
     assert_region(
         &screen,
-        layout.gutter,
-        &alone_gutter(layout.gutter),
+        gutter_rows(layout.gutter),
+        &alone_gutter(gutter_rows(layout.gutter)),
         "gutter",
     );
     assert_region(
