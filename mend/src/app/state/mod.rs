@@ -9,6 +9,7 @@ mod edit;
 mod file;
 mod hints;
 mod indent;
+mod recovery;
 mod save;
 mod scroll;
 
@@ -47,6 +48,8 @@ use save::{Disk, DiskPrompts};
 mod change_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod recovery_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]

@@ -112,7 +112,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     let base = resolve_base(&runner, request.base, request.merge_base).map_err(|e| runtime(&e))?;
     let staged = request.staged;
     let list = list_changes(&runner, &base.id, staged, paths).map_err(|e| runtime(&e))?;
-    let (entries, state) = review_entries(list, *untracked);
+    let (entries, state) = review_entries(list, *untracked, false);
     if let Some(exit) = check_startup(StartUp {
         options: Ok(()),
         config: Ok(()),

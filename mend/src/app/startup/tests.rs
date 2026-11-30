@@ -40,14 +40,14 @@ fn paths(entries: &[ChangedFile]) -> Vec<&Path> {
 
 #[test]
 fn ac1_without_untracked_only_tracked_files_are_reviewed() {
-    let (entries, state) = review_entries(listing(), false);
+    let (entries, state) = review_entries(listing(), false, false);
     assert_eq!(paths(&entries), [Path::new("a.rs")]);
     assert_eq!(state, ReviewState::Files);
 }
 
 #[test]
 fn ac1_with_untracked_every_file_is_reviewed() {
-    let (entries, state) = review_entries(listing(), true);
+    let (entries, state) = review_entries(listing(), true, false);
     assert_eq!(
         paths(&entries),
         [Path::new("a.rs"), Path::new("new1"), Path::new("new2")]
@@ -59,7 +59,7 @@ fn ac1_with_untracked_every_file_is_reviewed() {
 fn ac1_only_untracked_files_make_an_empty_review_that_counts_them() {
     let mut list = listing();
     list.entries.remove(0);
-    let (entries, state) = review_entries(list, false);
+    let (entries, state) = review_entries(list, false, false);
     assert!(entries.is_empty());
     assert_eq!(
         state,
@@ -72,7 +72,7 @@ fn ac1_only_untracked_files_make_an_empty_review_that_counts_them() {
 
 #[test]
 fn ac1_nothing_listed_is_an_empty_review() {
-    let (entries, state) = review_entries(ReviewList { entries: vec![] }, true);
+    let (entries, state) = review_entries(ReviewList { entries: vec![] }, true, false);
     assert!(entries.is_empty());
     assert_eq!(
         state,

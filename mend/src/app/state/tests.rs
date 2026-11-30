@@ -287,7 +287,10 @@ impl Harness {
     }
 
     fn selected(&self) -> Option<String> {
-        self.app.selected_path().map(|p| p.display().to_string())
+        self.app
+            .model
+            .selected()
+            .map(|entry| entry.path.display().to_string())
     }
 
     /// Moves the focus to the sidebar with the forward focus key of the keymap, from the right

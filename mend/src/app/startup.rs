@@ -40,7 +40,11 @@ pub fn side_request(left: &LeftSide, right: RightSide) -> SideRequest<'_> {
 /// The files of a review from git's listing: every entry, or without `--untracked` only the
 /// tracked ones, and what the review holds, counting the untracked files left out for the
 /// `no changes` hint (D008, D051).
-pub fn review_entries(list: ReviewList, untracked: bool) -> (Vec<ChangedFile>, ReviewState) {
+pub fn review_entries(
+    list: ReviewList,
+    untracked: bool,
+    _recovery_copies: bool,
+) -> (Vec<ChangedFile>, ReviewState) {
     let untracked_count = list.untracked_count();
     let entries: Vec<ChangedFile> = list
         .entries
