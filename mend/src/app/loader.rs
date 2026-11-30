@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 
-use mend_core::git::{ChangedFile, GitError, GitRunner};
+use mend_core::git::{ChangedFile, GitError, GitRunner, ResolvedBase, UnmergedFile};
 use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, ReviewSides};
 
 use crate::ui::summary::{Notice, Summary};
@@ -65,7 +65,35 @@ pub trait Loader {
     fn unshown(&mut self) -> Vec<Unshown> {
         Vec::new()
     }
+
+    /// Reads the review again for a refresh (S053; D018, D047, D058).
+    fn relist(&mut self) -> Result<Refreshed, String> {
+        todo!("S053")
+    }
 }
+
+/// What a refresh reads again from git (S053; D018, D042, D047, D058).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Relisted {
+    /// The left side as it resolves now (D047).
+    pub base: ResolvedBase,
+    /// The files under review.
+    pub entries: Vec<ChangedFile>,
+    /// The unmerged files (D042).
+    pub unmerged: Vec<UnmergedFile>,
+}
+
+/// What a loader answers to a refresh.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refreshed {
+    /// The review as git lists it now.
+    pub listing: Relisted,
+    /// The left side moved (D047).
+    pub base_moved: bool,
+}
+
+/// How a refresh lists the review again (S053).
+pub type RelistFn = Box<dyn FnMut() -> Result<Relisted, GitError>>;
 
 /// What the worker does with one entry.
 pub type LoadFn = Box<dyn FnMut(&ChangedFile) -> Result<EntryContent, LoadError> + Send>;
@@ -167,6 +195,7 @@ impl GitLoader {
         entries: Vec<ChangedFile>,
         runner: GitRunner,
         sides: ReviewSides,
+        _relist: RelistFn,
     ) -> io::Result<GitLoader> {
         GitLoader::spawn(
             entries,
@@ -227,5 +256,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
         .unwrap_or("(no message)")
 }
 
+#[cfg(test)]
+mod relist_tests;
 #[cfg(test)]
 mod tests;

@@ -55,6 +55,8 @@ mod edit_tests;
 #[cfg(test)]
 mod recovery_tests;
 #[cfg(test)]
+mod refresh_tests;
+#[cfg(test)]
 mod save_tests;
 #[cfg(test)]
 mod scroll_tests;

@@ -15,6 +15,8 @@ pub mod state;
 pub mod terminal;
 
 #[cfg(test)]
+mod test_repo;
+#[cfg(test)]
 mod tests;
 
 use std::io;

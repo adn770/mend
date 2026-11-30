@@ -2,12 +2,13 @@
 //! files are reviewed, the environment colour detection reads, and the look the application draws
 //! with (S046; D008, D030, D051, D053, D060). `main` runs git and opens the terminal around them.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mend_core::config::Config;
-use mend_core::git::{ChangeStatus, ChangedFile, ReviewList};
+use mend_core::git::{ChangeStatus, ChangedFile, GitError, GitRunner, ReviewList};
 
 use super::Capabilities;
+use super::loader::{RelistFn, Relisted};
 use super::state::{Look, SideNames};
 use crate::cli::{LeftSide, ReviewState, RightSide};
 use crate::ui::colors::{Background, Env, Inputs, Rgb, ThemeError, resolve};
@@ -63,6 +64,26 @@ pub fn review_entries(
     (entries, state)
 }
 
+/// Reads the review again for a refresh (S053; D018, D047, D058).
+pub fn reread_review(
+    _runner: &GitRunner,
+    _request: &SideRequest<'_>,
+    _untracked: bool,
+    _paths: &[PathBuf],
+) -> Result<Relisted, GitError> {
+    todo!("S053")
+}
+
+/// How a refresh lists the review again (S053; D018, D047).
+pub fn relist_fn(
+    _runner: GitRunner,
+    _request: &SideRequest<'_>,
+    _untracked: bool,
+    _paths: Vec<PathBuf>,
+) -> RelistFn {
+    todo!("S053")
+}
+
 /// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it
 /// is unset (or not Unicode).
 pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
@@ -107,5 +128,7 @@ pub fn look(
     })
 }
 
+#[cfg(test)]
+mod reread_tests;
 #[cfg(test)]
 mod tests;

@@ -26,7 +26,7 @@ use app::Ending;
 use app::clipboard::{ArboardClipboard, Clipboard, StdoutTerminal};
 use app::loader::GitLoader;
 use app::shutdown::{SharedSession, end_shared, set_cursor_shape};
-use app::startup::{env_from, look, review_entries, side_request};
+use app::startup::{env_from, look, relist_fn, review_entries, side_request};
 use app::state::{App, Look, RecoveryCopies, Setup, SideNames};
 use app::terminal::CrosstermTerminal;
 use cli::{Exit, Mode, Parsed, StartUp, check_startup};
@@ -150,6 +150,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
             base: base.id,
             staged,
         },
+        relist_fn(runner, &request, *untracked, paths.clone()),
     )
     .map_err(|e| runtime(&e))?;
     Ok(Prepared {
