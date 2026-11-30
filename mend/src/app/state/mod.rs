@@ -1,15 +1,17 @@
 //! The running application: the state at start, focus among the three regions, moving through the
-//! file list, opening files and quitting (S046; D009, D012, D017, D034, D036, D046, D051, D055,
-//! D061, D063). Tests drive [`App`] with events and read its state and its rendered screen.
+//! file list, opening files, editing and quitting (S046, S047; D009, D012, D017, D034, D036, D046,
+//! D051, D055, D061, D063). Tests drive [`App`] with events and read its state and its rendered
+//! screen.
 
 mod draw;
+mod edit;
 mod file;
 mod hints;
 mod scroll;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind, MouseButton, MouseEventKind};
 use edtui::{EditorMode, SyntaxHighlighter};
@@ -32,6 +34,7 @@ use crate::ui::screen::{Placement, ScreenLayout, SidebarState};
 use crate::ui::sidebar;
 use crate::ui::status::{Message, StatusState};
 use crate::ui::summary::is_too_small;
+use edit::Editing;
 use file::FileView;
 
 #[cfg(test)]
@@ -105,10 +108,18 @@ pub struct Setup {
 /// Time since an arbitrary start, injected so the pause of one second between typed characters
 /// and the 100 ms re-diff delay of large buffers are never measured with a real clock in tests
 /// (S047; D052, D056).
-#[allow(dead_code)]
 pub trait Clock {
     /// How long since the clock's start.
     fn now(&self) -> Duration;
+}
+
+/// The real clock: the time since the application started.
+struct SystemClock(Instant);
+
+impl Clock for SystemClock {
+    fn now(&self) -> Duration {
+        self.0.elapsed()
+    }
 }
 
 /// The message of `next-file` on the last file (D063).
@@ -155,6 +166,12 @@ pub struct App {
     tab_width: usize,
     /// Where the last drawing put the terminal cursor (D063).
     cursor: Option<(u16, u16)>,
+    /// The right side is the index (`--staged`), so both panes are read-only (D006).
+    staged: bool,
+    /// The clock of undo steps and delayed comparisons (D052, D056).
+    clock: Box<dyn Clock>,
+    /// The editor tables and the typing in progress (D033, D054, D056).
+    editing: Editing,
 }
 
 impl App {
@@ -197,6 +214,9 @@ impl App {
             gutter_width: config.gutter_width,
             tab_width: usize::from(config.tab_width),
             cursor: None,
+            staged: false,
+            clock: Box::new(SystemClock(Instant::now())),
+            editing: Editing::new(&keymap),
         };
         app.model.select_first();
         app.open_selected();
@@ -223,23 +243,13 @@ impl App {
     /// Only tests replace the real clock.
     #[cfg(test)]
     pub fn set_clock(&mut self, clock: Box<dyn Clock>) {
-        let _ = clock;
-        todo!("S047")
+        self.clock = clock;
     }
 
     /// Tells the application that the right side is the index (`--staged`), so both panes are
     /// read-only (D006, S047).
-    #[allow(dead_code)]
     pub fn set_staged(&mut self, staged: bool) {
-        let _ = staged;
-        todo!("S047")
-    }
-
-    /// The shape the terminal cursor should have: a bar while the focused pane is in the vim
-    /// keymap's insert mode, the user's own shape otherwise (S047 AC17, D063).
-    #[allow(dead_code)]
-    pub fn cursor_shape(&self) -> CursorShape {
-        todo!("S047")
+        self.staged = staged;
     }
 
     /// Takes the contents that finished loading; the loop calls it on every pass.
@@ -251,7 +261,8 @@ impl App {
                 continue;
             }
             let highlighter = self.highlighter(&loaded);
-            let mut view = FileView::new(loaded, highlighter);
+            let modeless = self.keymap == KeymapName::Meld;
+            let mut view = FileView::new(loaded, highlighter, modeless);
             if self.open.as_ref() == Some(&path) {
                 view.place_at_start(self.text_rows());
             }
@@ -260,6 +271,7 @@ impl App {
         for unshown in self.loader.unshown() {
             self.placeholders.insert(unshown.path, unshown.placeholder);
         }
+        self.rediff_due();
     }
 
     /// The syntax highlighter of both panes of `loaded`: the grammar of the right side's file
@@ -288,6 +300,16 @@ impl App {
     /// or `None` when nothing shows it (D063).
     pub fn cursor_position(&self) -> Option<(u16, u16)> {
         self.cursor
+    }
+
+    /// The shape the terminal cursor should have: a bar while the focused pane is in the vim
+    /// keymap's insert mode, the user's own shape otherwise (S047 AC17, D063).
+    pub fn cursor_shape(&self) -> CursorShape {
+        if self.focus != Focus::Sidebar && self.vim_mode() == Some(VimMode::Insert) {
+            CursorShape::Bar
+        } else {
+            CursorShape::User
+        }
     }
 
     /// The exit code once the run has ended, `None` while it goes on.
@@ -338,6 +360,13 @@ impl App {
         };
         // An information message lasts until the next key press (D050).
         self.status.key_pressed(key);
+        self.editing.begin_key();
+        self.key_event(event);
+        self.note_edits();
+    }
+
+    /// One key press in the notation of the tables.
+    fn key_event(&mut self, event: KeyEvent) {
         if self.quit_prompt {
             self.quit_prompt_key(event);
             return;
@@ -361,7 +390,11 @@ impl App {
         for output in self.matcher.key(event, situation) {
             match output {
                 Output::Action(action) => self.run(action),
-                Output::Editor(event) => self.editor_key(event, situation.mode),
+                Output::Editor(event) => {
+                    if !self.scroll_key(event, situation.mode) {
+                        self.edit_key(event);
+                    }
+                }
             }
         }
     }
@@ -473,6 +506,8 @@ impl App {
             }
             Action::QuitDiscard => self.exit_code = Some(0),
             Action::GoToLine => self.go_to_line_prompt = Some(String::new()),
+            Action::Undo => self.undo_redo(false),
+            Action::Redo => self.undo_redo(true),
             _ => {}
         }
     }

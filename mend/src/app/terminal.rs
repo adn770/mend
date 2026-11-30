@@ -5,6 +5,7 @@
 
 use std::io::{self, Write};
 
+use crossterm::cursor::SetCursorStyle;
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
     EnableFocusChange, EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
@@ -72,7 +73,8 @@ impl<W: Write> TerminalOps for CrosstermTerminal<W> {
             Command::PushKittyFlags => execute!(out, PushKeyboardEnhancementFlags(KITTY_FLAGS)),
             Command::PopKittyFlags => execute!(out, PopKeyboardEnhancementFlags),
             Command::ShowCursor => execute!(out, cursor::Show),
-            Command::BarCursor | Command::UserCursorShape => todo!("S047"),
+            Command::BarCursor => execute!(out, SetCursorStyle::BlinkingBar),
+            Command::UserCursorShape => execute!(out, SetCursorStyle::DefaultUserShape),
         }
     }
 }

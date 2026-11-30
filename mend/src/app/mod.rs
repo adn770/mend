@@ -100,15 +100,12 @@ pub enum Command {
     DisableRawMode,
     /// Show the cursor.
     ShowCursor,
-    #[allow(dead_code)]
     /// Make the cursor a bar, for the vim keymap's insert mode (S047, D063).
     BarCursor,
-    #[allow(dead_code)]
     /// Put back the cursor shape the user set (crossterm's `SetCursorStyle::DefaultUserShape`).
     UserCursorShape,
 }
 
-#[allow(dead_code)]
 /// The shape of the terminal cursor while mend runs (S047, D063).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CursorShape {
@@ -183,6 +180,8 @@ pub struct Session<T: TerminalOps> {
     enabled: Vec<Command>,
     /// The first ending, once the session has ended.
     ended: Option<Ending>,
+    /// The cursor shape last given to the terminal.
+    shape: CursorShape,
 }
 
 impl<T: TerminalOps> Session<T> {
@@ -241,15 +240,30 @@ impl<T: TerminalOps> Session<T> {
             recovery,
             enabled,
             ended: None,
+            shape: CursorShape::User,
         })
     }
 
     /// Gives the terminal cursor `shape` (S047 AC17, D063). The bar is undone like a mode set-up
     /// enabled, so every ending puts the user's shape back; an ended session changes nothing.
-    #[allow(dead_code)]
     pub fn set_cursor_shape(&mut self, shape: CursorShape) -> io::Result<()> {
-        let _ = shape;
-        todo!("S047")
+        if self.ended.is_some() || shape == self.shape {
+            return Ok(());
+        }
+        match shape {
+            CursorShape::Bar => {
+                // As in `start`, the undo is recorded before the command that may half succeed.
+                self.enabled.push(Command::UserCursorShape);
+                self.shape = CursorShape::Bar;
+                self.terminal.apply(Command::BarCursor)
+            }
+            CursorShape::User => {
+                self.terminal.apply(Command::UserCursorShape)?;
+                self.enabled.retain(|&c| c != Command::UserCursorShape);
+                self.shape = CursorShape::User;
+                Ok(())
+            }
+        }
     }
 
     /// Ends the session: on SIGHUP, SIGTERM and a panic the recovery hook runs first, then the

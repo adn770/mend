@@ -2,6 +2,7 @@
 //! text back to the working tree (D043, D048).
 
 mod decode;
+mod digest;
 mod disk;
 mod indent;
 mod kind;
@@ -14,6 +15,7 @@ mod save;
 pub use decode::{
     DecodedFile, FileForm, LineEndingStyle, ReadOnlyReason, decode, encode, read_working_tree_file,
 };
+pub use digest::TextDigest;
 pub use disk::{
     CheckMoment, DiskCheck, DiskDecision, DiskFile, DiskReport, DiskStamp, MessageLevel,
     ReloadPosition, StatusMessage, reload_position,

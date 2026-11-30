@@ -12,6 +12,8 @@ pub use command_line::{
 };
 pub use matcher::{Focus, Interrupt, Matcher, MatcherState, Output, Situation, VimMode};
 
+pub use editor::vim_editing_commands;
+
 pub use table::{
     Action, ActionParseError, Binding, Command, Context, ContextListing, Keymap, KeymapError,
     Lookup, PaneScope, Table,

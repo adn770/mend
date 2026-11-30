@@ -182,7 +182,7 @@ impl Action {
 
     /// Whether this is an editing action, the only kind the vim insert and visual tables may
     /// bind (D061).
-    pub(super) fn is_editing(self) -> bool {
+    pub fn is_editing(self) -> bool {
         self.row().2 == Kind::Editing
     }
 

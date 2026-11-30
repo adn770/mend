@@ -202,11 +202,11 @@ impl App {
         }
     }
 
-    /// A key mend passes to the editor: the page keys scroll, `pageup` and `pagedown` in both
+    /// A key mend passes to the editor that scrolls instead: `pageup` and `pagedown` in both
     /// keymaps (in every vim mode), and in the vim keymap outside insert mode `ctrl+f` / `ctrl+b`
-    /// a page and `ctrl+d` / `ctrl+u` half a page (D061, D063). Every other editing key is
-    /// S047's.
-    pub(super) fn editor_key(&mut self, event: KeyEvent, mode: VimMode) {
+    /// a page and `ctrl+d` / `ctrl+u` half a page (D061, D063). Whether the key scrolled; every
+    /// other key goes on to the editor (S047).
+    pub(super) fn scroll_key(&mut self, event: KeyEvent, mode: VimMode) -> bool {
         let plain = event.modifiers == Modifiers::default();
         let ctrl = event.modifiers
             == Modifiers {
@@ -216,14 +216,17 @@ impl App {
         let amount = match event.code {
             KeyCode::PageDown if plain => Amount::PageDown,
             KeyCode::PageUp if plain => Amount::PageUp,
-            _ if !ctrl || self.keymap != KeymapName::Vim || mode == VimMode::Insert => return,
+            _ if !ctrl || self.keymap != KeymapName::Vim || mode == VimMode::Insert => {
+                return false;
+            }
             KeyCode::Char('f') => Amount::PageDown,
             KeyCode::Char('b') => Amount::PageUp,
             KeyCode::Char('d') => Amount::HalfPageDown,
             KeyCode::Char('u') => Amount::HalfPageUp,
-            _ => return,
+            _ => return false,
         };
         self.scroll_focused(amount);
+        true
     }
 
     /// `go-to-line` with `number`, counted from 1, in the focused pane; the other pane follows

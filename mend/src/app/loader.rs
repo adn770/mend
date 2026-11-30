@@ -88,8 +88,8 @@ pub fn arrival(path: PathBuf, result: Result<EntryContent, LoadError>) -> Arriva
             return Arrival::Text(Loaded {
                 path,
                 left: left.text,
+                right_read_only: right.read_only,
                 right: right.text,
-                right_read_only: None,
             });
         }
         Ok(EntryContent::Submodule { summary, .. }) => {

@@ -65,13 +65,14 @@ impl Drop for EndingFlag {
 
 /// Gives the shared session's terminal cursor `shape`, holding the lock only for that (S047
 /// AC17); a poisoned session is still reached, as in [`end_shared`].
-#[allow(dead_code)]
 pub fn set_cursor_shape<T: TerminalOps>(
     shared: &Mutex<Session<T>>,
     shape: CursorShape,
 ) -> io::Result<()> {
-    let _ = (shared, shape);
-    todo!("S047")
+    let mut session = shared
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    session.set_cursor_shape(shape)
 }
 
 /// Handles the signals as they arrive: the first one mend handles ends the session and `exit` is

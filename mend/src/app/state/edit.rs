@@ -1,0 +1,499 @@
+//! Editing the panes: keys mend passes on reach edtui in the vim keymap and mend's own editing
+//! table in the meld keymap; the left pane, the index and files that cannot be edited are
+//! read-only; the meld keymap's selection and word-wise undo steps (S047; D006, D015, D017, D033,
+//! D043, D046, D052, D054, D055, D056, D063).
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use crossterm::event::{KeyCode as CtKey, KeyModifiers};
+use edtui::actions as ed;
+use edtui::events::{KeyEventHandler, KeyEventRegister, KeyInput};
+use edtui::{EditorEventHandler, EditorMode, EditorState, Index2, Lines, Selection};
+use mend_core::compare::Side;
+use mend_core::config::{KeySection, KeymapName};
+use mend_core::keymap::{Action, Focus, KeyCode, KeyEvent, Keymap, VimMode, vim_editing_commands};
+
+use super::App;
+use super::file::FileView;
+
+/// The pause in typing after which the meld keymap starts a new undo step (D056).
+const TYPING_PAUSE: Duration = Duration::from_secs(1);
+
+/// The meld keymap's typing in progress, which decides where its undo steps start (D056).
+#[derive(Clone, Copy, Debug)]
+struct Typing {
+    /// When the last character was typed.
+    at: Duration,
+    /// The last character typed ended a word: a space, punctuation or a new line after a letter
+    /// or digit, so the next one starts a step.
+    after_word: bool,
+}
+
+/// What editing needs besides the buffers: the editor tables and the typing in progress.
+pub(super) struct Editing {
+    /// The meld keymap's editing keys and their actions (D054); empty in the vim keymap.
+    meld: HashMap<KeyEvent, Action>,
+    /// edtui's vim table, for an editable pane.
+    vim: EditorEventHandler,
+    /// edtui's vim table without its editing commands, for a read-only pane (D015).
+    vim_read_only: EditorEventHandler,
+    /// The meld keymap's typing in progress, set by a character the current key typed.
+    typing: Option<Typing>,
+    /// The typing in progress before the current key: only a typed character continues it.
+    before: Option<Typing>,
+}
+
+impl Editing {
+    /// The editor tables of `keymap`.
+    pub(super) fn new(keymap: &Keymap) -> Editing {
+        let mut meld = HashMap::new();
+        let listing = keymap
+            .table(KeySection::Meld)
+            .map(|table| table.listing())
+            .unwrap_or_default();
+        for binding in listing.into_iter().flat_map(|context| context.bindings) {
+            if let (Some(action), [key]) = (binding.action, binding.keys.events())
+                && action.is_editing()
+            {
+                meld.entry(key.normalized()).or_insert(action);
+            }
+        }
+        Editing {
+            meld,
+            vim: EditorEventHandler::vim_mode(),
+            vim_read_only: EditorEventHandler::new(read_only_vim()),
+            typing: None,
+            before: None,
+        }
+    }
+
+    /// Starts a key press: the typing in progress so far is the one the key may continue, and
+    /// only a character the key types continues it further (D056).
+    pub(super) fn begin_key(&mut self) {
+        self.before = self.typing.take();
+    }
+}
+
+/// edtui's vim table with the editing commands removed (D015).
+fn read_only_vim() -> KeyEventHandler {
+    let mut handler = KeyEventHandler::vim_mode();
+    for (sequence, mode) in vim_editing_commands() {
+        let mode = match mode {
+            VimMode::Normal => EditorMode::Normal,
+            VimMode::Insert => EditorMode::Insert,
+            VimMode::Visual => EditorMode::Visual,
+        };
+        let inputs: Option<Vec<KeyInput>> =
+            sequence.events().iter().map(|&e| key_input(e)).collect();
+        if let Some(inputs) = inputs {
+            handler.remove(&KeyEventRegister::new(inputs, mode));
+        }
+    }
+    handler
+}
+
+/// A key of mend's notation as edtui receives it from a terminal: a letter with shift is the
+/// upper-case letter. `None` for keys edtui has no code for (function keys, `insert`).
+fn key_input(event: KeyEvent) -> Option<KeyInput> {
+    let m = event.modifiers;
+    let code = match event.code {
+        KeyCode::Char(c) if m.shift => CtKey::Char(c.to_uppercase().next().unwrap_or(c)),
+        KeyCode::Char(c) => CtKey::Char(c),
+        KeyCode::Up => CtKey::Up,
+        KeyCode::Down => CtKey::Down,
+        KeyCode::Left => CtKey::Left,
+        KeyCode::Right => CtKey::Right,
+        KeyCode::Home => CtKey::Home,
+        KeyCode::End => CtKey::End,
+        KeyCode::PageUp => CtKey::PageUp,
+        KeyCode::PageDown => CtKey::PageDown,
+        KeyCode::Enter => CtKey::Enter,
+        KeyCode::Esc => CtKey::Esc,
+        KeyCode::Tab => CtKey::Tab,
+        KeyCode::Backspace => CtKey::Backspace,
+        KeyCode::Delete => CtKey::Delete,
+        KeyCode::Insert | KeyCode::F(_) => return None,
+    };
+    let mut modifiers = KeyModifiers::NONE;
+    for (on, modifier) in [
+        (m.ctrl, KeyModifiers::CONTROL),
+        (m.alt, KeyModifiers::ALT),
+        (m.shift, KeyModifiers::SHIFT),
+    ] {
+        if on {
+            modifiers |= modifier;
+        }
+    }
+    Some(KeyInput::with_modifiers(code, modifiers))
+}
+
+/// The character a key types: a character without ctrl or alt, upper case with shift.
+fn printable(event: KeyEvent) -> Option<char> {
+    match event.code {
+        KeyCode::Char(c) if !event.modifiers.ctrl && !event.modifiers.alt => {
+            Some(if event.modifiers.shift {
+                c.to_uppercase().next().unwrap_or(c)
+            } else {
+                c
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The length of row `row` of `lines`, 0 for a row that does not exist.
+fn row_len(lines: &Lines, row: usize) -> usize {
+    lines.len_col(row).unwrap_or(0)
+}
+
+/// Brings the cursor's column within its line, as edtui allows it in the pane's mode: on a
+/// character in normal and visual mode, also after the last one in insert mode. Linked scrolling
+/// can leave it past the end of a short line (S049).
+fn clamp_column(state: &mut EditorState) {
+    let length = row_len(&state.lines, state.cursor.row);
+    let last = match state.mode {
+        EditorMode::Insert => length,
+        _ => length.saturating_sub(1),
+    };
+    state.cursor.col = state.cursor.col.min(last);
+}
+
+/// The caret just before `at`, which must not be the start of the text: the previous character,
+/// or the line break at the end of the previous line.
+fn before(lines: &Lines, at: Index2) -> Index2 {
+    if at.col > 0 {
+        Index2::new(at.row, at.col - 1)
+    } else {
+        let row = at.row.saturating_sub(1);
+        Index2::new(row, row_len(lines, row))
+    }
+}
+
+/// Removes the text between the carets `from` and `to` (`from` first), line breaks included.
+fn delete_range(lines: &mut Lines, from: Index2, to: Index2) {
+    let mut rest = lines.split_off(to);
+    lines.truncate(from);
+    lines.merge(&mut rest);
+}
+
+/// Whether `c` ends a word when typed after a letter or digit (D056).
+fn ends_word(c: char) -> bool {
+    !c.is_alphanumeric()
+}
+
+/// Where a movement or selection key of the meld keymap moves the cursor (D054).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Motion {
+    Up,
+    Down,
+    Left,
+    Right,
+    WordLeft,
+    WordRight,
+    LineStart,
+    LineEnd,
+    FileStart,
+    FileEnd,
+}
+
+/// The motion of a movement or selection action, and whether it extends the selection; `None`
+/// for every other action.
+fn motion_of(action: Action) -> Option<(Motion, bool)> {
+    Some(match action {
+        Action::MoveUp => (Motion::Up, false),
+        Action::MoveDown => (Motion::Down, false),
+        Action::MoveLeft => (Motion::Left, false),
+        Action::MoveRight => (Motion::Right, false),
+        Action::MoveWordLeft => (Motion::WordLeft, false),
+        Action::MoveWordRight => (Motion::WordRight, false),
+        Action::MoveLineStart => (Motion::LineStart, false),
+        Action::MoveLineEnd => (Motion::LineEnd, false),
+        Action::MoveFileStart => (Motion::FileStart, false),
+        Action::MoveFileEnd => (Motion::FileEnd, false),
+        Action::SelectUp => (Motion::Up, true),
+        Action::SelectDown => (Motion::Down, true),
+        Action::SelectLeft => (Motion::Left, true),
+        Action::SelectRight => (Motion::Right, true),
+        Action::SelectWordLeft => (Motion::WordLeft, true),
+        Action::SelectWordRight => (Motion::WordRight, true),
+        Action::SelectLineStart => (Motion::LineStart, true),
+        Action::SelectLineEnd => (Motion::LineEnd, true),
+        Action::SelectFileStart => (Motion::FileStart, true),
+        Action::SelectFileEnd => (Motion::FileEnd, true),
+        _ => return None,
+    })
+}
+
+/// Moves the cursor of `state` by `motion`, keeping it within its line (D054).
+fn motion(state: &mut EditorState, motion: Motion) {
+    match motion {
+        Motion::Up => state.execute(ed::MoveUp(1)),
+        Motion::Down => state.execute(ed::MoveDown(1)),
+        Motion::Left => state.execute(ed::MoveBackward(1)),
+        Motion::Right => state.execute(ed::MoveForward(1)),
+        Motion::WordLeft => state.execute(ed::MoveWordBackward(1)),
+        Motion::WordRight => state.execute(ed::MoveWordForward(1)),
+        Motion::LineStart => state.execute(ed::MoveToStartOfLine()),
+        Motion::LineEnd => state.execute(ed::MoveToEndOfLine()),
+        Motion::FileStart => {
+            state.execute(ed::motion::MoveToFirstRow());
+            state.execute(ed::MoveToStartOfLine());
+        }
+        Motion::FileEnd => {
+            state.execute(ed::motion::MoveToLastRow());
+            state.execute(ed::MoveToEndOfLine());
+        }
+    }
+    clamp_column(state);
+}
+
+/// Where the meld keymap's selection of each pane started: the caret that `shift` with a
+/// movement key extends from (D054).
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Anchors {
+    left: Option<Index2>,
+    right: Option<Index2>,
+}
+
+impl Anchors {
+    /// The anchor of the pane on `side`.
+    fn side_mut(&mut self, side: Side) -> &mut Option<Index2> {
+        match side {
+            Side::Left => &mut self.left,
+            Side::Right => &mut self.right,
+        }
+    }
+}
+
+impl FileView {
+    /// Shows the meld selection of the pane on `side`, from its anchor to its cursor.
+    fn show_selection(&mut self, side: Side) {
+        let anchor = *self.anchors.side_mut(side);
+        let state = self.pane_mut(side);
+        state.selection = anchor.and_then(|anchor| {
+            let cursor = state.cursor;
+            let (from, to) = if anchor <= cursor {
+                (anchor, cursor)
+            } else {
+                (cursor, anchor)
+            };
+            // edtui's selection includes both ends; the carets bound it.
+            (from != to).then(|| Selection::new(from, before(&state.lines, to)))
+        });
+    }
+
+    /// Drops the meld selection of the pane on `side`, giving the carets it ran between, if any.
+    fn take_selection(&mut self, side: Side) -> Option<(Index2, Index2)> {
+        let anchor = self.anchors.side_mut(side).take();
+        let state = self.pane_mut(side);
+        state.selection = None;
+        let cursor = state.cursor;
+        anchor.filter(|&anchor| anchor != cursor).map(|anchor| {
+            if anchor < cursor {
+                (anchor, cursor)
+            } else {
+                (cursor, anchor)
+            }
+        })
+    }
+}
+
+impl App {
+    /// Whether the pane on `side` may be edited: only the right one, not under `--staged`
+    /// (D006), and only for a file that is valid UTF-8 with one line-ending style (D043).
+    fn editable(&self, side: Side) -> bool {
+        side == Side::Right
+            && !self.staged
+            && self
+                .open_file()
+                .is_some_and(|view| view.right_read_only.is_none())
+    }
+
+    /// The pane that has the focus, `None` while the sidebar has it.
+    fn focused_side(&self) -> Option<Side> {
+        match self.focus {
+            Focus::LeftPane => Some(Side::Left),
+            Focus::RightPane => Some(Side::Right),
+            Focus::Sidebar => None,
+        }
+    }
+
+    /// A key mend passes on to the focused pane's editor (D033).
+    pub(super) fn edit_key(&mut self, event: KeyEvent) {
+        let Some(side) = self.focused_side() else {
+            return;
+        };
+        match self.keymap {
+            KeymapName::Vim => self.vim_key(event, side),
+            KeymapName::Meld => self.meld_key(event, side),
+        }
+    }
+
+    /// A key for edtui's vim table: the whole table in an editable pane, the table without its
+    /// editing commands in a read-only one (D015, D033).
+    fn vim_key(&mut self, event: KeyEvent, side: Side) {
+        let Some(input) = key_input(event) else {
+            return;
+        };
+        let editable = self.editable(side);
+        let Some(view) = self.open.as_ref().and_then(|open| self.files.get_mut(open)) else {
+            return;
+        };
+        let state = view.pane_mut(side);
+        clamp_column(state);
+        let handler = if editable {
+            &mut self.editing.vim
+        } else {
+            &mut self.editing.vim_read_only
+        };
+        handler.on_key_event(input, state);
+    }
+
+    /// A key of the meld keymap: an editing key of its table, or a character typed (D054).
+    fn meld_key(&mut self, event: KeyEvent, side: Side) {
+        let editable = self.editable(side);
+        match self.editing.meld.get(&event).copied() {
+            Some(action) => {
+                let word = matches!(action, Action::MoveWordLeft | Action::MoveWordRight);
+                // In the left pane `alt+right` is put-change, so moving by word there uses only
+                // `ctrl+left` and `ctrl+right` (D054).
+                if word && event.modifiers.alt && side == Side::Left {
+                    return;
+                }
+                self.meld_action(action, side, editable);
+            }
+            None => {
+                if let Some(c) = printable(event)
+                    && editable
+                {
+                    self.type_char(c);
+                }
+            }
+        }
+    }
+
+    /// One of the meld keymap's editing actions in the pane on `side`; in a read-only pane only
+    /// movement and selection act (D015, D054). Clipboard and indentation keys are S054's and
+    /// S048's.
+    fn meld_action(&mut self, action: Action, side: Side, editable: bool) {
+        if action == Action::NewLine {
+            if editable {
+                self.type_char('\n');
+            }
+            return;
+        }
+        let Some(view) = self.open_file_mut() else {
+            return;
+        };
+        if let Some((by, selects)) = motion_of(action) {
+            if !selects {
+                view.take_selection(side);
+            }
+            let state = view.pane_mut(side);
+            clamp_column(state);
+            let cursor = state.cursor;
+            motion(state, by);
+            if selects {
+                view.anchors.side_mut(side).get_or_insert(cursor);
+                view.show_selection(side);
+            }
+            return;
+        }
+        match action {
+            Action::SelectAll => {
+                *view.anchors.side_mut(side) = Some(Index2::new(0, 0));
+                motion(view.pane_mut(side), Motion::FileEnd);
+                view.show_selection(side);
+            }
+            Action::ClearSelection => {
+                view.take_selection(side);
+            }
+            Action::DeleteBefore | Action::DeleteAfter | Action::DeleteWordBefore if editable => {
+                view.take_selection(side);
+                let state = view.pane_mut(side);
+                clamp_column(state);
+                match action {
+                    Action::DeleteBefore => state.execute(ed::DeleteChar(1)),
+                    Action::DeleteAfter => state.execute(ed::DeleteCharForward(1)),
+                    _ => state.execute(ed::DeleteWordBackward(1)),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Types `c` into the right pane, replacing the selection. An undo step starts when typing
+    /// starts after another action, after a word ended and after a pause of a second (D056).
+    fn type_char(&mut self, c: char) {
+        let now = self.clock.now();
+        let typing = self.editing.before;
+        let Some(view) = self.open_file_mut() else {
+            return;
+        };
+        clamp_column(&mut view.right);
+        let selection = view.take_selection(Side::Right);
+        let state = &mut view.right;
+        let step = match typing {
+            None => true,
+            Some(typing) => typing.after_word || now.saturating_sub(typing.at) >= TYPING_PAUSE,
+        };
+        if step || selection.is_some() {
+            state.capture();
+        }
+        if let Some((from, to)) = selection {
+            delete_range(&mut state.lines, from, to);
+            state.cursor = from;
+        }
+        let cursor = state.cursor;
+        let after_letter = cursor
+            .col
+            .checked_sub(1)
+            .and_then(|col| state.lines.get(Index2::new(cursor.row, col)))
+            .is_some_and(|before| before.is_alphanumeric());
+        if c == '\n' {
+            state.execute(ed::LineBreak(1));
+        } else {
+            state.execute(ed::InsertChar(c));
+        }
+        self.editing.typing = Some(Typing {
+            at: now,
+            after_word: after_letter && ends_word(c),
+        });
+    }
+
+    /// `undo` and `redo` in the focused pane, when it may be edited (D033, D056).
+    pub(super) fn undo_redo(&mut self, redo: bool) {
+        let Some(side) = self.focused_side().filter(|&side| self.editable(side)) else {
+            return;
+        };
+        let Some(view) = self.open_file_mut() else {
+            return;
+        };
+        view.take_selection(side);
+        let state = view.pane_mut(side);
+        if redo {
+            state.redo();
+        } else {
+            state.undo();
+        }
+    }
+
+    /// After a key: the open file's edits change its unsaved mark and its comparison (D017,
+    /// D052, D063).
+    pub(super) fn note_edits(&mut self) {
+        let now = self.clock.now();
+        if let Some(view) = self.open_file_mut() {
+            view.note_edits(now);
+        }
+    }
+
+    /// Recomputes the comparisons of large files whose delay after the last edit has passed
+    /// (D052).
+    pub(super) fn rediff_due(&mut self) {
+        let now = self.clock.now();
+        for view in self.files.values_mut() {
+            view.rediff_if_due(now);
+        }
+    }
+}

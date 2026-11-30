@@ -1,12 +1,16 @@
 //! One file of the review once its content has arrived: both buffers, their comparison and
-//! whether the right one has unsaved edits (D017, D046, D061).
+//! whether the right one has unsaved edits (D017, D043, D046, D052, D061, D063).
 
-use edtui::{EditorState, Index2, Lines, SyntaxHighlighter};
+use std::time::Duration;
+
+use edtui::{EditorMode, EditorState, Index2, Lines, SyntaxHighlighter};
 use mend_core::compare::{
     LineDiff, Side, WordMarks, change_counter, diff_lines, diff_words_all, sync_row,
 };
+use mend_core::review::{ReadOnlyReason, RediffTiming, TextDigest, rediff_timing};
 
 use super::Loaded;
+use super::edit::Anchors;
 use super::scroll::Linked;
 
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
@@ -24,8 +28,18 @@ pub(super) struct FileView {
     pub(super) words: Vec<WordMarks>,
     /// The change last navigated to, which the counter prefers on its row (D063).
     current: Option<usize>,
-    /// The right buffer has unsaved edits (S047 provides the real state).
+    /// The right buffer's text differs from the text last read or saved (D017, D063).
     pub(super) unsaved: bool,
+    /// Why the right side cannot be edited, if it cannot (D043).
+    pub(super) right_read_only: Option<ReadOnlyReason>,
+    /// The digest of the right text as last read or saved (D063).
+    clean_digest: TextDigest,
+    /// The right buffer's revision when its edits were last taken into account (D063).
+    revision: u64,
+    /// When a large buffer's comparison is due to be recomputed after its last edit (D052).
+    rediff_due: Option<Duration>,
+    /// Where the meld keymap's selection of each pane started (D054).
+    pub(super) anchors: Anchors,
     /// The syntax highlighter of both panes; `None` draws no syntax colours (S039).
     pub(super) highlighter: Option<SyntaxHighlighter>,
     /// Both panes' offsets after the other pane last followed the driving one; `None` until
@@ -34,16 +48,33 @@ pub(super) struct FileView {
 }
 
 impl FileView {
-    /// The buffers of a file whose content has arrived, highlighted with `highlighter`.
-    pub(super) fn new(loaded: Loaded, highlighter: Option<SyntaxHighlighter>) -> FileView {
+    /// The buffers of a file whose content has arrived, highlighted with `highlighter`. In a
+    /// modeless keymap (`modeless`, the meld keymap) both buffers stay in edtui's insert mode,
+    /// where the cursor may stand after a line's last character (D054).
+    pub(super) fn new(
+        loaded: Loaded,
+        highlighter: Option<SyntaxHighlighter>,
+        modeless: bool,
+    ) -> FileView {
+        let mut left = EditorState::new(Lines::from(&loaded.left));
+        let mut right = EditorState::new(Lines::from(&loaded.right));
+        if modeless {
+            left.mode = EditorMode::Insert;
+            right.mode = EditorMode::Insert;
+        }
         let mut view = FileView {
-            left: EditorState::new(Lines::from(&loaded.left)),
-            right: EditorState::new(Lines::from(&loaded.right)),
+            clean_digest: text_digest(&right.lines),
+            revision: right.revision(),
+            left,
+            right,
             left_text: loaded.left,
             diff: diff_lines("", ""),
             words: Vec::new(),
             current: None,
             unsaved: false,
+            right_read_only: loaded.right_read_only,
+            rediff_due: None,
+            anchors: Anchors::default(),
             highlighter,
             linked: None,
         };
@@ -56,6 +87,36 @@ impl FileView {
         let right = self.right.lines.to_string();
         self.diff = diff_lines(&self.left_text, &right);
         self.words = diff_words_all(&self.left_text, &right, &self.diff.changes);
+    }
+
+    /// Takes the right buffer's edits into account once its revision has changed: the buffer is
+    /// unsaved unless its text hashes as the text last read or saved (D017, D063), and the
+    /// comparison is recomputed at once for a file of up to 1 MB, else 100 ms after `now`
+    /// (D052). Keys that leave the revision alone cost nothing; an edit hashes and measures the
+    /// whole buffer, O(size) per edit.
+    pub(super) fn note_edits(&mut self, now: Duration) {
+        let revision = self.right.revision();
+        if revision == self.revision {
+            return;
+        }
+        self.revision = revision;
+        self.unsaved = text_digest(&self.right.lines) != self.clean_digest;
+        let size = byte_len(&self.right.lines).max(self.left_text.len() as u64);
+        match rediff_timing(size) {
+            RediffTiming::AfterEveryEdit => {
+                self.rediff_due = None;
+                self.rediff();
+            }
+            RediffTiming::After(delay) => self.rediff_due = Some(now.saturating_add(delay)),
+        }
+    }
+
+    /// Recomputes a delayed comparison once its time has come at `now` (D052).
+    pub(super) fn rediff_if_due(&mut self, now: Duration) {
+        if self.rediff_due.is_some_and(|due| due <= now) {
+            self.rediff_due = None;
+            self.rediff();
+        }
     }
 
     /// The start-up state of D061 in a pane of `text_rows` rows: the right cursor on the first
@@ -89,4 +150,18 @@ impl FileView {
         let counter = change_counter(&self.diff, side, state.cursor.row, self.current);
         (counter.current, counter.total)
     }
+}
+
+/// The digest of the text of `lines` (D063). It reads the whole buffer, so it is taken only when
+/// the buffer's revision has changed.
+fn text_digest(lines: &Lines) -> TextDigest {
+    TextDigest::of_rows(lines.iter_row().map(|row| row.iter().copied()))
+}
+
+/// The size in bytes of the text of `lines` in UTF-8, its rows joined by line breaks. It walks the
+/// whole buffer, so it is taken only when the buffer's revision has changed.
+fn byte_len(lines: &Lines) -> u64 {
+    let chars: usize = lines.iter_row().flatten().map(|c| c.len_utf8()).sum();
+    let breaks = lines.len().saturating_sub(1);
+    (chars + breaks) as u64
 }
