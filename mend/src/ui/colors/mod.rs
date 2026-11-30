@@ -588,6 +588,11 @@ pub fn is_dark(color: Rgb) -> bool {
     luminance < 0.5
 }
 
+/// The background a colour answer means: dark or light by [`is_dark`] (D030).
+pub fn background_of(color: Rgb) -> Background {
+        todo!("S045")
+    }
+
 /// Whether the terminal should be asked for its background colour (D030): only when `theme` is
 /// unset, since a set `theme` is used on any background. This is the single place that decides
 /// it; the caller (S045) asks this instead of testing the configuration itself.
