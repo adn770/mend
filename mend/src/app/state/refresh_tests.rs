@@ -499,3 +499,4 @@ mod base;
 mod disk;
 mod focus;
 mod list;
+mod search;

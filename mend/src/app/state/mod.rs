@@ -62,6 +62,8 @@ mod save_tests;
 #[cfg(test)]
 mod scroll_tests;
 #[cfg(test)]
+mod search_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wiring_tests;
@@ -339,6 +341,12 @@ impl App {
             view.share_clipboard(&clipboard);
         }
         self.clipboard = Some(clipboard);
+    }
+
+    /// Tells the application whether the kitty keyboard protocol is active, which decides whether
+    /// `ctrl+i` is bound (S055; D055).
+    pub fn set_kitty(&mut self, _active: bool) {
+        todo!("S055")
     }
 
     /// Tells the application that the right side is the index (`--staged`), so both panes are
