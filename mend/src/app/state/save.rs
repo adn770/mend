@@ -342,7 +342,7 @@ impl App {
             disk.set_baseline(&decoded);
         }
         if let Some(view) = self.files.get_mut(key) {
-            view.reload_right(&decoded.text, decoded.read_only);
+            view.reload_right(&decoded.text, decoded.read_only, self.clipboard.as_ref());
         }
         self.copy_reloaded(key);
     }
@@ -421,7 +421,7 @@ impl App {
             Ok((disk, decoded)) => {
                 self.disks.insert(key.clone(), Ok(disk));
                 if let Some(view) = self.files.get_mut(key) {
-                    view.reload_right(&decoded.text, decoded.read_only);
+                    view.reload_right(&decoded.text, decoded.read_only, self.clipboard.as_ref());
                 }
                 self.copy_reloaded(key);
             }

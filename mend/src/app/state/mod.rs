@@ -33,6 +33,7 @@ use ratatui::layout::Rect;
 use ratatui::widgets::Block;
 
 use super::CursorShape;
+use super::clipboard::Clipboard;
 use super::loader::{Loaded, Loader, Placeholder};
 use crate::ui::colors::{Background, Depth, Styles};
 use crate::ui::input::key_event;
@@ -236,6 +237,8 @@ pub struct App {
     disk_prompts: DiskPrompts,
     /// The recovery copies: this session's and those offered back (D044).
     recovery: Recovery,
+    /// The clipboard both panes of every file share, once installed (D049).
+    clipboard: Option<Clipboard>,
 }
 
 impl App {
@@ -286,16 +289,20 @@ impl App {
             disks: HashMap::new(),
             disk_prompts: DiskPrompts::default(),
             recovery: Recovery::new(),
+            clipboard: None,
         };
         app.model.select_first();
         app.open_selected();
         app
     }
 
-    /// Handles one terminal event: a key, a resize, a focus change or a mouse event.
+    /// Handles one terminal event: a key, a paste, a resize, a focus change or a mouse event.
     pub fn handle(&mut self, event: Event) {
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key),
+            // mend inserts a terminal paste itself; edtui would also overwrite its clipboard
+            // (D033, D049).
+            Event::Paste(text) => self.terminal_paste(&text),
             Event::Mouse(mouse) if mouse.kind == MouseEventKind::Down(MouseButton::Left) => {
                 self.click(mouse.column, mouse.row)
             }
@@ -316,9 +323,13 @@ impl App {
         self.clock = clock;
     }
 
-    /// Installs `clipboard` as the one both panes of every file share (S054; D049).
-    pub fn set_clipboard(&mut self, _clipboard: super::clipboard::Clipboard) {
-        todo!("S054")
+    /// Installs `clipboard` as the one both panes of every file share, with `set_clipboard` of
+    /// each editor (S054; D049).
+    pub fn set_clipboard(&mut self, clipboard: Clipboard) {
+        for view in self.files.values_mut() {
+            view.share_clipboard(&clipboard);
+        }
+        self.clipboard = Some(clipboard);
     }
 
     /// Tells the application that the right side is the index (`--staged`), so both panes are
@@ -361,6 +372,9 @@ impl App {
         let highlighter = self.highlighter(&loaded);
         let modeless = self.keymap == KeymapName::Meld;
         let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
+        if let Some(clipboard) = &self.clipboard {
+            view.share_clipboard(clipboard);
+        }
         if self.open.as_ref() == Some(&key) {
             view.place_at_start(self.text_rows());
         }

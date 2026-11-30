@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode as CtKey, KeyModifiers};
 use edtui::actions as ed;
+use edtui::clipboard::ClipboardTrait;
 use edtui::events::{KeyEventHandler, KeyEventRegister, KeyInput};
-use edtui::{EditorEventHandler, EditorMode, EditorState, Index2, Lines, Selection};
+use edtui::{EditorEventHandler, EditorMode, EditorState, Index2, Lines, RowIndex, Selection};
 use mend_core::compare::Side;
 use mend_core::config::{KeySection, KeymapName};
 use mend_core::keymap::{Action, Focus, KeyCode, KeyEvent, Keymap, VimMode, vim_editing_commands};
@@ -185,6 +186,64 @@ fn delete_range(lines: &mut Lines, from: Index2, to: Index2) {
     lines.merge(&mut rest);
 }
 
+/// The text between the carets `from` and `to` (`from` first), line breaks included.
+fn text_between(lines: &Lines, from: Index2, to: Index2) -> String {
+    let mut text = String::new();
+    for row in from.row..=to.row {
+        let chars = lines
+            .get(RowIndex::new(row))
+            .map_or(&[][..], |chars| chars.as_slice());
+        let start = if row == from.row { from.col } else { 0 };
+        let end = if row == to.row { to.col } else { chars.len() };
+        // Carets past the end of a line hold no more text.
+        text.extend(chars.get(start..end.min(chars.len())).unwrap_or_default());
+        if row < to.row {
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// Inserts `text` at the caret `at`, splitting its line at each line break; gives the caret
+/// after the inserted text. One pass over the text, whatever its length (D056).
+fn insert_text(lines: &mut Lines, at: Index2, text: &str) -> Index2 {
+    while lines.len() <= at.row {
+        lines.push(Vec::new());
+    }
+    let mut parts = text.split('\n');
+    let Some(row) = lines.get_mut(RowIndex::new(at.row)) else {
+        return at;
+    };
+    let tail = row.split_off(at.col.min(row.len()));
+    row.extend(parts.next().unwrap_or_default().chars());
+    let mut end = Index2::new(at.row, row.len());
+    for part in parts {
+        let chars: Vec<char> = part.chars().collect();
+        end = Index2::new(end.row + 1, chars.len());
+        lines.insert(RowIndex::new(end.row), chars);
+    }
+    if let Some(last) = lines.get_mut(RowIndex::new(end.row)) {
+        last.extend(tail);
+    }
+    end
+}
+
+/// Pastes `text` into `state` at its cursor as one undo step, replacing the text between the
+/// carets of `selection` if there is one (D049, D056, D063). An empty text changes nothing.
+fn paste_into(state: &mut EditorState, selection: Option<(Index2, Index2)>, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    clamp_column(state);
+    state.capture();
+    if let Some((from, to)) = selection {
+        delete_range(&mut state.lines, from, to);
+        state.cursor = from;
+    }
+    state.cursor = insert_text(&mut state.lines, state.cursor, text);
+    clamp_column(state);
+}
+
 /// Whether `c` ends a word when typed after a letter or digit (D056).
 fn ends_word(c: char) -> bool {
     !c.is_alphanumeric()
@@ -350,6 +409,14 @@ pub(super) struct Anchors {
 
 impl Anchors {
     /// The anchor of the pane on `side`.
+    fn side(&self, side: Side) -> Option<Index2> {
+        match side {
+            Side::Left => self.left,
+            Side::Right => self.right,
+        }
+    }
+
+    /// The anchor of the pane on `side`, to change it.
     fn side_mut(&mut self, side: Side) -> &mut Option<Index2> {
         match side {
             Side::Left => &mut self.left,
@@ -375,12 +442,10 @@ impl FileView {
         });
     }
 
-    /// Drops the meld selection of the pane on `side`, giving the carets it ran between, if any.
-    pub(super) fn take_selection(&mut self, side: Side) -> Option<(Index2, Index2)> {
-        let anchor = self.anchors.side_mut(side).take();
-        let state = self.pane_mut(side);
-        state.selection = None;
-        let cursor = state.cursor;
+    /// The carets the meld selection of the pane on `side` runs between, if any.
+    fn selection(&self, side: Side) -> Option<(Index2, Index2)> {
+        let anchor = self.anchors.side(side);
+        let cursor = self.pane(side).cursor;
         anchor.filter(|&anchor| anchor != cursor).map(|anchor| {
             if anchor < cursor {
                 (anchor, cursor)
@@ -388,6 +453,19 @@ impl FileView {
                 (cursor, anchor)
             }
         })
+    }
+
+    /// Drops the meld selection of the pane on `side`, giving the carets it ran between, if any.
+    pub(super) fn take_selection(&mut self, side: Side) -> Option<(Index2, Index2)> {
+        let selection = self.selection(side);
+        self.clear_selection(side);
+        selection
+    }
+
+    /// Drops the meld selection of the pane on `side`.
+    fn clear_selection(&mut self, side: Side) {
+        *self.anchors.side_mut(side) = None;
+        self.pane_mut(side).selection = None;
     }
 }
 
@@ -473,8 +551,12 @@ impl App {
     }
 
     /// One of the meld keymap's editing actions in the pane on `side`; in a read-only pane only
-    /// movement and selection act (D015, D054). Clipboard keys are S054's.
+    /// movement, selection and copy act (D015, D049, D054).
     fn meld_action(&mut self, action: Action, side: Side, editable: bool) {
+        if matches!(action, Action::Copy | Action::Cut | Action::Paste) {
+            self.meld_clipboard(action, side, editable);
+            return;
+        }
         if action == Action::NewLine {
             if editable {
                 self.type_char('\n');
@@ -534,6 +616,83 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// The meld keymap's `copy`, `cut` and `paste` in the pane on `side` (D049, D054): copy puts
+    /// the selection on the shared clipboard and keeps it; cut also removes it, as one undo
+    /// step; paste inserts the clipboard's text at the cursor, replacing the selection, as one
+    /// undo step. Cut and paste act only in an editable pane.
+    fn meld_clipboard(&mut self, action: Action, side: Side, editable: bool) {
+        if action != Action::Copy && !editable {
+            return;
+        }
+        let Some(mut clipboard) = self.clipboard.clone() else {
+            return;
+        };
+        let Some(view) = self.open_file_mut() else {
+            return;
+        };
+        if action == Action::Paste {
+            let text = clipboard.get_text();
+            // An empty paste does nothing, so it keeps the selection too.
+            if text.is_empty() {
+                return;
+            }
+            let selection = view.take_selection(side);
+            paste_into(view.pane_mut(side), selection, &text);
+            return;
+        }
+        let Some((from, to)) = view.selection(side) else {
+            return;
+        };
+        clipboard.set_text(text_between(&view.pane(side).lines, from, to));
+        if action == Action::Cut {
+            view.clear_selection(side);
+            let state = view.pane_mut(side);
+            state.capture();
+            delete_range(&mut state.lines, from, to);
+            state.cursor = from;
+        }
+    }
+
+    /// A terminal paste (bracketed paste): inserted at the cursor of the focused pane if it is
+    /// editable, as one undo step, without changing the clipboard; ignored otherwise, when empty
+    /// and while a prompt or the command line is open (D033, D049, D056). Its `\r\n` and lone
+    /// `\r` line breaks become line breaks of the buffer (D063). In the meld keymap it replaces
+    /// the selection; in the vim keymap it leaves visual mode first.
+    pub(super) fn terminal_paste(&mut self, text: &str) {
+        if text.is_empty()
+            || self.quit_prompt
+            || self.disk_prompt_open()
+            || self.command_line.is_open()
+            || self.go_to_line_prompt.is_some()
+        {
+            return;
+        }
+        let Some(side) = self.focused_side().filter(|&side| self.editable(side)) else {
+            return;
+        };
+        // A paste ends the typing in progress: the next character starts an undo step.
+        self.editing.begin_key();
+        let keymap = self.keymap;
+        let Some(view) = self.open_file_mut() else {
+            return;
+        };
+        let selection = match keymap {
+            KeymapName::Meld => view.take_selection(side),
+            KeymapName::Vim => {
+                let state = view.pane_mut(side);
+                if state.mode == EditorMode::Visual {
+                    state.selection = None;
+                    state.mode = EditorMode::Normal;
+                }
+                None
+            }
+        };
+        // Terminals send the line breaks of a paste as `\r` or `\r\n` (D063).
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        paste_into(view.pane_mut(side), selection, &text);
+        self.note_edits();
     }
 
     /// Types `c` into the right pane, replacing the selection. An undo step starts when typing

@@ -17,6 +17,7 @@ use mend_core::review::{
 use super::Loaded;
 use super::edit::{Anchors, clamp_column};
 use super::scroll::Linked;
+use crate::app::clipboard::Clipboard;
 
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
 /// buffer's edits, its undo history and its `●` survive opening another file (D017).
@@ -93,6 +94,12 @@ impl FileView {
         view
     }
 
+    /// Gives both panes `clipboard`, the one every pane shares (D049).
+    pub(super) fn share_clipboard(&mut self, clipboard: &Clipboard) {
+        self.left.set_clipboard(clipboard.clone());
+        self.right.set_clipboard(clipboard.clone());
+    }
+
     /// Compares the buffers again, after the right one changed.
     pub(super) fn rediff(&mut self) {
         let right = self.right.lines.to_string();
@@ -146,8 +153,14 @@ impl FileView {
 
     /// Replaces the right buffer with `text` read from disk, which may be edited unless
     /// `read_only` says why not: the undo history and the edits are dropped, and the cursor and
-    /// scroll stay on the same line numbers, clamped to the new length (D018, D058).
-    pub(super) fn reload_right(&mut self, text: &str, read_only: Option<ReadOnlyReason>) {
+    /// scroll stay on the same line numbers, clamped to the new length (D018, D058). The new
+    /// buffer shares `clipboard`, the application's, when one is installed (D049).
+    pub(super) fn reload_right(
+        &mut self,
+        text: &str,
+        read_only: Option<ReadOnlyReason>,
+        clipboard: Option<&Clipboard>,
+    ) {
         let mut right = EditorState::new(Lines::from(text));
         right.mode = match self.right.mode {
             EditorMode::Visual => EditorMode::Normal,
@@ -158,6 +171,9 @@ impl FileView {
         right.cursor = Index2::new(kept.cursor_line - 1, self.right.cursor.col);
         clamp_column(&mut right);
         right.set_viewport_offset(x, kept.first_visible_line - 1);
+        if let Some(clipboard) = clipboard {
+            right.set_clipboard(clipboard.clone());
+        }
         self.right = right;
         self.right_read_only = read_only;
         self.current = None;

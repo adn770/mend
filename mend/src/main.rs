@@ -23,6 +23,7 @@ use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
 use app::Ending;
+use app::clipboard::{ArboardClipboard, Clipboard, StdoutTerminal};
 use app::loader::GitLoader;
 use app::shutdown::{SharedSession, end_shared, set_cursor_shape};
 use app::startup::{env_from, look, review_entries, side_request};
@@ -249,6 +250,10 @@ fn run_loop(
     });
     app.set_staged(right.staged);
     app.set_root(right.root);
+    app.set_clipboard(Clipboard::new(
+        Box::new(ArboardClipboard::new()),
+        Box::new(StdoutTerminal),
+    ));
     if let Some(store) = recovery {
         app.set_recovery(store, recovered, copies);
     }
