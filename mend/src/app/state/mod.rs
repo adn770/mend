@@ -46,6 +46,8 @@ mod change_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod save_tests;
+#[cfg(test)]
 mod scroll_tests;
 #[cfg(test)]
 mod tests;
@@ -270,6 +272,13 @@ impl App {
         self.staged = staged;
     }
 
+    /// Tells the application where the working tree is, so that the files it reads from there are
+    /// checked on disk and saved there (S051; D017, D018, D043).
+    #[allow(dead_code)]
+    pub fn set_root(&mut self, _root: PathBuf) {
+        todo!("S051")
+    }
+
     /// Takes the contents that finished loading; the loop calls it on every pass.
     pub fn poll(&mut self) {
         for loaded in self.loader.finished() {
@@ -469,6 +478,9 @@ impl App {
                     match step {
                         CommandStep::Action(action) => self.run(action),
                         CommandStep::GoToLine(number) => self.go_to_line(number),
+                        CommandStep::SaveIfEdited | CommandStep::SaveAllIfEdited => {
+                            todo!("S051")
+                        }
                     }
                 }
             }

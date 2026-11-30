@@ -11,6 +11,11 @@ pub enum CommandStep {
     Action(Action),
     /// Go to this line, 1-based; the viewer clamps it to the last line.
     GoToLine(usize),
+    /// `:x`: save the current file only if it has unsaved edits; a buffer that cannot be edited
+    /// has none, so it is passed over without a word (D063).
+    SaveIfEdited,
+    /// `:xa`: save every file that has unsaved edits (D063).
+    SaveAllIfEdited,
 }
 
 /// Why a command line could not be parsed; its text is the message for the status line.

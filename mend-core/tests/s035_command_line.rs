@@ -80,17 +80,14 @@ fn ac1_simple_commands_parse_to_actions() {
 
 #[test]
 fn ac2_write_and_quit_commands_save_then_quit() {
+    // `:x` and `:xa` save only an edited buffer, a step of their own (D063, Q220).
     for (text, save) in [
-        ("wq", Action::Save),
-        ("x", Action::Save),
-        ("wqa", Action::SaveAll),
-        ("xa", Action::SaveAll),
+        ("wq", act(Action::Save)),
+        ("x", CommandStep::SaveIfEdited),
+        ("wqa", act(Action::SaveAll)),
+        ("xa", CommandStep::SaveAllIfEdited),
     ] {
-        assert_eq!(
-            ok(text),
-            vec![act(save), act(Action::Quit)],
-            "command {text:?}"
-        );
+        assert_eq!(ok(text), vec![save, act(Action::Quit)], "command {text:?}");
     }
 }
 
