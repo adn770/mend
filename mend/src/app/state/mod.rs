@@ -32,6 +32,8 @@ use crate::ui::summary::is_too_small;
 use file::FileView;
 
 #[cfg(test)]
+mod scroll_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wiring_tests;
