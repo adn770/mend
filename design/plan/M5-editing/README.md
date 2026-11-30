@@ -8,6 +8,8 @@ safely, copying and recovering unsaved edits.
 - Tests cover editing, undo steps, saving and recovery as the stories specify.
 - In iTerm2 the owner can reword a comment, take a change back, save and quit with both keymaps.
 
+Checked and closed by the owner on 2026-11-30: everything in M5 works in iTerm2.
+
 ## Stories
 
 | Story | Title | Depends on | Status |
