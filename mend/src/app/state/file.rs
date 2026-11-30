@@ -32,23 +32,54 @@ pub(super) struct FileView {
 impl FileView {
     /// The buffers of a file whose content has arrived, highlighted with `highlighter`.
     pub(super) fn new(loaded: Loaded, highlighter: Option<SyntaxHighlighter>) -> FileView {
-        todo!("S046")
+        let mut view = FileView {
+            left: EditorState::new(Lines::from(&loaded.left)),
+            right: EditorState::new(Lines::from(&loaded.right)),
+            left_text: loaded.left,
+            diff: diff_lines("", ""),
+            words: Vec::new(),
+            current: None,
+            unsaved: false,
+            highlighter,
+        };
+        view.rediff();
+        view
     }
 
     /// Compares the buffers again, after the right one changed.
     pub(super) fn rediff(&mut self) {
-        todo!("S046")
+        let right = self.right.lines.to_string();
+        self.diff = diff_lines(&self.left_text, &right);
+        self.words = diff_words_all(&self.left_text, &right, &self.diff.changes);
     }
 
     /// The start-up state of D061 in a pane of `text_rows` rows: the right cursor on the first
     /// line of the first change, or line 1 without changes, placed on the sync row unless the
     /// top or the end of the file clamps the pane (D045).
     pub(super) fn place_at_start(&mut self, text_rows: usize) {
-        todo!("S046")
+        let first = self.diff.changes.first();
+        self.current = first.map(|_| 0);
+        let line = first.map_or(0, |change| {
+            // A change with no lines on the right is marked on the row above its gap (D046).
+            if change.right.is_empty() {
+                change.right.start.saturating_sub(1)
+            } else {
+                change.right.start
+            }
+        });
+        let last_offset = self.diff.right_lines.saturating_sub(text_rows);
+        let offset = line.saturating_sub(sync_row(text_rows)).min(last_offset);
+        self.right.cursor = Index2::new(line, 0);
+        self.right.set_viewport_offset(0, offset);
     }
 
     /// The change counter of the pane on `side`, from its cursor (D046).
     pub(super) fn counter(&self, side: Side) -> (Option<usize>, usize) {
-        todo!("S046")
+        let state = match side {
+            Side::Left => &self.left,
+            Side::Right => &self.right,
+        };
+        let counter = change_counter(&self.diff, side, state.cursor.row, self.current);
+        (counter.current, counter.total)
     }
 }

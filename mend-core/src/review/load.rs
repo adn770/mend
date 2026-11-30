@@ -62,7 +62,10 @@ pub enum LoadError {
 
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!("S046")
+        match self {
+            LoadError::Git(error) => error.fmt(f),
+            LoadError::Io(error) => error.fmt(f),
+        }
     }
 }
 
@@ -70,13 +73,13 @@ impl std::error::Error for LoadError {}
 
 impl From<GitError> for LoadError {
     fn from(error: GitError) -> Self {
-        todo!("S046")
+        LoadError::Git(error)
     }
 }
 
 impl From<io::Error> for LoadError {
     fn from(error: io::Error) -> Self {
-        todo!("S046")
+        LoadError::Io(error)
     }
 }
 
@@ -87,12 +90,48 @@ pub fn load_entry(
     sides: &ReviewSides,
     change: &ChangedFile,
 ) -> Result<EntryContent, LoadError> {
-    todo!("S046")
+    let mut facts = EntryFacts::from_change(change, sides.staged);
+    if facts
+        .old_mode
+        .into_iter()
+        .chain(facts.new_mode)
+        .any(is_submodule_mode)
+    {
+        let summary = read_submodule_summary(runner, &change.path, &sides.base, sides.staged)?;
+        return Ok(EntryContent::Submodule {
+            summary,
+            entry: classify(&facts),
+        });
+    }
+    let left = LeftSource::of(change);
+    let right = RightSource::of(change, sides);
+    // The sizes come first, so a file too large or binary is never read (D021, D052).
+    facts.old.size = left.size(runner)?;
+    facts.new.size = right.size(runner)?;
+    let summary = classify(&facts);
+    if matches!(
+        summary.kind,
+        EntryKind::TooLarge { .. } | EntryKind::BinarySummary { .. }
+    ) {
+        return Ok(EntryContent::Summary(summary));
+    }
+    let left = decode(&left.read(runner)?);
+    let right = decode(&right.read(runner)?);
+    facts.old = facts_of(facts.old, &left);
+    facts.new = facts_of(facts.new, &right);
+    Ok(EntryContent::Text {
+        left,
+        right,
+        entry: classify(&facts),
+    })
 }
 
 /// `side` with the longest line of its decoded text.
 fn facts_of(side: SideFacts, decoded: &DecodedFile) -> SideFacts {
-    todo!("S046")
+    SideFacts {
+        longest_line: longest_line_chars(&decoded.text),
+        ..side
+    }
 }
 
 /// The left side of an entry: a blob of the resolved base, at the old path of a rename or copy.
@@ -109,15 +148,33 @@ enum LeftSource<'a> {
 
 impl<'a> LeftSource<'a> {
     fn of(change: &'a ChangedFile) -> Self {
-        todo!("S046")
+        let kind = change.old_mode.and_then(SideKind::from_mode);
+        match (kind, change.old_id.as_deref()) {
+            (Some(kind), Some(id)) => LeftSource::Blob {
+                path: change.old_path.as_deref().unwrap_or(&change.path),
+                id,
+                kind,
+            },
+            _ => LeftSource::Absent,
+        }
     }
 
     fn size(&self, runner: &GitRunner) -> Result<Option<u64>, LoadError> {
-        todo!("S046")
+        Ok(match self {
+            LeftSource::Absent => None,
+            LeftSource::Blob { path, id, .. } => {
+                read_size(runner, path, ContentSource::Revision(id))?
+            }
+        })
     }
 
     fn read(&self, runner: &GitRunner) -> Result<Vec<u8>, LoadError> {
-        todo!("S046")
+        match self {
+            LeftSource::Absent => Ok(Vec::new()),
+            LeftSource::Blob { path, id, kind } => {
+                Ok(read_side(runner, path, *kind, ContentSource::Revision(id))?.bytes)
+            }
+        }
     }
 }
 
@@ -125,7 +182,16 @@ impl<'a> LeftSource<'a> {
 /// named pipe or a device would block the reading, and with it every later file (D034). It is
 /// read from the file system without following a symlink.
 fn regular_file_size(root: &Path, path: &Path) -> io::Result<u64> {
-    todo!("S046")
+    let file = root.join(path);
+    let meta = std::fs::symlink_metadata(&file)
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", file.display())))?;
+    if !meta.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{}: not a regular file", file.display()),
+        ));
+    }
+    Ok(meta.len())
 }
 
 /// The right side of an entry: the index under `--staged`, else the working tree.
@@ -144,14 +210,49 @@ enum RightSource<'a> {
 
 impl<'a> RightSource<'a> {
     fn of(change: &'a ChangedFile, sides: &'a ReviewSides) -> Self {
-        todo!("S046")
+        // An untracked file has no listed mode; it is read as a regular file.
+        let kind = match change.new_mode {
+            Some(mode) => SideKind::from_mode(mode),
+            None => Some(SideKind::File),
+        };
+        let path = change.path.as_path();
+        match kind {
+            _ if change.status == ChangeStatus::Deleted => RightSource::Absent,
+            None => RightSource::Absent,
+            Some(kind) if sides.staged => RightSource::Index { path, kind },
+            Some(kind) => RightSource::WorkingTree {
+                root: &sides.root,
+                path,
+                kind,
+            },
+        }
     }
 
     fn size(&self, runner: &GitRunner) -> Result<Option<u64>, LoadError> {
-        todo!("S046")
+        Ok(match self {
+            RightSource::Absent => None,
+            RightSource::Index { path, .. } => read_size(runner, path, ContentSource::Index)?,
+            RightSource::WorkingTree {
+                root,
+                path,
+                kind: SideKind::File,
+            } => Some(regular_file_size(root, path)?),
+            RightSource::WorkingTree { root, path, .. } => Some(working_tree_size(root, path)?),
+        })
     }
 
     fn read(&self, runner: &GitRunner) -> Result<Vec<u8>, LoadError> {
-        todo!("S046")
+        Ok(match self {
+            RightSource::Absent => Vec::new(),
+            RightSource::Index { path, kind } => {
+                read_side(runner, path, *kind, ContentSource::Index)?.bytes
+            }
+            RightSource::WorkingTree {
+                root,
+                path,
+                kind: SideKind::Symlink,
+            } => read_working_tree_symlink(root, path)?.bytes,
+            RightSource::WorkingTree { root, path, .. } => std::fs::read(root.join(path))?,
+        })
     }
 }

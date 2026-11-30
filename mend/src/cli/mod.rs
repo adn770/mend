@@ -80,6 +80,7 @@ pub enum Parsed {
 impl Parsed {
     /// The exit code that ends the run right after parsing: `0` for help and version, `None`
     /// for a run.
+    #[allow(dead_code)] // `main` matches the variants; S036's tests read it.
     pub fn exit_code(&self) -> Option<i32> {
         match self {
             Parsed::Run(_) => None,

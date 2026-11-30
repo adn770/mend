@@ -121,7 +121,18 @@ impl Sidebar<'_> {
 /// The index among the model's rows of the file drawn at `column`, `row` of the screen, for a
 /// sidebar drawn in `area`; `None` on the border or below the last file.
 pub fn row_at(model: &ReviewModel, area: Rect, column: u16, row: u16) -> Option<usize> {
-    todo!("S046")
+    let inner = Block::bordered().inner(area);
+    if !inner.contains(Position::new(column, row)) {
+        return None;
+    }
+    let rows = model.rows();
+    let first = first_shown(
+        rows.len(),
+        usize::from(inner.height),
+        selected_index(model, &rows),
+    );
+    let index = first + usize::from(row - inner.y);
+    (index < rows.len()).then_some(index)
 }
 
 /// The index of the selected row among `rows`, the model's rows.

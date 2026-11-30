@@ -25,20 +25,52 @@ pub struct SideRequest<'a> {
 
 /// The request for the sides `left` and `right` of the command line.
 pub fn side_request(left: &LeftSide, right: RightSide) -> SideRequest<'_> {
-    todo!("S046")
+    let (base, merge_base) = match left {
+        LeftSide::Head => (None, false),
+        LeftSide::Rev(rev) => (Some(rev.as_str()), false),
+        LeftSide::MergeBase(rev) => (Some(rev.as_str()), true),
+    };
+    SideRequest {
+        base,
+        merge_base,
+        staged: right == RightSide::Index,
+    }
 }
 
 /// The files of a review from git's listing: every entry, or without `--untracked` only the
 /// tracked ones, and what the review holds, counting the untracked files left out for the
 /// `no changes` hint (D008, D051).
 pub fn review_entries(list: ReviewList, untracked: bool) -> (Vec<ChangedFile>, ReviewState) {
-    todo!("S046")
+    let untracked_count = list.untracked_count();
+    let entries: Vec<ChangedFile> = list
+        .entries
+        .into_iter()
+        .filter(|e| untracked || e.status != ChangeStatus::Untracked)
+        .collect();
+    let state = if entries.is_empty() {
+        ReviewState::Empty {
+            untracked: untracked_count,
+            // Recovery copies come with S052.
+            recovery_copies: false,
+        }
+    } else {
+        ReviewState::Files
+    };
+    (entries, state)
 }
 
 /// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it
 /// is unset (or not Unicode).
 pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
-    todo!("S046")
+    Env {
+        colorterm: var("COLORTERM"),
+        term: var("TERM"),
+        term_program: var("TERM_PROGRAM"),
+        no_color: var("NO_COLOR"),
+        colorfgbg: var("COLORFGBG"),
+        tmux: var("TMUX"),
+        vte_version: var("VTE_VERSION"),
+    }
 }
 
 /// The look of the run: the side names, and the colours S037 resolves from the configuration
@@ -50,7 +82,25 @@ pub fn look(
     capabilities: &Capabilities,
     sides: SideNames,
 ) -> Result<Look, ThemeError> {
-    todo!("S046")
+    // The capabilities keep only which set the answer belongs to; a colour of that set stands
+    // in for it, which `resolve` judges the same way.
+    let background = capabilities.background.map(|set| match set {
+        Background::Dark => Rgb(0, 0, 0),
+        Background::Light => Rgb(255, 255, 255),
+    });
+    let resolved = resolve(&Inputs {
+        env,
+        config,
+        config_path,
+        terminfo: capabilities.terminfo,
+        background,
+    })?;
+    Ok(Look {
+        sides,
+        styles: resolved.styles,
+        depth: resolved.depth,
+        syntax_theme: resolved.syntax_theme,
+    })
 }
 
 #[cfg(test)]

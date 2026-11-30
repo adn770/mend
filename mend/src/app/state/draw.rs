@@ -19,12 +19,109 @@ use crate::ui::summary::{Notice, NoticeView, SummaryView, is_too_small, render_c
 
 /// Draws the whole screen of `app` into `buf`, over `buf.area`.
 pub(super) fn render(app: &mut App, buf: &mut Buffer) {
-    todo!("S046")
+    let area = buf.area;
+    Clear.render(area, buf);
+    let bar = app.bar();
+    let position = app.position();
+    let status = StatusLine {
+        mode: app.vim_mode(),
+        position,
+        message: app.status.message(),
+        context_hints: "",
+        quit_and_keys: &app.hints,
+        bar: bar.as_ref(),
+    };
+    if is_too_small(area.width, area.height) {
+        render_too_small(status, area, buf);
+        return;
+    }
+
+    let unsaved = app.unsaved_paths();
+    let placement = app.sidebar.placement();
+    let sidebar = Sidebar::new(
+        &app.model,
+        &unsaved,
+        &app.styles,
+        app.focus == Focus::Sidebar,
+    );
+    let entry = app
+        .open
+        .as_ref()
+        .and_then(|open| app.model.rows().into_iter().find(|e| &e.path == open));
+    let Some(view) = app.open.as_ref().and_then(|open| app.files.get_mut(open)) else {
+        let placeholder = app
+            .open
+            .as_ref()
+            .and_then(|open| app.placeholders.get(open));
+        let instead = Instead {
+            sidebar,
+            placement,
+            gutter_width: app.gutter_width,
+            status,
+        };
+        instead.render(placeholder, area, buf);
+        return;
+    };
+    let path = app.open.as_ref().map(|p| p.to_string_lossy().into_owned());
+    let (left_title, right_title) = titles(
+        &app.sides,
+        entry,
+        path.as_deref().unwrap_or(""),
+        view.unsaved,
+    );
+    let gutter = Gutter {
+        changes: &view.diff.changes,
+        left_offset: view.left.viewport_offset().1,
+        right_offset: view.right.viewport_offset().1,
+        styles: &app.styles,
+    };
+    let screen = Screen {
+        sidebar: Some(sidebar),
+        placement,
+        left: Pane {
+            state: &mut view.left,
+            side: Side::Left,
+            diff: &view.diff,
+            words: &view.words,
+            styles: &app.styles,
+            title: &left_title,
+            highlighter: view.highlighter.clone(),
+            tab_width: app.tab_width,
+        },
+        gutter,
+        right: Pane {
+            state: &mut view.right,
+            side: Side::Right,
+            diff: &view.diff,
+            words: &view.words,
+            styles: &app.styles,
+            title: &right_title,
+            highlighter: view.highlighter.clone(),
+            tab_width: app.tab_width,
+        },
+        gutter_width: app.gutter_width,
+        status,
+    };
+    screen.render(area, buf);
 }
 
 /// Only `terminal too small`, and the quit prompt on the last row while it is open (D051, D063).
 fn render_too_small(status: StatusLine<'_>, area: Rect, buf: &mut Buffer) {
-    todo!("S046")
+    if status.bar.is_none() {
+        NoticeView(Notice::TerminalTooSmall).render(area, buf);
+        return;
+    }
+    let above = Rect {
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    NoticeView(Notice::TerminalTooSmall).render(above, buf);
+    let last = Rect {
+        y: above.bottom(),
+        height: area.height.min(1),
+        ..area
+    };
+    status.render(last, buf);
 }
 
 /// The screen of a file without panes: the sidebar and the status line as usual, and in the
@@ -38,7 +135,23 @@ struct Instead<'a> {
 
 impl Instead<'_> {
     fn render(self, placeholder: Option<&Placeholder>, area: Rect, buf: &mut Buffer) {
-        todo!("S046")
+        let layout = ScreenLayout::compute(area, self.placement, self.gutter_width);
+        let comparison = Rect {
+            width: layout.right.right().saturating_sub(layout.left.x),
+            ..layout.left
+        };
+        match placeholder {
+            None => NoticeView(Notice::Loading).render(comparison, buf),
+            Some(Placeholder::Notice(notice)) => NoticeView(*notice).render(comparison, buf),
+            Some(Placeholder::Summary(summary)) => SummaryView(summary).render(comparison, buf),
+            Some(Placeholder::Error(text)) => render_centred(text, comparison, buf),
+        }
+        self.status.render(layout.status, buf);
+        if let Some(sidebar_area) = layout.sidebar {
+            // A floating sidebar covers the comparison, as on the full screen (D063).
+            Clear.render(sidebar_area, buf);
+            self.sidebar.render(sidebar_area, buf);
+        }
     }
 }
 
@@ -50,17 +163,67 @@ fn titles(
     path: &str,
     unsaved: bool,
 ) -> (String, String) {
-    todo!("S046")
+    let renamed = entry.filter(|e| matches!(e.status, EntryStatus::Renamed | EntryStatus::Copied));
+    let old_path = renamed
+        .and_then(|e| e.old_path.as_ref())
+        .map(|p| p.to_string_lossy().into_owned());
+    let left = PaneTitle {
+        head: TitleHead::Left {
+            revision: &sides.left,
+            path: old_path.as_deref().unwrap_or(path),
+        },
+        notes: TitleNotes::default(),
+        unsaved: false,
+    };
+    let right = PaneTitle {
+        head: TitleHead::Right {
+            side_name: &sides.right,
+            new_path: renamed.map(|_| path),
+        },
+        notes: TitleNotes::default(),
+        unsaved,
+    };
+    (left.text(), right.text())
 }
 
 impl App {
     /// The quit prompt or the vim command line, whichever is open (D017, D055).
     fn bar(&self) -> Option<Bar> {
-        todo!("S046")
+        if self.quit_prompt {
+            Some(Bar::QuitPrompt {
+                unsaved: self.unsaved_paths().len(),
+            })
+        } else if self.command_line.is_open() {
+            Some(Bar::Command {
+                text: self.command_line.text().to_string(),
+                cursor: self.command_line.cursor(),
+            })
+        } else {
+            None
+        }
     }
 
     /// `file i/n · change j/m`, the counter from the focused pane's cursor (D046, D061).
     fn position(&self) -> Position {
-        todo!("S046")
+        let rows = self.model.rows();
+        let file = self
+            .open
+            .as_ref()
+            .and_then(|open| rows.iter().position(|e| &e.path == open))
+            .map_or(0, |index| index + 1);
+        let side = match self.focus {
+            Focus::LeftPane => Side::Left,
+            Focus::RightPane | Focus::Sidebar => Side::Right,
+        };
+        let (current, total) = self
+            .open_file()
+            .map_or((None, 0), |view| view.counter(side));
+        Position {
+            file,
+            files: rows.len(),
+            counted: Counted::Changes,
+            current,
+            total,
+        }
     }
 }

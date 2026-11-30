@@ -60,7 +60,7 @@ pub trait Loader {
     /// The files whose reading ended without text since the last call; [`App::poll`](super::state::App::poll) asks
     /// right after [`Loader::finished`].
     fn unshown(&mut self) -> Vec<Unshown> {
-        todo!("S046")
+        Vec::new()
     }
 }
 
@@ -80,7 +80,38 @@ pub enum Arrival {
 /// binary, too large or submodule entry, `git timed out`, or the error's text (D021, D034, D038,
 /// D052).
 pub fn arrival(path: PathBuf, result: Result<EntryContent, LoadError>) -> Arrival {
-    todo!("S046")
+    let placeholder = match result {
+        Ok(EntryContent::Text { left, right, .. }) => {
+            return Arrival::Text(Loaded {
+                path,
+                left: left.text,
+                right: right.text,
+            });
+        }
+        Ok(EntryContent::Submodule { summary, .. }) => {
+            Placeholder::Summary(Summary::Submodule(summary))
+        }
+        Ok(EntryContent::Summary(entry)) => match entry.kind {
+            EntryKind::BinarySummary { old_size, new_size } => {
+                Placeholder::Summary(Summary::Binary {
+                    old: old_size,
+                    new: new_size,
+                })
+            }
+            EntryKind::TooLarge { old_size, new_size } => Placeholder::Summary(Summary::TooLarge {
+                old: old_size,
+                new: new_size,
+            }),
+            EntryKind::UnmergedSummary => Placeholder::Summary(Summary::Unmerged),
+            // mend-core summarises only the kinds above; the others always come with text.
+            EntryKind::SubmoduleSummary | EntryKind::Symlink { .. } | EntryKind::Text { .. } => {
+                Placeholder::Error(format!("cannot show {}", path.display()))
+            }
+        },
+        Err(LoadError::Git(GitError::TimedOut)) => Placeholder::Notice(Notice::GitTimedOut),
+        Err(error) => Placeholder::Error(error.to_string()),
+    };
+    Arrival::Unshown(Unshown { path, placeholder })
 }
 
 /// What the worker sends back: the path read and its outcome.
@@ -101,7 +132,29 @@ pub struct GitLoader {
 impl GitLoader {
     /// A loader for the review's `entries`, each read by `load` on one worker thread.
     pub fn spawn(entries: Vec<ChangedFile>, mut load: LoadFn) -> io::Result<GitLoader> {
-        todo!("S046")
+        let (requests, inbox) = mpsc::channel::<ChangedFile>();
+        let (outbox, outcomes) = mpsc::channel::<Outcome>();
+        let worker = thread::Builder::new()
+            .name("mend-loader".to_string())
+            .spawn(move || {
+                for change in inbox {
+                    let outcome = load(&change);
+                    if outbox.send((change.path, outcome)).is_err() {
+                        // The loader is gone: nobody wants the rest.
+                        break;
+                    }
+                }
+            })?;
+        Ok(GitLoader {
+            entries: entries
+                .into_iter()
+                .map(|entry| (entry.path.clone(), entry))
+                .collect(),
+            requests,
+            outcomes,
+            worker: Some(worker),
+            unshown: Vec::new(),
+        })
     }
 
     /// A loader reading the review's `entries` from git with `runner`, which works in the
@@ -111,21 +164,41 @@ impl GitLoader {
         runner: GitRunner,
         sides: ReviewSides,
     ) -> io::Result<GitLoader> {
-        todo!("S046")
+        GitLoader::spawn(
+            entries,
+            Box::new(move |change| mend_core::review::load_entry(&runner, &sides, change)),
+        )
     }
 }
 
 impl Loader for GitLoader {
     fn start(&mut self, path: &Path) {
-        todo!("S046")
+        if let Some(entry) = self.entries.get(path) {
+            // A send fails only once the worker has ended; `finished` then reports why.
+            let _ = self.requests.send(entry.clone());
+        }
     }
 
     fn finished(&mut self) -> Vec<Loaded> {
-        todo!("S046")
+        let mut loaded = Vec::new();
+        loop {
+            match self.outcomes.try_recv() {
+                Ok((path, outcome)) => match arrival(path, outcome) {
+                    Arrival::Text(text) => loaded.push(text),
+                    Arrival::Unshown(unshown) => self.unshown.push(unshown),
+                },
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    self.join_worker();
+                    break;
+                }
+            }
+        }
+        loaded
     }
 
     fn unshown(&mut self) -> Vec<Unshown> {
-        todo!("S046")
+        std::mem::take(&mut self.unshown)
     }
 }
 
@@ -133,13 +206,21 @@ impl GitLoader {
     /// Joins the worker once it has ended. Its panic is raised again here with `panic!`, not
     /// `resume_unwind`, so the panic hook of S045 runs on this thread and ends the session.
     fn join_worker(&mut self) {
-        todo!("S046")
+        if let Some(worker) = self.worker.take()
+            && let Err(payload) = worker.join()
+        {
+            panic!("the loader thread panicked: {}", panic_message(&*payload));
+        }
     }
 }
 
 /// The text a panic was raised with, when it is a string.
 fn panic_message(payload: &(dyn Any + Send)) -> &str {
-    todo!("S046")
+    payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("(no message)")
 }
 
 #[cfg(test)]

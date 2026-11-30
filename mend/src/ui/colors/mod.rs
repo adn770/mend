@@ -655,7 +655,8 @@ fn set_of(color: Rgb) -> Background {
 /// Checks that every theme name of `config`, read from `config_path`, is known (D030): an
 /// unknown one is a configuration error, found before the terminal is asked anything.
 pub fn check_themes(config: &Config, config_path: &Path) -> Result<(), ThemeError> {
-    todo!("S046")
+    let themes = LazyThemeSet::from(two_face::theme::extra());
+    check_themes_in(&themes, config, config_path)
 }
 
 /// Every configured name is checked on every run (AC19); only the name is looked up.

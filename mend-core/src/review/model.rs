@@ -303,18 +303,24 @@ impl ReviewModel {
 
     /// Selects the first shown row (D055).
     pub fn select_first(&mut self) {
-        todo!("S046")
+        self.step(isize::MIN);
     }
 
     /// Selects the last shown row (D055).
     pub fn select_last(&mut self) {
-        todo!("S046")
+        self.step(isize::MAX);
     }
 
     /// Selects the shown row at `index`, counted from 0 in list order; false when there is none.
     /// Unlike [`ReviewModel::select_path`] it tells apart two rows of the same path.
     pub fn select_row(&mut self, index: usize) -> bool {
-        todo!("S046")
+        match self.shown_keys().into_iter().nth(index) {
+            Some(key) => {
+                self.selected = Some(key);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Moves the selection `delta` shown rows, clamped to the first and last of them (D059).

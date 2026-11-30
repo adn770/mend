@@ -14,5 +14,32 @@ const SEPARATOR: &str = " \u{b7} ";
 /// each action the first key of the comparison that runs it, else the first vim command that
 /// runs it alone. An action with neither has no hint.
 pub(super) fn quit_and_keys(keymap: &Keymap, name: KeymapName) -> String {
-    todo!("S046")
+    let section = match name {
+        KeymapName::Meld => KeySection::Meld,
+        KeymapName::Vim => KeySection::VimNormal,
+    };
+    let listing = keymap
+        .table(section)
+        .map(|table| table.listing())
+        .unwrap_or_default();
+    let key_of = |action: Action| {
+        let binding = listing
+            .iter()
+            .filter(|l| l.context == Context::Comparison)
+            .flat_map(|l| &l.bindings)
+            .find(|b| b.action == Some(action) && !b.kitty_only)
+            .map(|b| b.keys.to_string());
+        binding.or_else(|| {
+            listing
+                .iter()
+                .flat_map(|l| &l.commands)
+                .find(|c| c.actions == [action])
+                .map(|c| c.name.clone())
+        })
+    };
+    HINTS
+        .iter()
+        .filter_map(|&(action, word)| key_of(action).map(|key| format!("{key} {word}")))
+        .collect::<Vec<_>>()
+        .join(SEPARATOR)
 }
