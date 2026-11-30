@@ -146,6 +146,7 @@ fn draw(setup: &Setup) -> Buffer {
         title,
         highlighter: None,
         tab_width: 4,
+        focused: false,
     };
     let screen = Screen {
         sidebar: setup
@@ -203,6 +204,7 @@ fn alone_pane(side: Side, into: Rect) -> Buffer {
             title,
             highlighter: None,
             tab_width: 4,
+            focused: false,
         }
         .render(local, buf)
     })

@@ -245,6 +245,12 @@ impl App {
         draw::render(self, buf);
     }
 
+    /// Where the terminal shows its cursor after the last drawing: the focused pane's cursor,
+    /// or `None` when nothing shows it (D063).
+    pub fn cursor_position(&self) -> Option<(u16, u16)> {
+        todo!("Q212")
+    }
+
     /// The exit code once the run has ended, `None` while it goes on.
     pub fn exit_code(&self) -> Option<i32> {
         self.exit_code

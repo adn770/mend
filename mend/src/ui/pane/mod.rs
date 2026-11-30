@@ -37,6 +37,8 @@ pub struct Pane<'a> {
     pub highlighter: Option<SyntaxHighlighter>,
     /// The columns a tab character advances to the next multiple of.
     pub tab_width: usize,
+    /// Whether the pane has focus: its border and title are drawn in the focus style (D063).
+    pub focused: bool,
 }
 
 impl Widget for Pane<'_> {

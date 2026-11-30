@@ -1439,3 +1439,98 @@ fn ac14_the_start_up_state_does_not_replace_a_kept_buffer() {
         vec![PathBuf::from("a.rs"), PathBuf::from("b.rs")]
     );
 }
+
+// ---- M4 exit check: the terminal cursor in the focused pane (Q212, D063) ----
+
+/// Draws the screen and returns the buffer, for reading cells at the cursor's position.
+fn drawn(h: &mut Harness) -> Buffer {
+    let mut buf = Buffer::empty(Rect::new(0, 0, h.width, h.height));
+    h.app.render(&mut buf);
+    buf
+}
+
+/// The text of `buf` on row `y` from column `x`, `len` cells long.
+fn text_at(buf: &Buffer, x: u16, y: u16, len: u16) -> String {
+    (x..x + len).map(|x| buf[(x, y)].symbol()).collect()
+}
+
+#[test]
+fn q212_the_terminal_cursor_is_at_the_right_pane_cursor_at_start() {
+    // At start the right pane has focus with its cursor at column 0 of line 13 (`LINE 12`): the
+    // terminal cursor is on that line's first character, inside the right pane.
+    for keymap in BOTH {
+        let mut h = Harness::new(keymap, 120, 14);
+        let buf = drawn(&mut h);
+        let (x, y) = h
+            .app
+            .cursor_position()
+            .expect("a cursor in the focused pane");
+        let right = h.app.layout().right;
+        assert!(x > right.x && x < right.right() - 1, "{keymap:?}: x {x}");
+        assert!(y > right.y && y < right.bottom() - 1, "{keymap:?}: y {y}");
+        assert_eq!(text_at(&buf, x, y, 7), "LINE 12", "{keymap:?}");
+    }
+}
+
+#[test]
+fn q212_the_terminal_cursor_follows_the_focus_to_the_left_pane() {
+    let mut h = Harness::new(KeymapName::Vim, 120, 14);
+    h.keys("ctrl+w h");
+    assert_eq!(h.app.focus(), Focus::LeftPane);
+    let buf = drawn(&mut h);
+    let (x, y) = h
+        .app
+        .cursor_position()
+        .expect("a cursor in the focused pane");
+    let left = h.app.layout().left;
+    assert!(x > left.x && x < left.right() - 1, "x {x}");
+    assert!(y > left.y && y < left.bottom() - 1, "y {y}");
+    assert_eq!(text_at(&buf, x, y, 4), "line");
+}
+
+#[test]
+fn q212_no_terminal_cursor_while_the_sidebar_has_focus() {
+    for keymap in BOTH {
+        let mut h = Harness::new(keymap, 120, 14);
+        h.focus_sidebar(keymap);
+        drawn(&mut h);
+        assert_eq!(h.app.cursor_position(), None, "{keymap:?}");
+    }
+}
+
+#[test]
+fn q212_no_terminal_cursor_while_a_prompt_is_open() {
+    // The go-to-line prompt (meld) and the command line (vim) draw their own cursor on the status
+    // line.
+    for (keymap, key) in [(KeymapName::Meld, "ctrl+l"), (KeymapName::Vim, ":")] {
+        let mut h = Harness::new(keymap, 120, 14);
+        h.keys(key);
+        drawn(&mut h);
+        assert_eq!(h.app.cursor_position(), None, "{keymap:?}");
+    }
+}
+
+#[test]
+fn q212_no_terminal_cursor_on_a_terminal_too_small() {
+    let mut h = Harness::new(KeymapName::Meld, 120, 14);
+    h.resize(30, 6);
+    drawn(&mut h);
+    assert_eq!(h.app.cursor_position(), None);
+}
+
+#[test]
+fn q212_no_terminal_cursor_under_a_floating_sidebar() {
+    // At 100 columns the toggle floats the sidebar over the comparison, the right pane keeping
+    // the focus; moving the focus on through the sidebar to the left pane leaves the sidebar open
+    // over the left pane's cursor, which is then not shown.
+    let mut h = Harness::new(KeymapName::Meld, 100, 14);
+    h.keys(toggle_key(KeymapName::Meld));
+    assert_eq!(h.app.sidebar.placement(), Placement::Floating);
+    h.keys("ctrl+o");
+    assert_eq!(h.app.focus(), Focus::Sidebar);
+    h.keys("ctrl+o");
+    assert_eq!(h.app.focus(), Focus::LeftPane);
+    assert_eq!(h.app.sidebar.placement(), Placement::Floating);
+    drawn(&mut h);
+    assert_eq!(h.app.cursor_position(), None);
+}

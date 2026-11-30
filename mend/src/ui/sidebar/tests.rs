@@ -818,3 +818,44 @@ fn ac2_ac3_ac5_ac7_ac12_mixed_rows_snapshot_truecolor() {
 fn ac2_ac3_ac5_ac7_ac12_mixed_rows_snapshot_none() {
     insta::assert_snapshot!(format!("{:?}", mixed(Depth::None)));
 }
+
+// ---- M4 exit check: the focused sidebar's border (Q212, D063)
+
+/// The top-left corner, the first title character and the bottom-right corner.
+fn border_cells(buf: &Buffer) -> Vec<(Color, Modifier)> {
+    let (w, h) = (buf.area.width, buf.area.height);
+    [(0, 0), (1, 0), (w - 1, h - 1)]
+        .into_iter()
+        .map(|(x, y)| (buf[(x, y)].fg, buf[(x, y)].modifier))
+        .collect()
+}
+
+#[test]
+fn q212_the_focused_sidebar_border_is_bold_cyan() {
+    let model = model(&[modified("a.rs")]);
+    let buf = render(&model, &[], &styles(Depth::Truecolor), true, 30, 6);
+    for (fg, modifier) in border_cells(&buf) {
+        assert_eq!(fg, Color::Cyan);
+        assert!(modifier.contains(Modifier::BOLD));
+    }
+}
+
+#[test]
+fn q212_a_sidebar_without_focus_has_a_plain_border() {
+    let model = model(&[modified("a.rs")]);
+    let buf = render(&model, &[], &styles(Depth::Truecolor), false, 30, 6);
+    for (fg, modifier) in border_cells(&buf) {
+        assert_eq!(fg, Color::Reset);
+        assert!(!modifier.contains(Modifier::BOLD));
+    }
+}
+
+#[test]
+fn q212_without_colour_the_focused_sidebar_border_is_bold_only() {
+    let model = model(&[modified("a.rs")]);
+    let buf = render(&model, &[], &plain(), true, 30, 6);
+    for (fg, modifier) in border_cells(&buf) {
+        assert_eq!(fg, Color::Reset);
+        assert!(modifier.contains(Modifier::BOLD));
+    }
+}

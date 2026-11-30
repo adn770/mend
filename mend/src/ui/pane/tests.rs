@@ -54,6 +54,7 @@ struct Setup {
     width: u16,
     height: u16,
     title: String,
+    focused: bool,
 }
 
 impl Setup {
@@ -67,7 +68,13 @@ impl Setup {
             width: 30,
             height: 12,
             title: "title".to_string(),
+            focused: false,
         }
+    }
+
+    fn focused(mut self) -> Setup {
+        self.focused = true;
+        self
     }
 
     fn depth(mut self, depth: Depth) -> Setup {
@@ -149,6 +156,7 @@ fn draw_with(
             .highlight
             .and_then(|(theme, file)| highlighter(theme, setup.depth, file, "")),
         tab_width: setup.tab_width,
+        focused: setup.focused,
     }
     .render(area, &mut buf);
     buf
@@ -648,6 +656,7 @@ fn ac5_the_two_face_theme_named_is_used() {
             title: "t",
             highlighter: highlighter(theme, Depth::Truecolor, "a.rs", ""),
             tab_width: 4,
+            focused: false,
         }
         .render(area, &mut buf);
         buffers.push(
@@ -1313,4 +1322,46 @@ fn snapshot_titles_none() {
             .title(&right_text),
     );
     insta::assert_snapshot!(format!("{left:?}\n{right:?}"));
+}
+
+// ---- M4 exit check: the focused pane's border (Q212, D063)
+
+/// The border cells of a drawn pane that the tests read: the top-left corner, the first title
+/// character, a cell of the left side and the bottom-right corner.
+fn border_cells(buf: &Buffer) -> Vec<&Cell> {
+    let (w, h) = (buf.area.width, buf.area.height);
+    vec![
+        cell(buf, 0, 0),
+        cell(buf, 1, 0),
+        cell(buf, 0, 3),
+        cell(buf, w - 1, h - 1),
+    ]
+}
+
+#[test]
+fn q212_the_focused_pane_border_and_title_are_bold_cyan() {
+    let buf = draw(Side::Right, MARK_LEFT, MARK_RIGHT, &Setup::new().focused());
+    for cell in border_cells(&buf) {
+        assert_eq!(cell.fg, Color::Cyan, "{cell:?}");
+        assert!(cell.modifier.contains(Modifier::BOLD), "{cell:?}");
+    }
+}
+
+#[test]
+fn q212_a_pane_without_focus_has_a_plain_border() {
+    let buf = draw(Side::Right, MARK_LEFT, MARK_RIGHT, &Setup::new());
+    for cell in border_cells(&buf) {
+        assert_eq!(cell.fg, Color::Reset, "{cell:?}");
+        assert!(!cell.modifier.contains(Modifier::BOLD), "{cell:?}");
+    }
+}
+
+#[test]
+fn q212_without_colour_the_focused_border_is_bold_only() {
+    let setup = Setup::new().depth(Depth::None).focused();
+    let buf = draw(Side::Left, MARK_LEFT, MARK_RIGHT, &setup);
+    for cell in border_cells(&buf) {
+        assert_eq!(cell.fg, Color::Reset, "{cell:?}");
+        assert!(cell.modifier.contains(Modifier::BOLD), "{cell:?}");
+    }
 }

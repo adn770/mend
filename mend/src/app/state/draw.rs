@@ -87,6 +87,7 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
             title: &left_title,
             highlighter: view.highlighter.clone(),
             tab_width: app.tab_width,
+            focused: false,
         },
         gutter,
         right: Pane {
@@ -98,6 +99,7 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
             title: &right_title,
             highlighter: view.highlighter.clone(),
             tab_width: app.tab_width,
+            focused: false,
         },
         gutter_width: app.gutter_width,
         status,
