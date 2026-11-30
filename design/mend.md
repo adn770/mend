@@ -523,6 +523,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D064] | Changed files are listed with `git diff-index`, which never writes the index |
 | [D065] | Signals are caught with `signal-hook` |
 | [D066] | terminfo is read with the `terminfo` crate |
+| [D067] | Dates are shown in local time with the `jiff` crate |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -590,4 +591,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D064]: decisions/D064.md
 [D065]: decisions/D065.md
 [D066]: decisions/D066.md
+[D067]: decisions/D067.md
 [edtui]: https://github.com/preiter93/edtui
