@@ -57,12 +57,13 @@ each milestone's README: `todo`, `doing`, `done` (committed).
 | [M2-core-git-files](M2-core-git-files/README.md) | Core: git and files | S011–S024 (14) |
 | [M3-core-compare-keys](M3-core-compare-keys/README.md) | Core: comparison, keys and configuration | S025–S035 (11) |
 | [M4-viewer](M4-viewer/README.md) | Read-only viewer | S036–S046, S049, S063 (13) |
-| [M5-editing](M5-editing/README.md) | Editing | S047, S048, S050–S052, S054 (6) |
+| [M5-editing](M5-editing/README.md) | Editing | S047, S048, S050–S052, S054, S064, S065 (8) |
 | [M6-review-workflow](M6-review-workflow/README.md) | Review workflow | S053, S055–S060 (7) |
 | [M7-release](M7-release/README.md) | Release readiness | S061 |
 | [M8-enhancements](M8-enhancements/README.md) | Enhancements deferred from the release | S062 |
 
 S049 (linked scrolling) belongs to M4 so that the viewer scrolls both panes from the start. S063, an
-edtui fork change found while building the pane, belongs to M4 because S039 needs it.
+edtui fork change found while building the pane, belongs to M4 because S039 needs it. S064 (an edtui fork change) and S065 make S049's
+shared-column check count screen columns; they belong to M5 so that M4 can close.
 
 [D062]: ../decisions/D062.md
