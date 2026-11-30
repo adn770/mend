@@ -203,6 +203,19 @@ impl KeyEvent {
         Ok(KeyEvent::new(code, modifiers).fold_capital())
     }
 
+    /// The character this key types into a line of text, such as the command line or a find
+    /// bar: a character without `ctrl` or `alt` that is not a control character, upper case when
+    /// it is a letter normalized with shift (D063); `None` for any other key.
+    pub fn typed_char(&self) -> Option<char> {
+        let m = self.modifiers;
+        match self.code {
+            KeyCode::Char(c) if !m.ctrl && !m.alt && !c.is_control() => {
+                Some(typed_char(c, m.shift))
+            }
+            _ => None,
+        }
+    }
+
     /// The canonical form of an event arriving from a terminal (D063): an upper-case letter
     /// becomes its lower-case letter with shift, whether or not the shift flag came with it, and
     /// a character without case other than space drops the shift flag, since shifted symbols
@@ -301,5 +314,17 @@ impl fmt::Display for KeySequence {
             write!(f, "{event}")?;
         }
         Ok(())
+    }
+}
+
+/// The character a key types: a letter arrives normalized as lower case with shift (D063).
+fn typed_char(c: char, shift: bool) -> char {
+    if !shift {
+        return c;
+    }
+    let mut upper = c.to_uppercase();
+    match (upper.next(), upper.next()) {
+        (Some(u), None) => u,
+        _ => c,
     }
 }

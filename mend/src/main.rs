@@ -198,6 +198,7 @@ fn show(prepared: Prepared) -> i32 {
                 recovery,
                 recovered,
                 copies,
+                kitty: capabilities.kitty_keyboard,
             };
             run_loop(&config, parts, &session).map_err(|e| Exit::runtime(&e.to_string()))
         });
@@ -222,6 +223,8 @@ struct LoopParts {
     recovered: Vec<RecoveredFile>,
     /// Where the application publishes the copies the session's hook writes (S052).
     copies: RecoveryCopies,
+    /// Whether the kitty keyboard protocol is active, which binds `ctrl+i` (D055).
+    kitty: bool,
 }
 
 /// The event loop: takes arrived contents, draws, and hands every terminal event to the
@@ -240,6 +243,7 @@ fn run_loop(
         recovery,
         recovered,
         copies,
+        kitty,
     } = parts;
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let size = terminal.size()?;
@@ -251,6 +255,7 @@ fn run_loop(
         look,
     });
     app.set_staged(right.staged);
+    app.set_kitty(kitty);
     app.set_root(right.root);
     app.set_clipboard(Clipboard::new(
         Box::new(ArboardClipboard::new()),

@@ -21,7 +21,8 @@ use super::colors::{Change, Depth, Rgb, Styles, rgb_to_256};
 
 /// One pane: the buffer it shows and everything its drawing needs.
 pub struct Pane<'a> {
-    /// The buffer shown; its text is what is drawn.
+    /// The buffer shown; its text is what is drawn. The highlights it holds are drawn over the
+    /// changed words and kept.
     pub state: &'a mut EditorState,
     /// Which pane this is: the left one shows removed lines, the right one added lines.
     pub side: Side,
@@ -55,7 +56,12 @@ impl Widget for Pane<'_> {
             side: self.side,
             styles: self.styles,
         };
-        self.state.set_highlights(rows.word_highlights());
+        // The highlights the state holds, such as the matches of a search, are drawn over the
+        // changed words and are given back after drawing (D059).
+        let held = std::mem::take(&mut self.state.highlights);
+        let mut highlights = rows.word_highlights();
+        highlights.extend(held.iter().cloned());
+        self.state.set_highlights(highlights);
 
         // The line colours and the underline are painted before the text, across the whole
         // row, so they reach past the end of each line; the text patches its own colours over
@@ -73,6 +79,7 @@ impl Widget for Pane<'_> {
             }
             offset = settled;
         }
+        self.state.set_highlights(held);
     }
 }
 

@@ -657,16 +657,11 @@ impl App {
 
     /// A terminal paste (bracketed paste): inserted at the cursor of the focused pane if it is
     /// editable, as one undo step, without changing the clipboard; ignored otherwise, when empty
-    /// and while a prompt or the command line is open (D033, D049, D056). Its `\r\n` and lone
+    /// and while a prompt or an input line is open (D033, D049, D056). Its `\r\n` and lone
     /// `\r` line breaks become line breaks of the buffer (D063). In the meld keymap it replaces
     /// the selection; in the vim keymap it leaves visual mode first.
     pub(super) fn terminal_paste(&mut self, text: &str) {
-        if text.is_empty()
-            || self.quit_prompt
-            || self.disk_prompt_open()
-            || self.command_line.is_open()
-            || self.go_to_line_prompt.is_some()
-        {
+        if text.is_empty() || self.input_open() {
             return;
         }
         let Some(side) = self.focused_side().filter(|&side| self.editable(side)) else {

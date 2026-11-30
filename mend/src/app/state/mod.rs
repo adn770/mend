@@ -7,12 +7,14 @@ mod change;
 mod draw;
 mod edit;
 mod file;
+mod filter;
 mod hints;
 mod indent;
 mod recovery;
 mod refresh;
 mod save;
 mod scroll;
+mod search;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -48,6 +50,7 @@ use file::FileView;
 use recovery::Recovery;
 pub use recovery::RecoveryCopies;
 use save::{Disk, DiskPrompts};
+use search::FindBar;
 
 #[cfg(test)]
 mod change_tests;
@@ -215,6 +218,12 @@ pub struct App {
     quit_prompt: bool,
     /// The digits typed in the meld go-to-line prompt, while it is open (D055).
     go_to_line_prompt: Option<String>,
+    /// The find bar, while it is open (D055).
+    find_bar: Option<FindBar>,
+    /// The last pattern searched, which `find-next` and `find-previous` look for (D055).
+    last_search: Option<String>,
+    /// The sidebar's filter input is open and takes every key (D059, D063).
+    filter_input: bool,
     exit_code: Option<i32>,
     styles: Styles,
     /// The panes' side names.
@@ -281,6 +290,9 @@ impl App {
             status: StatusState::new(),
             quit_prompt: false,
             go_to_line_prompt: None,
+            find_bar: None,
+            last_search: None,
+            filter_input: false,
             exit_code: None,
             styles: look.styles,
             sides: look.sides,
@@ -345,8 +357,8 @@ impl App {
 
     /// Tells the application whether the kitty keyboard protocol is active, which decides whether
     /// `ctrl+i` is bound (S055; D055).
-    pub fn set_kitty(&mut self, _active: bool) {
-        todo!("S055")
+    pub fn set_kitty(&mut self, active: bool) {
+        self.matcher.set_kitty(active);
     }
 
     /// Tells the application that the right side is the index (`--staged`), so both panes are
@@ -372,6 +384,7 @@ impl App {
                 // (D047).
                 if self.left_rereads.remove(&loaded.path) {
                     view.reload_left(loaded.left, self.clipboard.as_ref());
+                    self.buffers_replaced(&key);
                 }
                 continue;
             }
@@ -422,6 +435,7 @@ impl App {
     /// Draws the whole screen into `buf`, over `buf.area`.
     pub fn render(&mut self, buf: &mut Buffer) {
         self.link_panes();
+        self.mark_matches();
         draw::render(self, buf);
     }
 
@@ -525,6 +539,14 @@ impl App {
         }
         if self.go_to_line_prompt.is_some() {
             self.go_to_line_key(event);
+            return;
+        }
+        if self.find_bar.is_some() {
+            self.find_bar_key(event);
+            return;
+        }
+        if self.filter_input {
+            self.filter_key(event);
             return;
         }
         let situation = Situation {
@@ -651,6 +673,10 @@ impl App {
             }
             Action::QuitDiscard => self.quit(),
             Action::GoToLine => self.go_to_line_prompt = Some(String::new()),
+            Action::Find => self.open_find(),
+            Action::FindNext => self.find_step(true),
+            Action::FindPrevious => self.find_step(false),
+            Action::FilterFiles => self.filter_input = true,
             Action::Undo => self.undo_redo(false),
             Action::Redo => self.undo_redo(true),
             Action::NextChange => self.step_change(true),
@@ -757,6 +783,8 @@ impl App {
         let Some(key) = self.selected_key() else {
             return;
         };
+        // The find bar searched the file shown until now (D055).
+        self.close_find();
         self.matcher.interrupt(Interrupt::FileSwitch);
         self.set_focus(Focus::RightPane);
         let text_rows = self.text_rows();
@@ -786,16 +814,22 @@ impl App {
         }
     }
 
-    /// A left click: on a row of the sidebar it opens that file (D012). While the quit prompt, the
-    /// command line or the go-to-line prompt is open it takes every key, and a click changes
-    /// nothing behind it.
-    fn click(&mut self, column: u16, row: u16) {
-        self.matcher.interrupt(Interrupt::MouseClick);
-        if self.quit_prompt
+    /// Whether a prompt, the command line, the find bar or the filter input is open: it takes
+    /// every key, and neither a click nor a paste changes anything behind it.
+    fn input_open(&self) -> bool {
+        self.quit_prompt
             || self.disk_prompt_open()
             || self.command_line.is_open()
             || self.go_to_line_prompt.is_some()
-        {
+            || self.find_bar.is_some()
+            || self.filter_input
+    }
+
+    /// A left click: on a row of the sidebar it opens that file (D012). While a prompt or an input
+    /// line is open ([`App::input_open`]), a click changes nothing.
+    fn click(&mut self, column: u16, row: u16) {
+        self.matcher.interrupt(Interrupt::MouseClick);
+        if self.input_open() {
             return;
         }
         if is_too_small(self.size.0, self.size.1) {

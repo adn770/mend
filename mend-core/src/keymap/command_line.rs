@@ -140,7 +140,6 @@ impl CommandLine {
         if !self.open {
             return CommandLineOutput::Cancelled;
         }
-        let m = event.modifiers;
         match event.code {
             KeyCode::Esc => return self.close(),
             KeyCode::Enter => return self.run(),
@@ -150,10 +149,11 @@ impl CommandLine {
             KeyCode::Right => self.cursor = (self.cursor + 1).min(self.char_count()),
             KeyCode::Up => self.recall_older(),
             KeyCode::Down => self.recall_newer(),
-            KeyCode::Char(c) if !m.ctrl && !m.alt && !c.is_control() => {
-                self.insert(typed_char(c, m.shift))
+            _ => {
+                if let Some(c) = event.typed_char() {
+                    self.insert(c);
+                }
             }
-            _ => {}
         }
         CommandLineOutput::Editing
     }
@@ -250,17 +250,5 @@ impl CommandLine {
             self.browsing = Some(index);
             self.set_text(entry.clone());
         }
-    }
-}
-
-/// The character a key types: a letter arrives normalized as lower case with shift (D063).
-fn typed_char(c: char, shift: bool) -> char {
-    if !shift {
-        return c;
-    }
-    let mut upper = c.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(u), None) => u,
-        _ => c,
     }
 }

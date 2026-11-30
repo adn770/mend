@@ -220,8 +220,8 @@ fn titles(
 }
 
 impl App {
-    /// The prompt for a file changed on disk, the quit prompt, the vim command line or the
-    /// go-to-line prompt, whichever is open (D017, D018, D055).
+    /// The prompt for a file changed on disk, the quit prompt, the vim command line, the find bar
+    /// or the go-to-line prompt, whichever is open (D017, D018, D055).
     fn bar(&self) -> Option<Bar> {
         if let Some(bar) = self.disk_prompt_bar() {
             Some(bar)
@@ -234,6 +234,8 @@ impl App {
                 text: self.command_line.text().to_string(),
                 cursor: self.command_line.cursor(),
             })
+        } else if let Some(bar) = self.find_bar_line() {
+            Some(bar)
         } else {
             self.go_to_line_prompt.as_ref().map(|digits| Bar::GoToLine {
                 digits: digits.clone(),

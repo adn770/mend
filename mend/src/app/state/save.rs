@@ -344,6 +344,7 @@ impl App {
         if let Some(view) = self.files.get_mut(key) {
             view.reload_right(&decoded.text, decoded.read_only, self.clipboard.as_ref());
         }
+        self.buffers_replaced(key);
         self.copy_reloaded(key);
     }
 
@@ -423,6 +424,7 @@ impl App {
                 if let Some(view) = self.files.get_mut(key) {
                     view.reload_right(&decoded.text, decoded.read_only, self.clipboard.as_ref());
                 }
+                self.buffers_replaced(key);
                 self.copy_reloaded(key);
             }
             Err(reason) if root.join(path).exists() => {

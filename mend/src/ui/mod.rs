@@ -11,7 +11,7 @@ pub mod keys;
 pub mod pane;
 pub mod screen;
 pub mod sidebar;
-// Find and go-to-line (S055), conflicts (S056) and disk changes (S053) come later.
+// Conflicts (S056) come later.
 #[allow(dead_code)]
 pub mod status;
 // The `no changes` notice is shown when a refresh empties the list (S053).
