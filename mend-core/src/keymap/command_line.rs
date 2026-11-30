@@ -48,22 +48,25 @@ pub fn parse_command(text: &str) -> Result<Vec<CommandStep>, CommandLineError> {
             "arguments not supported: {command}"
         )));
     }
-    let actions: &[Action] = match command {
-        "w" => &[Save],
-        "wa" => &[SaveAll],
-        "e" => &[Refresh],
-        "help" => &[ShowKeys],
-        "q" | "qa" => &[Quit],
-        "q!" | "qa!" => &[QuitDiscard],
-        "wq" | "x" => &[Save, Quit],
-        "wqa" | "xa" => &[SaveAll, Quit],
+    let quit = CommandStep::Action(Quit);
+    let steps = match command {
+        "w" => vec![CommandStep::Action(Save)],
+        "wa" => vec![CommandStep::Action(SaveAll)],
+        "e" => vec![CommandStep::Action(Refresh)],
+        "help" => vec![CommandStep::Action(ShowKeys)],
+        "q" | "qa" => vec![quit],
+        "q!" | "qa!" => vec![CommandStep::Action(QuitDiscard)],
+        "wq" => vec![CommandStep::Action(Save), quit],
+        "wqa" => vec![CommandStep::Action(SaveAll), quit],
+        "x" => vec![CommandStep::SaveIfEdited, quit],
+        "xa" => vec![CommandStep::SaveAllIfEdited, quit],
         _ => {
             return parse_line_number(command)
                 .map(|line| vec![CommandStep::GoToLine(line)])
                 .ok_or_else(|| CommandLineError(format!("not a mend command: {command}")));
         }
     };
-    Ok(actions.iter().copied().map(CommandStep::Action).collect())
+    Ok(steps)
 }
 
 /// A command made only of ASCII digits, as a 1-based line number.

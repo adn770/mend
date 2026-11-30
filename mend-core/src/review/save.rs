@@ -8,6 +8,12 @@
 //! resolved target, never the path itself, keeps symlinks intact.
 //! When the owner and group cannot be given to the temporary file, the target is rewritten in
 //! place instead, keeping its owner, group and hard links (D063).
+//!
+//! A path that no longer exists (a file deleted on disk, D018) is created the same way: the text
+//! goes to a new temporary file in the path's directory, which is renamed to the path, so the path
+//! never holds an empty or partial file. The new file has the permission bits of any newly
+//! created file, `0666` without the bits of the process's umask (`0644` under the usual `022`),
+//! and the process's owner and group.
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -134,6 +140,11 @@ impl SavedFile {
         }
     }
 
+    /// The form the file is written back in.
+    pub fn form(&self) -> &FileForm {
+        &self.form
+    }
+
     /// Saves `text`; see the module documentation.
     pub fn save(&mut self, text: &str) -> Result<SaveOutcome, SaveError> {
         self.save_with(text, &SystemIo)
@@ -144,32 +155,51 @@ impl SavedFile {
         if text == self.baseline {
             return Ok(SaveOutcome::NotWritten);
         }
-        let target = resolve(&self.path)?;
-        write_atomically(&target, &encode(text, &self.form), io)?;
+        let bytes = encode(text, &self.form);
+        match resolve(&self.path)? {
+            Target::Existing(target) => write_atomically(&target, &bytes, io)?,
+            Target::Missing(target) => write_new_atomically(&target, &bytes, io)?,
+        }
         self.baseline = text.to_string();
         Ok(SaveOutcome::Written)
     }
 }
 
-/// Follows `path` through any symlinks to a regular file.
-fn resolve(path: &Path) -> Result<PathBuf, SaveError> {
+/// Where a save writes.
+enum Target {
+    /// The regular file the path resolves to.
+    Existing(PathBuf),
+    /// The path itself, which does not exist.
+    Missing(PathBuf),
+}
+
+/// Follows `path` through any symlinks to a regular file; a path with nothing at it, not even a
+/// broken link, is to be created.
+fn resolve(path: &Path) -> Result<Target, SaveError> {
     let resolve_error = |source| SaveError::Resolve {
         path: path.to_path_buf(),
         source,
     };
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Ok(Target::Missing(path.to_path_buf()));
+        }
+        Err(e) => return Err(resolve_error(e)),
+        Ok(_) => {}
+    }
     let target = fs::canonicalize(path).map_err(resolve_error)?;
     let meta = fs::metadata(&target).map_err(resolve_error)?;
     if !meta.is_file() {
         return Err(SaveError::NotRegularFile { path: target });
     }
-    Ok(target)
+    Ok(Target::Existing(target))
 }
 
 /// Replaces the regular file `target` with `bytes` through a temporary file in its directory, or
 /// in place when the temporary file cannot take the original's owner and group.
 fn write_atomically(target: &Path, bytes: &[u8], io: &dyn SaveIo) -> Result<(), SaveError> {
     let original = fs::metadata(target).map_err(|e| write_error(e, None))?;
-    let (temp_path, mut temp) = create_temp(target).map_err(|e| write_error(e, None))?;
+    let (temp_path, mut temp) = create_temp(target, 0o600).map_err(|e| write_error(e, None))?;
     let staged = stage(&mut temp, &temp_path, bytes, &original, io);
     drop(temp);
     match staged {
@@ -182,6 +212,19 @@ fn write_atomically(target: &Path, bytes: &[u8], io: &dyn SaveIo) -> Result<(), 
     }
 }
 
+/// Creates `target`, which does not exist, holding `bytes`, through a temporary file in its
+/// directory renamed to it. The file is created with mode `0666` less the umask, as any new file,
+/// and keeps that mode; owner and group are the process's.
+fn write_new_atomically(target: &Path, bytes: &[u8], io: &dyn SaveIo) -> Result<(), SaveError> {
+    let (temp_path, mut temp) = create_temp(target, 0o666).map_err(|e| write_error(e, None))?;
+    let staged = io
+        .write_temp(&mut temp, bytes)
+        .and_then(|()| temp.sync_all());
+    drop(temp);
+    staged.map_err(|e| remove_temp(&temp_path, e))?;
+    rename_into_place(&temp_path, target, io)
+}
+
 /// Replaces `target`, which need not exist, with `bytes` through a temporary file in its directory
 /// renamed over it, leaving a file with mode `0600` whatever the umask (D044).
 pub(super) fn write_private_atomically(
@@ -189,7 +232,7 @@ pub(super) fn write_private_atomically(
     bytes: &[u8],
     io: &dyn SaveIo,
 ) -> Result<(), SaveError> {
-    let (temp_path, mut temp) = create_temp(target).map_err(|e| write_error(e, None))?;
+    let (temp_path, mut temp) = create_temp(target, 0o600).map_err(|e| write_error(e, None))?;
     let staged = io
         .write_temp(&mut temp, bytes)
         .and_then(|()| temp.sync_all())
@@ -290,8 +333,9 @@ fn write_in_place(target: &Path, bytes: &[u8]) -> io::Result<()> {
 /// prefix and suffix the name stays well below the usual 255-byte limit.
 const TEMP_NAME_PART_MAX: usize = 128;
 
-/// Creates a new, private temporary file next to `target`, with an obviously temporary name.
-fn create_temp(target: &Path) -> io::Result<(PathBuf, File)> {
+/// Creates a new temporary file next to `target`, with an obviously temporary name, asking for
+/// the permission bits `mode` (which the umask may narrow): `0600` keeps it private.
+fn create_temp(target: &Path, mode: u32) -> io::Result<(PathBuf, File)> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let dir = target.parent().unwrap_or(Path::new("."));
     let mut name = target
@@ -309,7 +353,7 @@ fn create_temp(target: &Path) -> io::Result<(PathBuf, File)> {
         match OpenOptions::new()
             .write(true)
             .create_new(true)
-            .mode(0o600)
+            .mode(mode)
             .open(&temp_path)
         {
             Ok(file) => return Ok((temp_path, file)),

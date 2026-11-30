@@ -182,6 +182,11 @@ impl DiskFile {
         self.stamp
     }
 
+    /// The bytes last read or written, which describe the same version as the stamp.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
     /// Compares the file on disk with what was last read or written (D058).
     ///
     /// The file is read only when its stamp differs from the recorded one. Identical bytes under
@@ -236,6 +241,12 @@ impl DiskFile {
             }
             Inspection::Changed { .. } => self.differs(Detected::Changed, moment),
         }
+    }
+
+    /// Whether the last check found the file, which has unsaved edits, deleted on disk; the
+    /// prompt before saving it then says so instead of `changed on disk` (D063).
+    pub fn deleted_on_disk(&self) -> bool {
+        self.detected == Some(Detected::Deleted)
     }
 
     /// The pane-title note `changed on disk` while a file with unsaved edits differs on disk.

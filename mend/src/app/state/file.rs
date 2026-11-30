@@ -11,10 +11,11 @@ use mend_core::compare::{
 };
 use mend_core::review::{
     Indent, IndentSettings, ReadOnlyReason, RediffTiming, TextDigest, detect_indent, rediff_timing,
+    reload_position,
 };
 
 use super::Loaded;
-use super::edit::Anchors;
+use super::edit::{Anchors, clamp_column};
 use super::scroll::Linked;
 
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
@@ -128,6 +129,38 @@ impl FileView {
         self.revision = revision;
         self.unsaved = text_digest(&self.right.lines) != self.clean_digest;
         true
+    }
+
+    /// Records that the right buffer's text is now the file's text, as after a save: the buffer
+    /// is clean until it is edited again (D017, D063).
+    pub(super) fn mark_saved(&mut self) {
+        self.clean_digest = text_digest(&self.right.lines);
+        self.revision = self.right.revision();
+        self.unsaved = false;
+    }
+
+    /// Replaces the right buffer with `text` read from disk, which may be edited unless
+    /// `read_only` says why not: the undo history and the edits are dropped, and the cursor and
+    /// scroll stay on the same line numbers, clamped to the new length (D018, D058).
+    pub(super) fn reload_right(&mut self, text: &str, read_only: Option<ReadOnlyReason>) {
+        let mut right = EditorState::new(Lines::from(text));
+        right.mode = match self.right.mode {
+            EditorMode::Visual => EditorMode::Normal,
+            mode => mode,
+        };
+        let (x, y) = self.right.viewport_offset();
+        let kept = reload_position(self.right.cursor.row + 1, y + 1, right.lines.len());
+        right.cursor = Index2::new(kept.cursor_line - 1, self.right.cursor.col);
+        clamp_column(&mut right);
+        right.set_viewport_offset(x, kept.first_visible_line - 1);
+        self.right = right;
+        self.right_read_only = read_only;
+        self.current = None;
+        self.rediff_due = None;
+        self.anchors = Anchors::default();
+        self.linked = None;
+        self.mark_saved();
+        self.rediff();
     }
 
     /// Recomputes a delayed comparison once its time has come at `now` (D052).

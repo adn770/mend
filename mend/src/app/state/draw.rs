@@ -208,10 +208,12 @@ fn titles(
 }
 
 impl App {
-    /// The quit prompt, the vim command line or the go-to-line prompt, whichever is open (D017,
-    /// D055).
+    /// The prompt for a file changed on disk, the quit prompt, the vim command line or the
+    /// go-to-line prompt, whichever is open (D017, D018, D055).
     fn bar(&self) -> Option<Bar> {
-        if self.quit_prompt {
+        if let Some(bar) = self.disk_prompt_bar() {
+            Some(bar)
+        } else if self.quit_prompt {
             Some(Bar::QuitPrompt {
                 unsaved: self.unsaved_paths().len(),
             })

@@ -9,6 +9,7 @@ mod edit;
 mod file;
 mod hints;
 mod indent;
+mod save;
 mod scroll;
 
 use std::collections::{HashMap, HashSet};
@@ -19,8 +20,8 @@ use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind, MouseButton,
 use edtui::{EditorMode, SyntaxHighlighter};
 use mend_core::config::{Config, GutterWidth, KeymapName};
 use mend_core::keymap::{
-    Action, CommandLine, CommandLineOutput, CommandStep, Focus, Interrupt, KeyCode, KeyEvent,
-    Keymap, Matcher, Modifiers, Output, Situation, VimMode,
+    Action, CommandLine, CommandLineOutput, Focus, Interrupt, KeyCode, KeyEvent, Keymap, Matcher,
+    Modifiers, Output, Situation, VimMode,
 };
 use mend_core::review::{
     IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewModel, longest_line_chars,
@@ -40,6 +41,7 @@ use crate::ui::status::{Message, StatusState};
 use crate::ui::summary::is_too_small;
 use edit::Editing;
 use file::FileView;
+use save::{Disk, DiskPrompts};
 
 #[cfg(test)]
 mod change_tests;
@@ -191,6 +193,13 @@ pub struct App {
     clock: Box<dyn Clock>,
     /// The editor tables and the typing in progress (D033, D054, D056).
     editing: Editing,
+    /// The working tree the files are read from and saved to; `None` until it is set (S051).
+    root: Option<PathBuf>,
+    /// Each working-tree file as mend last read or wrote it, or why it could not be recorded
+    /// (D018, D043).
+    disks: HashMap<PathBuf, Result<Disk, String>>,
+    /// The prompts for files changed or deleted on disk (D017, D018, D055).
+    disk_prompts: DiskPrompts,
 }
 
 impl App {
@@ -237,6 +246,9 @@ impl App {
             staged: false,
             clock: Box::new(SystemClock(Instant::now())),
             editing: Editing::new(&keymap),
+            root: None,
+            disks: HashMap::new(),
+            disk_prompts: DiskPrompts::default(),
         };
         app.model.select_first();
         app.open_selected();
@@ -273,20 +285,22 @@ impl App {
     }
 
     /// Tells the application where the working tree is, so that the files it reads from there are
-    /// checked on disk and saved there (S051; D017, D018, D043).
-    #[allow(dead_code)]
-    pub fn set_root(&mut self, _root: PathBuf) {
-        todo!("S051")
+    /// checked on disk and saved there (S051; D017, D018, D043). Files that arrive before it is
+    /// set are not recorded: they are never checked, and saving one fails with `not a
+    /// working-tree file`.
+    pub fn set_root(&mut self, root: PathBuf) {
+        self.root = Some(root);
     }
 
     /// Takes the contents that finished loading; the loop calls it on every pass.
     pub fn poll(&mut self) {
-        for loaded in self.loader.finished() {
+        for mut loaded in self.loader.finished() {
             let path = loaded.path.clone();
             if self.files.contains_key(&path) {
                 // A kept buffer is never replaced (D017).
                 continue;
             }
+            self.record_on_disk(&mut loaded);
             let highlighter = self.highlighter(&loaded);
             let modeless = self.keymap == KeymapName::Meld;
             let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
@@ -394,6 +408,10 @@ impl App {
 
     /// One key press in the notation of the tables.
     fn key_event(&mut self, event: KeyEvent) {
+        if self.disk_prompt_open() {
+            self.disk_prompt_key(event);
+            return;
+        }
         if self.quit_prompt {
             self.quit_prompt_key(event);
             return;
@@ -435,11 +453,15 @@ impl App {
             && self.matcher.state() == Default::default()
     }
 
-    /// The answers of the quit prompt: `d` discards and quits, `c` or `esc` cancels; `enter` and
-    /// every other key do nothing (D017, D055). `s` is S051's.
+    /// The answers of the quit prompt: `s` saves all and quits, `d` discards and quits, `c` or
+    /// `esc` cancels; `enter` and every other key do nothing (D017, D055).
     fn quit_prompt_key(&mut self, event: KeyEvent) {
         let plain = event.modifiers == Modifiers::default();
         match event.code {
+            KeyCode::Char('s') if plain => {
+                self.quit_prompt = false;
+                self.save_all_and_quit();
+            }
             KeyCode::Char('d') if plain => self.exit_code = Some(0),
             KeyCode::Char('c') | KeyCode::Esc if plain => self.quit_prompt = false,
             _ => {}
@@ -473,17 +495,7 @@ impl App {
     /// A key of the vim command line; a command run carries out its steps (D055).
     fn command_line_key(&mut self, event: KeyEvent) {
         match self.command_line.key(event) {
-            CommandLineOutput::Run(Ok(steps)) => {
-                for step in steps {
-                    match step {
-                        CommandStep::Action(action) => self.run(action),
-                        CommandStep::GoToLine(number) => self.go_to_line(number),
-                        CommandStep::SaveIfEdited | CommandStep::SaveAllIfEdited => {
-                            todo!("S051")
-                        }
-                    }
-                }
-            }
+            CommandLineOutput::Run(Ok(steps)) => self.run_steps(steps),
             CommandLineOutput::Run(Err(error)) => {
                 self.status.show(Message::Error(error.to_string()));
             }
@@ -541,6 +553,12 @@ impl App {
             Action::NextChange => self.step_change(true),
             Action::PreviousChange => self.step_change(false),
             Action::TakeChange | Action::PutChange => self.take_or_put(),
+            Action::Save => {
+                self.save_current();
+            }
+            Action::SaveAll => {
+                self.save_all();
+            }
             _ => {}
         }
     }
@@ -628,7 +646,8 @@ impl App {
     }
 
     /// Opens the selected file in the start-up state of D061 with the right pane focused; its
-    /// content is read the first time it is shown (D034), and a kept buffer stays (D017).
+    /// content is read the first time it is shown (D034), and a kept buffer stays (D017). A kept
+    /// file that changed on disk is reloaded instead, keeping its place (D018, D058, D063).
     fn open_selected(&mut self) {
         let Some(path) = self.selected_path() else {
             return;
@@ -636,8 +655,12 @@ impl App {
         self.matcher.interrupt(Interrupt::FileSwitch);
         self.set_focus(Focus::RightPane);
         let text_rows = self.text_rows();
+        // A file reloaded when shown keeps its cursor and scroll lines (D058, D063).
+        let reloaded = self.files.contains_key(&path) && self.check_shown(&path);
         if let Some(view) = self.files.get_mut(&path) {
-            view.place_at_start(text_rows);
+            if !reloaded {
+                view.place_at_start(text_rows);
+            }
         } else if self.requested.insert(path.clone()) {
             self.loader.start(&path);
         }
@@ -649,7 +672,11 @@ impl App {
     /// nothing behind it.
     fn click(&mut self, column: u16, row: u16) {
         self.matcher.interrupt(Interrupt::MouseClick);
-        if self.quit_prompt || self.command_line.is_open() || self.go_to_line_prompt.is_some() {
+        if self.quit_prompt
+            || self.disk_prompt_open()
+            || self.command_line.is_open()
+            || self.go_to_line_prompt.is_some()
+        {
             return;
         }
         if is_too_small(self.size.0, self.size.1) {

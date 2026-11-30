@@ -68,8 +68,15 @@ struct Prepared {
     model: ReviewModel,
     loader: GitLoader,
     sides: SideNames,
+    right: RightSide,
+}
+
+/// Where the right side's files come from.
+struct RightSide {
     /// The right side is the index (`--staged`), read-only (D006).
     staged: bool,
+    /// The working tree, where files are checked and saved (S051).
+    root: PathBuf,
 }
 
 /// The start-up checks of S036 in their order (options, configuration, repository and revisions,
@@ -123,7 +130,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
         entries,
         GitRunner::new(&root),
         ReviewSides {
-            root,
+            root: root.clone(),
             base: base.id,
             staged,
         },
@@ -136,7 +143,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
         model,
         loader,
         sides,
-        staged,
+        right: RightSide { staged, root },
     })
 }
 
@@ -149,7 +156,7 @@ fn show(prepared: Prepared) -> i32 {
         model,
         loader,
         sides,
-        staged,
+        right,
     } = prepared;
     // The recovery copies come with S052; until then there is nothing to write.
     let (capabilities, session) = match app::start_terminal(&config, &env, Box::new(|| {})) {
@@ -159,7 +166,7 @@ fn show(prepared: Prepared) -> i32 {
     let outcome = look(&config, &config_path, &env, &capabilities, sides)
         .map_err(|error| Exit::usage(&error.to_string()))
         .and_then(|look| {
-            run_loop(&config, model, loader, look, staged, &session)
+            run_loop(&config, model, loader, look, right, &session)
                 .map_err(|e| Exit::runtime(&e.to_string()))
         });
     // The session is locked only here, after the loop has ended (S045).
@@ -171,14 +178,15 @@ fn show(prepared: Prepared) -> i32 {
 }
 
 /// The event loop: takes arrived contents, draws, and hands every terminal event to the
-/// application until it has an exit code. Both panes are read-only when `staged` (D006). After
-/// each drawing the cursor gets its shape through the `session`'s terminal commands (S047 AC17).
+/// application until it has an exit code. The `right` side says whether both panes are read-only
+/// (D006) and where files are checked and saved (S051). After each drawing the cursor gets its
+/// shape through the `session`'s terminal commands (S047 AC17).
 fn run_loop(
     config: &Config,
     model: ReviewModel,
     loader: GitLoader,
     look: Look,
-    staged: bool,
+    right: RightSide,
     session: &SharedSession<CrosstermTerminal<io::Stdout>>,
 ) -> io::Result<i32> {
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
@@ -190,7 +198,8 @@ fn run_loop(
         size: (size.width, size.height),
         look,
     });
-    app.set_staged(staged);
+    app.set_staged(right.staged);
+    app.set_root(right.root);
     loop {
         app.poll();
         if let Some(code) = app.exit_code() {

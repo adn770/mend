@@ -1,0 +1,443 @@
+//! Saving the right buffers and checking their files on disk: `save` and `save-all`, the check of
+//! a file when it is shown and just before it is written, the overwrite, reload or cancel prompt,
+//! and saving before quitting (S051; D006, D017, D018, D043, D055, D058, D063).
+
+use std::collections::VecDeque;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use mend_core::keymap::{Action, CommandStep, KeyCode, KeyEvent, Modifiers};
+use mend_core::review::{
+    CheckMoment, DecodedFile, DiskDecision, DiskFile, MessageLevel, SaveOutcome, SavedFile,
+    StatusMessage, decode, encode,
+};
+
+use super::file::FileView;
+use super::{App, Loaded};
+use crate::ui::status::{Bar, Message};
+
+/// A working-tree file as mend last read or wrote it: its stamp and bytes, for the checks on
+/// disk, and its text and form, for writing it back (D018, D043).
+pub(super) struct Disk {
+    /// The full path the file is written to.
+    full: PathBuf,
+    file: DiskFile,
+    saved: SavedFile,
+}
+
+impl Disk {
+    /// Reads `root/path`, giving the record and what it decodes to.
+    ///
+    /// A symlink is refused, so it cannot be saved: the review shows a link's own text, its
+    /// target path as git records it, and writing that text through the link would replace the
+    /// target's content. Following links to edit their targets is `--no-index`'s (D048, D063).
+    fn read(root: &Path, path: &Path) -> Result<(Disk, DecodedFile), String> {
+        let full = root.join(path);
+        let meta = fs::symlink_metadata(&full).map_err(|e| e.to_string())?;
+        if !meta.is_file() {
+            return Err("not a regular file".to_string());
+        }
+        let file = DiskFile::read(root, path).map_err(|e| e.to_string())?;
+        let decoded = decode(file.bytes());
+        let saved = baseline(&full, &decoded);
+        Ok((Disk { full, file, saved }, decoded))
+    }
+
+    /// Takes `decoded` as the text the file holds, the baseline a save compares with.
+    fn set_baseline(&mut self, decoded: &DecodedFile) {
+        self.saved = baseline(&self.full, decoded);
+    }
+}
+
+/// The record a save of the file at `full` compares with and writes through: `decoded` is what
+/// the file holds.
+fn baseline(full: &Path, decoded: &DecodedFile) -> SavedFile {
+    SavedFile::new(
+        full.to_path_buf(),
+        decoded.text.clone(),
+        decoded.form.clone(),
+    )
+}
+
+/// How a save of one file ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Saved {
+    /// Written, or nothing needed writing.
+    Done,
+    /// The file changed on disk: the overwrite, reload or cancel prompt asks first.
+    Asking,
+    /// The buffer is read-only: nothing was written and the status line says why (D006, D063).
+    ReadOnly,
+    /// Nothing was written and the buffer keeps its unsaved edits, for the reason given; the
+    /// action that saved shows it, once (D043).
+    Failed(String),
+}
+
+impl Saved {
+    /// The outcome of two saves together: the first failure wins, then a prompt asking.
+    fn merge(self, other: Saved) -> Saved {
+        match (self, other) {
+            (failed @ Saved::Failed(_), _) | (_, failed @ Saved::Failed(_)) => failed,
+            (Saved::ReadOnly, _) | (_, Saved::ReadOnly) => Saved::ReadOnly,
+            (Saved::Asking, _) | (_, Saved::Asking) => Saved::Asking,
+            (Saved::Done, Saved::Done) => Saved::Done,
+        }
+    }
+}
+
+/// The prompts for files changed or deleted on disk: the one open, those still to ask, and
+/// whether to quit once all are answered (D017, D018, D055).
+#[derive(Default)]
+pub(super) struct DiskPrompts {
+    /// The prompt open, by path.
+    open: Option<(PathBuf, OnDisk)>,
+    /// The files still to be asked about after the open prompt.
+    queued: VecDeque<(PathBuf, OnDisk)>,
+    /// Quit once every queued prompt has been answered, unless one cancelled or failed.
+    quit_after: bool,
+}
+
+/// What the prompt before saving says happened to a file on disk (D018, D063).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OnDisk {
+    /// Another program changed it.
+    Changed,
+    /// Another program deleted it.
+    Deleted,
+}
+
+/// The answers of the prompt for a file changed or deleted on disk (D055).
+enum Answer {
+    Overwrite,
+    Reload,
+    Cancel,
+}
+
+impl App {
+    /// Records the file that has just arrived as it is on disk, so that it can be checked and
+    /// saved; the text shown is then what was recorded, so both describe the same version. Under
+    /// `--staged`, or without a working tree, there is nothing to record (D006).
+    ///
+    /// A file that cannot be recorded (a symlink, a file that is not regular, one that cannot be
+    /// read) keeps the buffer loaded and editable, since the design gives no read-only reason for
+    /// it; each save of it then fails, saying why, and its edits stay until quitting discards
+    /// them (D043).
+    pub(super) fn record_on_disk(&mut self, loaded: &mut Loaded) {
+        let Some(root) = self.root.as_ref().filter(|_| !self.staged) else {
+            return;
+        };
+        let record = Disk::read(root, &loaded.path).map(|(disk, decoded)| {
+            loaded.right = decoded.text;
+            loaded.right_read_only = decoded.read_only;
+            disk
+        });
+        self.disks.insert(loaded.path.clone(), record);
+    }
+
+    /// The check of a file when it is shown: a file without unsaved edits that changed on disk is
+    /// reloaded silently; one with unsaved edits is warned about and kept (D018, D058, D063).
+    /// Says whether the file was reloaded.
+    pub(super) fn check_shown(&mut self, path: &Path) -> bool {
+        let unsaved = self.files.get(path).is_some_and(|view| view.unsaved);
+        let Some(Ok(disk)) = self.disks.get_mut(path) else {
+            return false;
+        };
+        let report = disk.file.decide(CheckMoment::Shown, unsaved);
+        if let Some(message) = report.message {
+            self.status.show(status_message(message));
+        }
+        if let DiskDecision::ReloadSilently { bytes, message, .. } = report.decision {
+            self.reload(path, &bytes);
+            self.status.show(status_message(message));
+            return true;
+        }
+        false
+    }
+
+    /// The steps of a vim command line, in order. `:wq`, `:x`, `:wqa` and `:xa` quit only once
+    /// their saves are done: after the prompts of files changed on disk have been answered, and
+    /// not at all when a save failed or `:wq` met a read-only buffer (D006, D017, D055, D063).
+    pub(super) fn run_steps(&mut self, steps: Vec<CommandStep>) {
+        let mut steps = steps.into_iter().peekable();
+        while let Some(step) = steps.next() {
+            let saved = match step {
+                CommandStep::Action(Action::Save) => self.save_current(),
+                CommandStep::Action(Action::SaveAll) | CommandStep::SaveAllIfEdited => {
+                    self.save_all()
+                }
+                CommandStep::SaveIfEdited => self.save_current_if_edited(),
+                CommandStep::Action(action) => {
+                    self.run(action);
+                    Saved::Done
+                }
+                CommandStep::GoToLine(number) => {
+                    self.go_to_line(number);
+                    Saved::Done
+                }
+            };
+            match saved {
+                Saved::Done => {}
+                Saved::Asking => {
+                    self.disk_prompts.quit_after = steps
+                        .peek()
+                        .is_some_and(|step| *step == CommandStep::Action(Action::Quit));
+                    break;
+                }
+                Saved::ReadOnly | Saved::Failed(_) => break,
+            }
+        }
+    }
+
+    /// Why the open file's right buffer cannot be saved, as the title notes word it: `--staged`,
+    /// or the file's own reason (D006, D043, D063).
+    fn read_only_reason(&self, view: &FileView) -> Option<&'static str> {
+        if self.staged {
+            Some("--staged")
+        } else {
+            view.right_read_only.map(|reason| reason.note())
+        }
+    }
+
+    /// `save`: writes the open file if it has unsaved edits; a read-only buffer says why it is
+    /// not written (D006, D017, D043, D063).
+    pub(super) fn save_current(&mut self) -> Saved {
+        let Some(path) = self.open.clone() else {
+            return Saved::Done;
+        };
+        let Some(view) = self.files.get(&path) else {
+            return Saved::Done;
+        };
+        if let Some(reason) = self.read_only_reason(view) {
+            self.status
+                .show(Message::Info(format!("read-only: {reason}")));
+            return Saved::ReadOnly;
+        }
+        self.save_current_if_edited()
+    }
+
+    /// `:x`'s save: writes the open file only if it has unsaved edits. A read-only buffer has
+    /// none, so it is passed over without a message (D063).
+    fn save_current_if_edited(&mut self) -> Saved {
+        let Some(path) = self.open.clone() else {
+            return Saved::Done;
+        };
+        if !self.files.get(&path).is_some_and(|view| view.unsaved) {
+            return Saved::Done;
+        }
+        let saved = self.save_file(&path);
+        self.show_failure(&saved);
+        self.open_next_prompt();
+        saved
+    }
+
+    /// Shows the error of a failed save; it stays until `esc` (D043).
+    fn show_failure(&mut self, saved: &Saved) {
+        if let Saved::Failed(error) = saved {
+            self.status.show(Message::Error(error.clone()));
+        }
+    }
+
+    /// `save-all`: attempts every file with unsaved edits; the first failure is shown once all
+    /// are attempted, so it stays in the status line even when later files are saved (D017,
+    /// D043, D063).
+    pub(super) fn save_all(&mut self) -> Saved {
+        let mut outcome = Saved::Done;
+        for path in self.unsaved_paths() {
+            outcome = outcome.merge(self.save_file(&path));
+        }
+        self.show_failure(&outcome);
+        self.open_next_prompt();
+        outcome
+    }
+
+    /// Saves all and then quits, as `s` in the quit prompt does; after a file changed on disk has
+    /// been asked about, the quit follows unless an answer cancelled or a save failed.
+    pub(super) fn save_all_and_quit(&mut self) {
+        match self.save_all() {
+            Saved::Done => self.run(Action::Quit),
+            Saved::Asking => self.disk_prompts.quit_after = true,
+            Saved::ReadOnly | Saved::Failed(_) => {}
+        }
+    }
+
+    /// Checks the file just before writing it and writes it, or queues the prompt when it changed
+    /// on disk (D018).
+    fn save_file(&mut self, path: &Path) -> Saved {
+        let disk = match self.disks.get_mut(path) {
+            Some(Ok(disk)) => disk,
+            Some(Err(reason)) => {
+                let reason = reason.clone();
+                return save_failed(path, reason);
+            }
+            None => return save_failed(path, "not a working-tree file"),
+        };
+        let report = disk.file.decide(CheckMoment::BeforeSave, true);
+        match report.decision {
+            // Going on with a message happens only for a file that cannot be read: whether it
+            // changed is unknown, so it is not written over without asking (D018, D063).
+            DiskDecision::Proceed => match report.message {
+                Some(message) => Saved::Failed(message.text),
+                None => self.write(path),
+            },
+            // A buffer with unsaved edits is never reloaded silently; anything but going on asks.
+            _ => {
+                let on_disk = if disk.file.deleted_on_disk() {
+                    OnDisk::Deleted
+                } else {
+                    OnDisk::Changed
+                };
+                if let Some(message) = report.message {
+                    self.status.show(status_message(message));
+                }
+                self.disk_prompts
+                    .queued
+                    .push_back((path.to_path_buf(), on_disk));
+                Saved::Asking
+            }
+        }
+    }
+
+    /// Writes the right buffer of `path` to its file and records the write (D017, D043).
+    fn write(&mut self, path: &Path) -> Saved {
+        let (Some(view), Some(Ok(disk))) = (self.files.get_mut(path), self.disks.get_mut(path))
+        else {
+            return save_failed(path, "not a working-tree file");
+        };
+        let text = view.right.lines.to_string();
+        match disk.saved.save(&text) {
+            Ok(outcome) => {
+                if outcome == SaveOutcome::Written {
+                    // The file holds the text already; a stamp that cannot be taken only makes the
+                    // next check read the file again.
+                    let _ = disk.file.record_write(&encode(&text, disk.saved.form()));
+                }
+                view.mark_saved();
+                let text = format!("saved {}", path.display());
+                self.status.show(Message::Info(text));
+                Saved::Done
+            }
+            Err(error) => save_failed(path, error),
+        }
+    }
+
+    /// Replaces the right buffer of `path` with `bytes` read from disk, dropping its edits and
+    /// undo history (D018, D058).
+    fn reload(&mut self, path: &Path, bytes: &[u8]) {
+        let decoded = decode(bytes);
+        if let Some(Ok(disk)) = self.disks.get_mut(path) {
+            disk.set_baseline(&decoded);
+        }
+        if let Some(view) = self.files.get_mut(path) {
+            view.reload_right(&decoded.text, decoded.read_only);
+        }
+    }
+
+    /// The prompt shown in the status line for the first file changed on disk, if any (D018).
+    pub(super) fn disk_prompt_bar(&self) -> Option<Bar> {
+        self.disk_prompts.open.as_ref().map(|(path, on_disk)| {
+            let path = path.to_string_lossy().into_owned();
+            match on_disk {
+                OnDisk::Changed => Bar::DiskChanged { path },
+                OnDisk::Deleted => Bar::DiskDeleted { path },
+            }
+        })
+    }
+
+    /// Whether the prompt for a file changed on disk is open; it takes every key.
+    pub(super) fn disk_prompt_open(&self) -> bool {
+        self.disk_prompts.open.is_some()
+    }
+
+    /// Opens the prompt for the next file queued, if none is open.
+    fn open_next_prompt(&mut self) {
+        let prompts = &mut self.disk_prompts;
+        if prompts.open.is_none() {
+            prompts.open = prompts.queued.pop_front();
+        }
+    }
+
+    /// A key of the prompt for a file changed on disk: `o` overwrites, `r` reloads, `c` or `esc`
+    /// cancels; `enter` and every other key do nothing (D018, D055). Once every queued file has
+    /// been answered, a pending quit goes on unless an answer cancelled or a save failed.
+    pub(super) fn disk_prompt_key(&mut self, event: KeyEvent) {
+        if event.modifiers != Modifiers::default() {
+            return;
+        }
+        let answer = match event.code {
+            KeyCode::Char('o') => Answer::Overwrite,
+            KeyCode::Char('r') => Answer::Reload,
+            KeyCode::Char('c') | KeyCode::Esc => Answer::Cancel,
+            _ => return,
+        };
+        let Some((path, _)) = self.disk_prompts.open.take() else {
+            return;
+        };
+        let carried_on = match answer {
+            Answer::Overwrite => {
+                // A file deleted on disk is created again by the atomic writer (D018, D063).
+                let saved = self.write(&path);
+                self.show_failure(&saved);
+                saved == Saved::Done
+            }
+            Answer::Reload => {
+                self.reload_from_disk(&path);
+                true
+            }
+            Answer::Cancel => false,
+        };
+        if !carried_on {
+            self.disk_prompts.quit_after = false;
+        }
+        self.open_next_prompt();
+        if self.disk_prompts.open.is_none() && std::mem::take(&mut self.disk_prompts.quit_after) {
+            self.run(Action::Quit);
+        }
+    }
+
+    /// `r`: reads the file again, dropping mend's edits and undo history; a file deleted on disk
+    /// goes back to the text last read or saved. Either way the status line then says
+    /// `reloaded <path>` (D018, D063).
+    fn reload_from_disk(&mut self, path: &Path) {
+        let Some(root) = self.root.clone() else {
+            return;
+        };
+        match Disk::read(&root, path) {
+            Ok((disk, decoded)) => {
+                self.disks.insert(path.to_path_buf(), Ok(disk));
+                if let Some(view) = self.files.get_mut(path) {
+                    view.reload_right(&decoded.text, decoded.read_only);
+                }
+            }
+            Err(reason) if root.join(path).exists() => {
+                let text = format!("cannot read {}: {reason}", path.display());
+                self.status.show(Message::Error(text));
+                return;
+            }
+            Err(_) => {
+                let Some(Ok(disk)) = self.disks.get_mut(path) else {
+                    return;
+                };
+                // The buffer is clean again, so the deletion is no longer reported: edited anew,
+                // the file is a new detection with its message (D063).
+                let _ = disk.file.decide(CheckMoment::Shown, false);
+                let last = disk.file.bytes().to_vec();
+                self.reload(path, &last);
+            }
+        }
+        self.status
+            .show(Message::Info(format!("reloaded {}", path.display())));
+    }
+}
+
+/// The outcome of a save of `path` that failed, saying why (D043).
+fn save_failed(path: &Path, reason: impl std::fmt::Display) -> Saved {
+    Saved::Failed(format!("cannot save {}: {reason}", path.display()))
+}
+
+/// A message of mend-core's checks as the status line shows it.
+fn status_message(message: StatusMessage) -> Message {
+    match message.level {
+        MessageLevel::Info => Message::Info(message.text),
+        MessageLevel::Error => Message::Error(message.text),
+    }
+}

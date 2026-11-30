@@ -158,7 +158,7 @@ fn row_len(lines: &Lines, row: usize) -> usize {
 /// Brings the cursor's column within its line, as edtui allows it in the pane's mode: on a
 /// character in normal and visual mode, also after the last one in insert mode. Linked scrolling
 /// can leave it past the end of a short line (S049).
-fn clamp_column(state: &mut EditorState) {
+pub(super) fn clamp_column(state: &mut EditorState) {
     let length = row_len(&state.lines, state.cursor.row);
     let last = match state.mode {
         EditorMode::Insert => length,
