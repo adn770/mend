@@ -77,7 +77,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D041](D041.md) | Deleted files can be restored from mend | Accepted |
 | [D042](D042.md) | Conflict resolution in the two-pane view | Accepted |
 | [D043](D043.md) | Reading and saving files: line endings, encodings, atomic writes | Accepted |
-| [D044](D044.md) | Unsaved edits are kept in a recovery folder | Accepted |
+| [D044](D044.md) | Unsaved edits are kept in a recovery folder | Accepted, amended by D065 |
 | [D045](D045.md) | Linked vertical scrolling around the middle row | Accepted |
 | [D046](D046.md) | Changes, change navigation, taking changes and focus order | Accepted |
 | [D047](D047.md) | `--merge-base` compares against the merge-base, as in git | Accepted |
@@ -98,3 +98,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D062](D062.md) | Implementation process: fork workflow, TDD pipeline, commits | Accepted |
 | [D063](D063.md) | Details settled while writing the implementation stories | Accepted |
 | [D064](D064.md) | Changed files are listed with `git diff-index`, which never writes the index | Accepted |
+| [D065](D065.md) | Signals are caught with `signal-hook` | Accepted |

@@ -521,6 +521,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D062] | Implementation process: fork workflow, TDD pipeline, commits |
 | [D063] | Details settled while writing the implementation stories |
 | [D064] | Changed files are listed with `git diff-index`, which never writes the index |
+| [D065] | Signals are caught with `signal-hook` |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -586,4 +587,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D062]: decisions/D062.md
 [D063]: decisions/D063.md
 [D064]: decisions/D064.md
+[D065]: decisions/D065.md
 [edtui]: https://github.com/preiter93/edtui
