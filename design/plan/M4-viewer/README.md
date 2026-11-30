@@ -9,6 +9,11 @@ bands, status line, linked scrolling and quitting.
 - In iTerm2 the owner can run `mend .` on a real repository, move between files and changes, scroll
   both panes together and quit.
 
+Closed by the owner on 2026-11-30 after a first exit check, which brought two fixes: the gutter
+bands drawn one row high, and the cursor and focused pane not shown (Q212). Moving between changes
+(S050) and sideways scrolling, which needs the cursor movement of S047, are checked with M5; the
+owner checks the rest again in depth later.
+
 ## Stories
 
 | Story | Title | Depends on | Status |
