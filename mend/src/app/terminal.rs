@@ -55,7 +55,24 @@ impl CrosstermTerminal<io::Stdout> {
 
 impl<W: Write> TerminalOps for CrosstermTerminal<W> {
     fn apply(&mut self, command: Command) -> io::Result<()> {
-        todo!("S045")
+        // `execute!` flushes after each command, so the bytes reach the terminal before a later
+        // raw-mode switch.
+        let out = &mut self.out;
+        match command {
+            Command::EnableRawMode => (self.raw_mode)(true),
+            Command::DisableRawMode => (self.raw_mode)(false),
+            Command::EnterAlternateScreen => execute!(out, EnterAlternateScreen),
+            Command::LeaveAlternateScreen => execute!(out, LeaveAlternateScreen),
+            Command::EnableMouseCapture => execute!(out, EnableMouseCapture),
+            Command::DisableMouseCapture => execute!(out, DisableMouseCapture),
+            Command::EnableFocusReporting => execute!(out, EnableFocusChange),
+            Command::DisableFocusReporting => execute!(out, DisableFocusChange),
+            Command::EnableBracketedPaste => execute!(out, EnableBracketedPaste),
+            Command::DisableBracketedPaste => execute!(out, DisableBracketedPaste),
+            Command::PushKittyFlags => execute!(out, PushKeyboardEnhancementFlags(KITTY_FLAGS)),
+            Command::PopKittyFlags => execute!(out, PopKeyboardEnhancementFlags),
+            Command::ShowCursor => execute!(out, cursor::Show),
+        }
     }
 }
 

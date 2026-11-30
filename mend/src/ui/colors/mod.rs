@@ -590,8 +590,12 @@ pub fn is_dark(color: Rgb) -> bool {
 
 /// The background a colour answer means: dark or light by [`is_dark`] (D030).
 pub fn background_of(color: Rgb) -> Background {
-        todo!("S045")
+    if is_dark(color) {
+        Background::Dark
+    } else {
+        Background::Light
     }
+}
 
 /// Whether the terminal should be asked for its background colour (D030): only when `theme` is
 /// unset, since a set `theme` is used on any background. This is the single place that decides

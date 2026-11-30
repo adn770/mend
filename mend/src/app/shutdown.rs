@@ -29,11 +29,38 @@ pub const HANDLED_SIGNALS: [i32; 3] = [SIGHUP, SIGTERM, SIGINT];
 /// The longest a panic on the main thread waits for another thread that is ending the session.
 pub const PANIC_WAIT: Duration = Duration::from_secs(2);
 
+thread_local! {
+    /// Set while this thread is ending the session in [`end_shared`]: a panic then (from the
+    /// recovery hook) must not wait for the lock this thread holds.
+    static ENDING: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Ends the shared session, waiting for the lock; a session poisoned by a panic is still ended.
 /// Returns the exit code of the first ending.
 pub fn end_shared<T: TerminalOps>(shared: &Mutex<Session<T>>, ending: Ending) -> i32 {
-        todo!("S045")
+    // A poisoned session still holds the modes to undo; `finish` itself keeps it consistent.
+    let mut session = shared
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _ending = EndingFlag::set();
+    session.finish(ending)
+}
+
+/// Holds [`ENDING`] set for its lifetime, clearing it even if `finish` unwinds.
+struct EndingFlag;
+
+impl EndingFlag {
+    fn set() -> Self {
+        ENDING.with(|flag| flag.set(true));
+        EndingFlag
     }
+}
+
+impl Drop for EndingFlag {
+    fn drop(&mut self) {
+        ENDING.with(|flag| flag.set(false));
+    }
+}
 
 /// Handles the signals as they arrive: the first one mend handles ends the session and `exit` is
 /// called with its code; signals mend does not handle are ignored.
@@ -42,16 +69,23 @@ pub fn run_signal_loop<T: TerminalOps>(
     shared: &Mutex<Session<T>>,
     exit: impl FnOnce(i32),
 ) {
-        todo!("S045")
+    if let Some(ending) = signals.into_iter().find_map(super::ending_for_signal) {
+        exit(end_shared(shared, ending));
     }
+}
 
 /// Starts the thread that receives [`HANDLED_SIGNALS`], ends the session and exits the process
 /// with the signal's code (D065).
 pub fn install_signal_thread<T: TerminalOps + Send + 'static>(
     shared: SharedSession<T>,
 ) -> io::Result<JoinHandle<()>> {
-        todo!("S045")
-    }
+    let mut signals = Signals::new(HANDLED_SIGNALS)?;
+    thread::Builder::new()
+        .name("mend-signals".to_string())
+        .spawn(move || {
+            run_signal_loop(signals.forever(), &shared, |code| std::process::exit(code));
+        })
+}
 
 /// The panic hook's body: on the `main` thread it ends the session with [`Ending::Panic`], then
 /// runs `previous` (the hook that was in place before), so the panic message prints on a restored
@@ -71,16 +105,47 @@ pub fn end_on_panic<T: TerminalOps>(
     mut keep_waiting: impl FnMut() -> bool,
     previous: impl FnOnce(),
 ) {
-        todo!("S045")
+    if thread::current().id() == main {
+        loop {
+            match shared.try_lock() {
+                Ok(mut session) => {
+                    session.finish(Ending::Panic);
+                    break;
+                }
+                Err(TryLockError::Poisoned(poisoned)) => {
+                    poisoned.into_inner().finish(Ending::Panic);
+                    break;
+                }
+                Err(TryLockError::WouldBlock) => {
+                    if ENDING.with(Cell::get) || !keep_waiting() {
+                        break;
+                    }
+                }
+            }
+        }
     }
+    previous();
+}
 
 /// Installs [`end_on_panic`] as the process's panic hook, chaining the hook in place before it.
 /// Must be called on the main thread, which it records as the one whose panic ends the session;
 /// that panic waits at most [`PANIC_WAIT`] for another thread ending the session. The panic
 /// itself still ends the process with 101, as std does for a panic of the main thread (D063).
 pub fn install_panic_hook<T: TerminalOps + Send + 'static>(shared: SharedSession<T>) {
-        todo!("S045")
-    }
+    let main = thread::current().id();
+    let previous = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        let deadline = Instant::now() + PANIC_WAIT;
+        let keep_waiting = || {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(5));
+            true
+        };
+        end_on_panic(&shared, main, keep_waiting, || previous(info))
+    }));
+}
 
 #[cfg(test)]
 mod tests {

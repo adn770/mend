@@ -33,8 +33,10 @@ pub fn open<T: TerminalOps>(
     terminal: T,
     recovery: RecoveryHook,
 ) -> io::Result<(Capabilities, Session<T>)> {
-        todo!("S045")
-    }
+    let capabilities = gather(config, env, probe);
+    let session = Session::start(terminal, &capabilities, config.mouse, recovery)?;
+    Ok((capabilities, session))
+}
 
 /// Starts mend's terminal session on the process's terminal: probes it, sets it up, and installs
 /// the signal thread and the panic hook that end it (D044, D065). Must be called on the main
@@ -45,8 +47,23 @@ pub fn start_terminal(
     env: &Env,
     recovery: RecoveryHook,
 ) -> io::Result<(Capabilities, SharedSession<CrosstermTerminal<io::Stdout>>)> {
-        todo!("S045")
+    let mut probe = TerminalProbe::new(env);
+    let (capabilities, session) = open(
+        config,
+        env,
+        &mut probe,
+        CrosstermTerminal::stdout(),
+        recovery,
+    )?;
+    let shared = Arc::new(Mutex::new(session));
+    if let Err(error) = install_signal_thread(Arc::clone(&shared)) {
+        // Without the signal thread a signal would leave the terminal set up, so it is undone.
+        end_shared(&shared, Ending::Normal);
+        return Err(error);
     }
+    install_panic_hook(Arc::clone(&shared));
+    Ok((capabilities, shared))
+}
 
 /// One command mend gives the terminal at set-up or restore.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,21 +121,32 @@ impl Ending {
     /// The exit code: 129, 143, 130 and 101 (D063); a normal quit exits with 0 (`design/mend.md`
     /// section 6).
     pub fn exit_code(self) -> i32 {
-        todo!("S045")
+        match self {
+            Ending::Normal => 0,
+            Ending::Sighup => 129,
+            Ending::Sigint => 130,
+            Ending::Sigterm => 143,
+            Ending::Panic => 101,
+        }
     }
 
     /// Whether the recovery hook runs before the restore: on SIGHUP, SIGTERM and a panic, not on
     /// SIGINT or a normal exit (D044).
     fn recovers(self) -> bool {
-        todo!("S045")
+        matches!(self, Ending::Sighup | Ending::Sigterm | Ending::Panic)
     }
 }
 
 /// The ending a signal number causes: SIGHUP, SIGINT and SIGTERM; `None` for every other signal,
 /// in particular for the suspend signal, which mend does not handle (D044).
 pub fn ending_for_signal(signal: i32) -> Option<Ending> {
-        todo!("S045")
+    match signal {
+        SIGHUP => Some(Ending::Sighup),
+        SIGINT => Some(Ending::Sigint),
+        SIGTERM => Some(Ending::Sigterm),
+        _ => None,
     }
+}
 
 /// The recovery hook: writes the recovery copies (S052). It is `Send + 'static` because the signal
 /// thread and the panic hook may be the ones that end the session (D065).
@@ -143,7 +171,54 @@ impl<T: TerminalOps> Session<T> {
         mouse: bool,
         recovery: RecoveryHook,
     ) -> io::Result<Session<T>> {
-        todo!("S045")
+        let plan = [
+            (true, Command::EnableRawMode, Command::DisableRawMode),
+            (
+                true,
+                Command::EnterAlternateScreen,
+                Command::LeaveAlternateScreen,
+            ),
+            (
+                mouse,
+                Command::EnableMouseCapture,
+                Command::DisableMouseCapture,
+            ),
+            (
+                capabilities.focus_reporting,
+                Command::EnableFocusReporting,
+                Command::DisableFocusReporting,
+            ),
+            (
+                true,
+                Command::EnableBracketedPaste,
+                Command::DisableBracketedPaste,
+            ),
+            (
+                capabilities.kitty_keyboard,
+                Command::PushKittyFlags,
+                Command::PopKittyFlags,
+            ),
+        ];
+        let mut enabled = Vec::new();
+        for (wanted, enable, undo) in plan {
+            if !wanted {
+                continue;
+            }
+            // The undo is recorded first: a command that fails may have taken effect in part
+            // (mouse capture writes five modes), and undoing a mode that is off is harmless.
+            enabled.push(undo);
+            if let Err(error) = terminal.apply(enable) {
+                // A half set-up terminal is put back before the error is reported.
+                restore(&mut terminal, &mut enabled);
+                return Err(error);
+            }
+        }
+        Ok(Session {
+            terminal,
+            recovery,
+            enabled,
+            ended: None,
+        })
     }
 
     /// Ends the session: on SIGHUP, SIGTERM and a panic the recovery hook runs first, then the
@@ -152,6 +227,35 @@ impl<T: TerminalOps> Session<T> {
     /// whatever its own, so a signal after a normal exit still exits with 0. A session already
     /// put back by [`Drop`] has ended as [`Ending::Normal`].
     pub fn finish(&mut self, ending: Ending) -> i32 {
-        todo!("S045")
+        if let Some(first) = self.ended {
+            return first.exit_code();
+        }
+        self.ended = Some(ending);
+        if ending.recovers() {
+            // A failing hook must not keep the terminal from being put back; the panic has
+            // already been reported by the panic hook.
+            let _ = panic::catch_unwind(AssertUnwindSafe(&mut self.recovery));
+        }
+        restore(&mut self.terminal, &mut self.enabled);
+        ending.exit_code()
+    }
+}
+
+impl<T: TerminalOps> Drop for Session<T> {
+    /// A session left without `finish`, such as by an early error return, still puts the terminal
+    /// back; the recovery hook does not run, as on a normal exit.
+    fn drop(&mut self) {
+        if self.ended.is_none() {
+            self.ended = Some(Ending::Normal);
+            restore(&mut self.terminal, &mut self.enabled);
+        }
+    }
+}
+
+/// Undoes the enabled modes in reverse and shows the cursor. The restore is best effort: a
+/// command that fails must not keep the others from putting the terminal back.
+fn restore(terminal: &mut impl TerminalOps, enabled: &mut Vec<Command>) {
+    for undo in enabled.drain(..).rev().chain([Command::ShowCursor]) {
+        let _ = terminal.apply(undo);
     }
 }

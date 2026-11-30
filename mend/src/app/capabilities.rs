@@ -43,14 +43,16 @@ pub struct Capabilities {
 impl Capabilities {
     /// The background set to use: the terminal's answer, else `COLORFGBG`, else dark (D060).
     pub fn effective_background(&self, env: &Env) -> Background {
-        todo!("S045")
+        self.background
+            .or_else(|| env.colorfgbg.as_deref().and_then(background_from_colorfgbg))
+            .unwrap_or(Background::Dark)
     }
 
     /// Whether regaining focus refreshes the list (D058): only with focus reporting. This is the
     /// AC8 fallback the event loop asks for (S053), kept apart from the raw capability so the rule
     /// lives with the capabilities.
     pub fn refresh_on_focus(&self) -> bool {
-        todo!("S045")
+        self.focus_reporting
     }
 }
 
@@ -58,5 +60,18 @@ impl Capabilities {
 /// reporting is always on: a terminal without it sends no focus events, which is its fallback
 /// (D058, D060, D063).
 pub fn gather(config: &Config, env: &Env, probe: &mut dyn Probe) -> Capabilities {
-        todo!("S045")
+    let background = if needs_background_query(config) {
+        probe
+            .background(BACKGROUND_QUERY_TIMEOUT)
+            .map(background_of)
+    } else {
+        None
+    };
+    Capabilities {
+        kitty_keyboard: probe.kitty_keyboard(),
+        background,
+        terminfo: probe.terminfo(),
+        tmux: env.tmux.is_some(),
+        focus_reporting: true,
     }
+}

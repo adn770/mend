@@ -27,33 +27,47 @@ impl TerminalProbe {
 
 impl Probe for TerminalProbe {
     fn kitty_keyboard(&mut self) -> bool {
-        todo!("S045")
+        // A terminal that cannot be asked counts as not supporting it: legacy keys (S034).
+        crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false)
     }
 
     fn background(&mut self, timeout: Duration) -> Option<Rgb> {
-        todo!("S045")
+        terminal_colorsaurus::background_color(query_options(timeout))
+            .ok()
+            .map(|color| rgb_of(&color))
     }
 
     fn terminfo(&mut self) -> Terminfo {
-        todo!("S045")
+        let entry = self
+            .term
+            .as_deref()
+            .and_then(|term| Database::from_name(term).ok());
+        terminfo_of(entry.as_ref())
     }
 }
 
 /// The colour query's options: wait at most `timeout` (D030, D063).
 pub fn query_options(timeout: Duration) -> QueryOptions {
-        todo!("S045")
-    }
+    // The options are non-exhaustive, so they are built from the default.
+    let mut options = QueryOptions::default();
+    options.timeout = timeout;
+    options
+}
 
 /// A 16-bit-per-channel answer scaled to 8 bits per channel.
 pub fn rgb_of(color: &Color) -> Rgb {
-        todo!("S045")
-    }
+    let (r, g, b) = color.scale_to_8bit();
+    Rgb(r, g, b)
+}
 
 /// The coloured-underline entries of a terminfo entry: `Smulx` and `Setulc`; no entry means
 /// neither, which is not an error (D066).
 pub fn terminfo_of(entry: Option<&Database>) -> Terminfo {
-        todo!("S045")
-    }
+    entry.map_or_else(Terminfo::default, |db| Terminfo {
+        smulx: db.raw("Smulx").is_some(),
+        setulc: db.raw("Setulc").is_some(),
+    })
+}
 
 #[cfg(test)]
 mod tests {
