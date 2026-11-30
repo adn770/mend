@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use mend_core::git::{ChangeStatus, ChangedFile, ConflictVersion, UnmergedFile};
-use mend_core::review::{RecoveredFile, ReviewModel};
+use mend_core::review::ReviewModel;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
@@ -42,11 +42,8 @@ fn unmerged(path: &str) -> UnmergedFile {
     }
 }
 
-fn recovered(path: &str) -> RecoveredFile {
-    RecoveredFile {
-        path: PathBuf::from(path),
-        content: Vec::new(),
-    }
+fn recovered(path: &str) -> PathBuf {
+    PathBuf::from(path)
 }
 
 fn model(changes: &[ChangedFile]) -> ReviewModel {

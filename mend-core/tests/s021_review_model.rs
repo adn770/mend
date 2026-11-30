@@ -10,9 +10,7 @@ use std::path::{Path, PathBuf};
 
 use common::{TempDir, TestEnv, TestRepo};
 use mend_core::git::{ChangeStatus, ChangedFile, UnmergedFile, list_changes, list_unmerged};
-use mend_core::review::{
-    EntryStatus, FileForm, LineEndingStyle, RecoveredFile, RecoveryStore, ReviewModel,
-};
+use mend_core::review::{EntryStatus, FileForm, LineEndingStyle, RecoveryStore, ReviewModel};
 use std::process::Command;
 
 fn change(status: ChangeStatus, path: &str) -> ChangedFile {
@@ -48,11 +46,8 @@ fn unmerged(path: &str) -> UnmergedFile {
     }
 }
 
-fn recovered(path: &str) -> RecoveredFile {
-    RecoveredFile {
-        path: PathBuf::from(path),
-        content: b"recovered\n".to_vec(),
-    }
+fn recovered(path: &str) -> PathBuf {
+    PathBuf::from(path)
 }
 
 fn paths(list: &[&str]) -> Vec<PathBuf> {
@@ -153,7 +148,7 @@ fn ac1_changes_keep_their_status_and_paths() {
 struct MergeFixture {
     repo: TestRepo,
     _root: TempDir,
-    copies: Vec<RecoveredFile>,
+    copies: Vec<PathBuf>,
 }
 
 fn merge_fixture(env: &TestEnv) -> MergeFixture {
@@ -186,7 +181,13 @@ fn merge_fixture(env: &TestEnv) -> MergeFixture {
     store
         .write(Path::new("b.rs"), "fn b() {}\n", &form)
         .expect("write recovery copy");
-    let copies = store.list().expect("list recovery copies").copies;
+    let copies: Vec<PathBuf> = store
+        .list()
+        .expect("list recovery copies")
+        .copies
+        .into_iter()
+        .map(|copy| copy.path)
+        .collect();
     MergeFixture {
         repo,
         _root: root,

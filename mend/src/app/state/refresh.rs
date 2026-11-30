@@ -36,7 +36,7 @@ impl App {
             .filter(|key| !key.recovered)
             .map(|key| key.path)
             .collect();
-        let recovered = self.offered_rows();
+        let recovered = self.offered_paths();
         self.model
             .refresh(&relisted.entries, &relisted.unmerged, &recovered, &unsaved);
         self.show_after_refresh();

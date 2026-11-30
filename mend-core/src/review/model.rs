@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 
 use crate::git::{ChangeStatus, ChangedFile, UnmergedFile};
 
-use super::recovery::RecoveredFile;
-
 /// The status code of one entry (D011, D042, D044).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryStatus {
@@ -159,12 +157,14 @@ impl ReviewModel {
     }
 
     /// Rebuilds the list from the three sources and recomputes groups and order (D061).
-    /// `unsaved` names the paths whose buffers have unsaved edits (D058).
+    /// `recovered` names the paths of the recovery copies listed as `!` entries; the model needs
+    /// no more than their paths (D044, D058). `unsaved` names the paths whose buffers have
+    /// unsaved edits (D058).
     pub fn refresh(
         &mut self,
         changes: &[ChangedFile],
         unmerged: &[UnmergedFile],
-        recovered: &[RecoveredFile],
+        recovered: &[PathBuf],
         unsaved: &[PathBuf],
     ) {
         let unmerged_paths: HashSet<&Path> = unmerged.iter().map(|u| u.path.as_path()).collect();
@@ -174,7 +174,7 @@ impl ReviewModel {
 
         let mut entries: Vec<ReviewEntry> = recovered
             .iter()
-            .map(|r| ReviewEntry::new(EntryStatus::Recovered, &r.path, None))
+            .map(|r| ReviewEntry::new(EntryStatus::Recovered, r, None))
             .collect();
         entries.extend(unmerged.iter().map(|u| {
             let status = if self.resolved.contains(&u.path) {

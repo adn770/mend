@@ -242,7 +242,8 @@ impl Fx {
         }
         let changes: Vec<ChangedFile> = changed.iter().map(|path| modified(path)).collect();
         let mut model = ReviewModel::new();
-        model.refresh(&changes, &[], &recovered, &[]);
+        let paths: Vec<PathBuf> = recovered.iter().map(|copy| copy.path.clone()).collect();
+        model.refresh(&changes, &[], &paths, &[]);
         let look = Look {
             sides: SideNames::new("HEAD", false),
             ..Look::default()

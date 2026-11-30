@@ -140,7 +140,8 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     }
 
     let mut model = ReviewModel::new();
-    model.refresh(&entries, &[], &recovered, &[]);
+    let recovered_paths: Vec<PathBuf> = recovered.iter().map(|copy| copy.path.clone()).collect();
+    model.refresh(&entries, &[], &recovered_paths, &[]);
     let sides = SideNames::new(&base.title, staged);
     let loader = GitLoader::for_review(
         entries,
