@@ -147,7 +147,7 @@ pub fn is_too_small(width: u16, height: u16) -> bool {
 /// Draws `text` on one line centred both ways in `area`; where the free space is odd, the extra
 /// column goes to the right and the extra row below. A text wider than `area` is cut at its right
 /// edge.
-fn render_centred(text: &str, area: Rect, buf: &mut Buffer) {
+pub(crate) fn render_centred(text: &str, area: Rect, buf: &mut Buffer) {
     if area.is_empty() {
         return;
     }

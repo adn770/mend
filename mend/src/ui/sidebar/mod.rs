@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use mend_core::review::{EntryStatus, ReviewEntry, ReviewModel};
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Widget};
 
@@ -55,12 +55,7 @@ impl Widget for Sidebar<'_> {
         block.render(area, buf);
 
         let rows = self.model.rows();
-        // The model gives the selected entry, not its index; `selected()` borrows the same
-        // entry that `rows()` lists, so identity finds its row even when two rows share a path.
-        let selected = self
-            .model
-            .selected()
-            .and_then(|s| rows.iter().position(|e| std::ptr::eq(*e, s)));
+        let selected = selected_index(self.model, &rows);
         let first = first_shown(rows.len(), usize::from(inner.height), selected);
         let shown = rows.iter().enumerate().skip(first);
         for (y, (index, entry)) in (inner.y..inner.bottom()).zip(shown) {
@@ -121,6 +116,21 @@ impl Sidebar<'_> {
         };
         Style::new().add_modifier(modifier)
     }
+}
+
+/// The index among the model's rows of the file drawn at `column`, `row` of the screen, for a
+/// sidebar drawn in `area`; `None` on the border or below the last file.
+pub fn row_at(model: &ReviewModel, area: Rect, column: u16, row: u16) -> Option<usize> {
+    todo!("S046")
+}
+
+/// The index of the selected row among `rows`, the model's rows.
+fn selected_index(model: &ReviewModel, rows: &[&ReviewEntry]) -> Option<usize> {
+    // The model gives the selected entry, not its index; `selected()` borrows the same entry
+    // that `rows()` lists, so identity finds its row even when two rows share a path.
+    model
+        .selected()
+        .and_then(|s| rows.iter().position(|e| std::ptr::eq(*e, s)))
 }
 
 /// The border title: `files`, or `files /<filter>` while a filter is active (D059, D063).

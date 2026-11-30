@@ -652,12 +652,18 @@ fn set_of(color: Rgb) -> Background {
     }
 }
 
-/// Decide depth, syntax theme, diff set and styles.
-pub fn resolve(inputs: &Inputs<'_>) -> Result<Resolved, ThemeError> {
-    let config = inputs.config;
-    let depth = resolve_depth(inputs.env, config.color);
-    let themes = LazyThemeSet::from(two_face::theme::extra());
-    // Every configured name is checked on every run (AC19); only the name is looked up.
+/// Checks that every theme name of `config`, read from `config_path`, is known (D030): an
+/// unknown one is a configuration error, found before the terminal is asked anything.
+pub fn check_themes(config: &Config, config_path: &Path) -> Result<(), ThemeError> {
+    todo!("S046")
+}
+
+/// Every configured name is checked on every run (AC19); only the name is looked up.
+fn check_themes_in(
+    themes: &LazyThemeSet,
+    config: &Config,
+    config_path: &Path,
+) -> Result<(), ThemeError> {
     for theme in [
         Some(&config.theme_dark),
         Some(&config.theme_light),
@@ -666,8 +672,17 @@ pub fn resolve(inputs: &Inputs<'_>) -> Result<Resolved, ThemeError> {
     .into_iter()
     .flatten()
     {
-        find_theme(&themes, theme, inputs.config_path)?;
+        find_theme(themes, theme, config_path)?;
     }
+    Ok(())
+}
+
+/// Decide depth, syntax theme, diff set and styles.
+pub fn resolve(inputs: &Inputs<'_>) -> Result<Resolved, ThemeError> {
+    let config = inputs.config;
+    let depth = resolve_depth(inputs.env, config.color);
+    let themes = LazyThemeSet::from(two_face::theme::extra());
+    check_themes_in(&themes, config, inputs.config_path)?;
     let (syntax_theme, set) = match &config.theme {
         Some(theme) => {
             let found = find_theme(&themes, theme, inputs.config_path)?;

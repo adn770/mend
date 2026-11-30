@@ -1,0 +1,57 @@
+//! The pure steps of start-up between the command line (S036) and the screen (S045): which listed
+//! files are reviewed, the environment colour detection reads, and the look the application draws
+//! with (S046; D008, D030, D051, D053, D060). `main` runs git and opens the terminal around them.
+
+use std::path::Path;
+
+use mend_core::config::Config;
+use mend_core::git::{ChangeStatus, ChangedFile, ReviewList};
+
+use super::Capabilities;
+use super::state::{Look, SideNames};
+use crate::cli::{LeftSide, ReviewState, RightSide};
+use crate::ui::colors::{Background, Env, Inputs, Rgb, ThemeError, resolve};
+
+/// What git is asked for the two sides of a review given on the command line (D005, D007, D047).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SideRequest<'a> {
+    /// The revision of `--base`, or `None` for `HEAD`.
+    pub base: Option<&'a str>,
+    /// The left side is the merge-base of `base` and `HEAD` (`--merge-base`).
+    pub merge_base: bool,
+    /// The right side is the index (`--staged`) rather than the working tree.
+    pub staged: bool,
+}
+
+/// The request for the sides `left` and `right` of the command line.
+pub fn side_request(left: &LeftSide, right: RightSide) -> SideRequest<'_> {
+    todo!("S046")
+}
+
+/// The files of a review from git's listing: every entry, or without `--untracked` only the
+/// tracked ones, and what the review holds, counting the untracked files left out for the
+/// `no changes` hint (D008, D051).
+pub fn review_entries(list: ReviewList, untracked: bool) -> (Vec<ChangedFile>, ReviewState) {
+    todo!("S046")
+}
+
+/// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it
+/// is unset (or not Unicode).
+pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
+    todo!("S046")
+}
+
+/// The look of the run: the side names, and the colours S037 resolves from the configuration
+/// read at `config_path`, the environment and the terminal's capabilities (S045).
+pub fn look(
+    config: &Config,
+    config_path: &Path,
+    env: &Env,
+    capabilities: &Capabilities,
+    sides: SideNames,
+) -> Result<Look, ThemeError> {
+    todo!("S046")
+}
+
+#[cfg(test)]
+mod tests;

@@ -301,6 +301,22 @@ impl ReviewModel {
         self.step(-1);
     }
 
+    /// Selects the first shown row (D055).
+    pub fn select_first(&mut self) {
+        todo!("S046")
+    }
+
+    /// Selects the last shown row (D055).
+    pub fn select_last(&mut self) {
+        todo!("S046")
+    }
+
+    /// Selects the shown row at `index`, counted from 0 in list order; false when there is none.
+    /// Unlike [`ReviewModel::select_path`] it tells apart two rows of the same path.
+    pub fn select_row(&mut self, index: usize) -> bool {
+        todo!("S046")
+    }
+
     /// Moves the selection `delta` shown rows, clamped to the first and last of them (D059).
     fn step(&mut self, delta: isize) {
         let shown = self.shown_keys();

@@ -2,9 +2,15 @@
 //! (S045; D030, D036, D037, D044, D049, D058, D060, D063). The terminal commands go through a
 //! trait, so their order is tested against a fake.
 
+// `refresh_on_focus` waits for S053 and `tmux` for S054; `effective_background` is read only by
+// its tests.
+#[allow(dead_code)]
 pub mod capabilities;
+pub mod loader;
 pub mod probe;
 pub mod shutdown;
+pub mod startup;
+pub mod state;
 pub mod terminal;
 
 #[cfg(test)]
