@@ -12,7 +12,7 @@ safely, copying and recovering unsaved edits.
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S047](S047.md) | Editing: key forwarding, read-only panes, meld selection, undo steps | S005, S006, S034, S046 | todo |
+| [S047](S047.md) | Editing: key forwarding, read-only panes, meld selection, undo steps | S005, S006, S034, S046 | done |
 | [S048](S048.md) | Indentation editing | S023, S047 | todo |
 | [S050](S050.md) | Change navigation and taking changes | S028, S047, S049 | todo |
 | [S051](S051.md) | Saving, disk checks and their prompts | S018, S019, S047 | todo |
