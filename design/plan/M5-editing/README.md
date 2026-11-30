@@ -19,4 +19,4 @@ safely, copying and recovering unsaved edits.
 | [S052](S052.md) | Recovery copies: writing, offering, discarding | S020, S051 | done |
 | [S054](S054.md) | Clipboard | S047 | done |
 | [S064](S064.md) | edtui fork: display columns of a line, for callers | S008 | done |
-| [S065](S065.md) | Linked scrolling counts screen columns | S049, S064 | todo |
+| [S065](S065.md) | Linked scrolling counts screen columns | S049, S064 | done |
