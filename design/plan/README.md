@@ -63,7 +63,8 @@ each milestone's README: `todo`, `doing`, `done` (committed).
 | [M8-enhancements](M8-enhancements/README.md) | Enhancements deferred from the release | S062 |
 
 S049 (linked scrolling) belongs to M4 so that the viewer scrolls both panes from the start. S063, an
-edtui fork change found while building the pane, belongs to M4 because S039 needs it. S064 (an edtui fork change) and S065 make S049's
-shared-column check count screen columns; they belong to M5 so that M4 can close.
+edtui fork change found while building the pane, belongs to M4 because S039 needs it. S064 (an
+edtui fork change) and S065 make S049's shared-column check count screen columns; they belong to
+M5 so that M4 can close.
 
 [D062]: ../decisions/D062.md
