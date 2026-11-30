@@ -522,6 +522,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D063] | Details settled while writing the implementation stories |
 | [D064] | Changed files are listed with `git diff-index`, which never writes the index |
 | [D065] | Signals are caught with `signal-hook` |
+| [D066] | terminfo is read with the `terminfo` crate |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -588,4 +589,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D063]: decisions/D063.md
 [D064]: decisions/D064.md
 [D065]: decisions/D065.md
+[D066]: decisions/D066.md
 [edtui]: https://github.com/preiter93/edtui

@@ -64,7 +64,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D028](D028.md) | Configuration is a TOML file under `~/.config/mend` | Accepted |
 | [D029](D029.md) | The default keymap is meld | Accepted |
 | [D030](D030.md) | The colour theme follows the terminal's background | Accepted |
-| [D031](D031.md) | Keymap overrides and the remaining settings | Accepted |
+| [D031](D031.md) | Keymap overrides and the remaining settings | Accepted, amended by D066 |
 | [D032](D032.md) | Testing in three layers, with screen snapshots | Accepted |
 | [D033](D033.md) | edtui fork scope, revised after prototyping | Accepted |
 | [D034](D034.md) | git command usage, revised after prototyping | Accepted, amended by D064 |
@@ -99,3 +99,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D063](D063.md) | Details settled while writing the implementation stories | Accepted |
 | [D064](D064.md) | Changed files are listed with `git diff-index`, which never writes the index | Accepted |
 | [D065](D065.md) | Signals are caught with `signal-hook` | Accepted |
+| [D066](D066.md) | terminfo is read with the `terminfo` crate | Accepted |
