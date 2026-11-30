@@ -24,5 +24,5 @@ bands, status line, linked scrolling and quitting.
 | [S043](S043.md) | Keys overlay | S033, S037 | done |
 | [S044](S044.md) | Screen layout and the narrow-terminal rule | S038, S039, S040, S041 | done |
 | [S045](S045.md) | Terminal session: capabilities, set-up, restore on exit, signals and panics | S037 | done |
-| [S046](S046.md) | Event loop, start-up state, focus, sidebar navigation, quitting | S013, S014, S024, S036, S042, S044, S045 | todo |
+| [S046](S046.md) | Event loop, start-up state, focus, sidebar navigation, quitting | S013, S014, S024, S036, S042, S044, S045 | done |
 | [S049](S049.md) | Linked vertical and horizontal scrolling | S007, S008, S027, S046 | todo |
