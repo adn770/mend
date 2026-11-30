@@ -6,6 +6,7 @@ use edtui::{EditorMode, EditorState, Index2, RowIndex};
 use mend_core::compare::{Side, sync_line, sync_offset, sync_row};
 use mend_core::config::KeymapName;
 use mend_core::keymap::{Focus, KeyCode, KeyEvent, Modifiers, VimMode};
+use ratatui::layout::Rect;
 
 use super::App;
 use super::file::FileView;
@@ -37,7 +38,7 @@ fn other(side: Side) -> Side {
 }
 
 impl FileView {
-    fn pane(&self, side: Side) -> &EditorState {
+    pub(super) fn pane(&self, side: Side) -> &EditorState {
         match side {
             Side::Left => &self.left,
             Side::Right => &self.right,
@@ -52,7 +53,7 @@ impl FileView {
     }
 
     /// The lines of the text on `side`, as the comparison counts them.
-    fn line_count(&self, side: Side) -> usize {
+    pub(super) fn line_count(&self, side: Side) -> usize {
         match side {
             Side::Left => self.diff.left_lines,
             Side::Right => self.diff.right_lines,
@@ -72,6 +73,21 @@ impl FileView {
         if seen.map(|(seen_x, _)| seen_x) != Some(x) {
             self.follow_sideways(driving, x, other_width);
         }
+        self.linked = Some(Linked {
+            left: self.left.viewport_offset(),
+            right: self.right.viewport_offset(),
+        });
+    }
+
+    /// After a take or a put changed the right text under unchanged offsets: the `driving` pane
+    /// keeps its offsets and the other one is mapped again through the sync row, which moves it
+    /// only if line counts changed above the sync row. The right cursor stays on the replaced
+    /// lines, even when the right pane is the one that follows (D045, D046, D063).
+    pub(super) fn relink(&mut self, driving: Side, rows: usize, other_width: usize) {
+        let y = self.pane(driving).viewport_offset().1;
+        let right_cursor = self.right.cursor;
+        self.follow_vertically(driving, y.saturating_add(sync_row(rows)), rows, other_width);
+        self.right.cursor = right_cursor;
         self.linked = Some(Linked {
             left: self.left.viewport_offset(),
             right: self.right.viewport_offset(),
@@ -155,7 +171,7 @@ enum Amount {
 impl App {
     /// The pane that drives linked scrolling: the focused pane, the right one while the
     /// sidebar has the focus, as for the change counter (D045).
-    fn driving_side(&self) -> Side {
+    pub(super) fn driving_side(&self) -> Side {
         match self.focus {
             Focus::LeftPane => Side::Left,
             Focus::RightPane | Focus::Sidebar => Side::Right,
@@ -168,14 +184,10 @@ impl App {
         if is_too_small(self.size.0, self.size.1) {
             return;
         }
-        let layout = self.layout();
         let rows = self.text_rows();
         let tab_width = self.tab_width;
         let driving = self.driving_side();
-        let (driving_area, other_area) = match driving {
-            Side::Left => (layout.left, layout.right),
-            Side::Right => (layout.right, layout.left),
-        };
+        let (driving_area, other_area) = self.pane_areas(driving);
         let Some(view) = self.open_file_mut() else {
             return;
         };
@@ -183,6 +195,27 @@ impl App {
         let other_width = usize::from(text_area(other_area, &view.diff).width);
         settle(view.pane_mut(driving), text, tab_width);
         view.link(driving, rows, other_width);
+    }
+
+    /// The areas of the `driving` pane and of the other one.
+    fn pane_areas(&self, driving: Side) -> (Rect, Rect) {
+        let layout = self.layout();
+        match driving {
+            Side::Left => (layout.left, layout.right),
+            Side::Right => (layout.right, layout.left),
+        }
+    }
+
+    /// After a take or a put: the focused pane keeps its offsets and the other one is mapped
+    /// again through the sync row (D045, D063).
+    pub(super) fn relink_panes(&mut self) {
+        let rows = self.text_rows();
+        let driving = self.driving_side();
+        let (_, other_area) = self.pane_areas(driving);
+        if let Some(view) = self.open_file_mut() {
+            let other_width = usize::from(text_area(other_area, &view.diff).width);
+            view.relink(driving, rows, other_width);
+        }
     }
 
     /// Scrolls the focused pane by `amount`; the other pane follows when the screen is next

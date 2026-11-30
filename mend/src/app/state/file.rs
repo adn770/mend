@@ -1,11 +1,13 @@
 //! One file of the review once its content has arrived: both buffers, their comparison and
 //! whether the right one has unsaved edits (D017, D043, D046, D052, D061, D063).
 
+use std::ops::Range;
 use std::time::Duration;
 
 use edtui::{EditorMode, EditorState, Index2, Lines, SyntaxHighlighter};
 use mend_core::compare::{
-    LineDiff, Side, WordMarks, change_counter, diff_lines, diff_words_all, sync_row,
+    LineDiff, Navigation, Refusal, RightSide, Side, WordMarks, change_counter, diff_lines,
+    diff_words_all, next_change, previous_change, sync_row, take_change,
 };
 use mend_core::review::{
     Indent, IndentSettings, ReadOnlyReason, RediffTiming, TextDigest, detect_indent, rediff_timing,
@@ -103,12 +105,9 @@ impl FileView {
     /// (D052). Keys that leave the revision alone cost nothing; an edit hashes and measures the
     /// whole buffer, O(size) per edit.
     pub(super) fn note_edits(&mut self, now: Duration) {
-        let revision = self.right.revision();
-        if revision == self.revision {
+        if !self.note_revision() {
             return;
         }
-        self.revision = revision;
-        self.unsaved = text_digest(&self.right.lines) != self.clean_digest;
         let size = byte_len(&self.right.lines).max(self.left_text.len() as u64);
         match rediff_timing(size) {
             RediffTiming::AfterEveryEdit => {
@@ -117,6 +116,18 @@ impl FileView {
             }
             RediffTiming::After(delay) => self.rediff_due = Some(now.saturating_add(delay)),
         }
+    }
+
+    /// Records the right buffer's revision; when it has changed the buffer is unsaved unless its
+    /// text hashes as the text last read or saved (D017, D063). Says whether it changed.
+    fn note_revision(&mut self) -> bool {
+        let revision = self.right.revision();
+        if revision == self.revision {
+            return false;
+        }
+        self.revision = revision;
+        self.unsaved = text_digest(&self.right.lines) != self.clean_digest;
+        true
     }
 
     /// Recomputes a delayed comparison once its time has come at `now` (D052).
@@ -149,6 +160,55 @@ impl FileView {
         self.linked = None;
     }
 
+    /// `next-change` (`forward`) or `previous-change` in the pane on `side`, `rows` high: its
+    /// cursor goes to the change's first line, or to the row above a gap, scrolled onto the sync
+    /// row unless an end of the file clamps the pane; the other pane follows when the panes are
+    /// next linked (D045, D046).
+    pub(super) fn move_to_change(&mut self, side: Side, forward: bool, rows: usize) -> Navigation {
+        let row = self.pane(side).cursor.row;
+        let navigation = if forward {
+            next_change(&self.diff, side, row, self.current)
+        } else {
+            previous_change(&self.diff, side, row, self.current)
+        };
+        if let Navigation::Moved { line, change } = navigation {
+            self.current = Some(change);
+            let last_offset = self.line_count(side).saturating_sub(rows);
+            let offset = line.saturating_sub(sync_row(rows)).min(last_offset);
+            let state = self.pane_mut(side);
+            let (x, _) = state.viewport_offset();
+            state.set_viewport_offset(x, offset);
+            state.cursor = Index2::new(line, 0);
+        }
+        navigation
+    }
+
+    /// `take-change` or `put-change` from the pane on `side`: replaces the right lines of the
+    /// change under its cursor with the left ones as one undo step, the right cursor on the first
+    /// replaced line or the row above, and compares again at once (D046, D063).
+    pub(super) fn take_change(&mut self, side: Side, right: RightSide) -> Result<(), Refusal> {
+        if self.rediff_due.take().is_some() {
+            // A large buffer's delayed comparison must match the text being replaced (D052).
+            self.rediff();
+        }
+        let left: Vec<&str> = text_lines(&self.left_text).collect();
+        let row = self.pane(side).cursor.row;
+        let replacement = take_change(&self.diff, side, row, self.current, &left, right)?;
+        self.right.capture();
+        // A selection or visual range named lines that are being replaced (D046).
+        self.take_selection(Side::Right);
+        if self.right.mode == EditorMode::Visual {
+            self.right.mode = EditorMode::Normal;
+        }
+        replace_rows(&mut self.right.lines, replacement.range, &replacement.lines);
+        self.right.cursor = Index2::new(replacement.cursor, 0);
+        // The change list is new, so the change last navigated to no longer names one.
+        self.current = None;
+        self.note_revision();
+        self.rediff();
+        Ok(())
+    }
+
     /// The change counter of the pane on `side`, from its cursor (D046).
     pub(super) fn counter(&self, side: Side) -> (Option<usize>, usize) {
         let state = match side {
@@ -158,6 +218,29 @@ impl FileView {
         let counter = change_counter(&self.diff, side, state.cursor.row, self.current);
         (counter.current, counter.total)
     }
+}
+
+/// Replaces the rows `range` of `lines`, clamped to the rows there are, with `new`, keeping the
+/// rows after them.
+fn replace_rows(lines: &mut Lines, range: Range<usize>, new: &[String]) {
+    let start = range.start.min(lines.len());
+    let end = range.end.clamp(start, lines.len());
+    let mut tail = lines.extract_rows(start..);
+    // The first `end - start` rows of the tail are the replaced ones, dropped here.
+    drop(tail.extract_rows(..end - start));
+    let rows: Vec<Vec<char>> = new.iter().map(|line| line.chars().collect()).collect();
+    lines.append(&mut Lines::new(rows));
+    lines.append(&mut tail);
+}
+
+/// The lines of `text` as the comparison counts them: split at `\n` only, a final newline ending
+/// the last line, none in an empty text (D026, D043).
+fn text_lines(text: &str) -> impl Iterator<Item = &str> {
+    let body = text.strip_suffix('\n').unwrap_or(text);
+    (!text.is_empty())
+        .then(|| body.split('\n'))
+        .into_iter()
+        .flatten()
 }
 
 /// The digest of the text of `lines` (D063). It reads the whole buffer, so it is taken only when

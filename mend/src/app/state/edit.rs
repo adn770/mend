@@ -376,7 +376,7 @@ impl FileView {
     }
 
     /// Drops the meld selection of the pane on `side`, giving the carets it ran between, if any.
-    fn take_selection(&mut self, side: Side) -> Option<(Index2, Index2)> {
+    pub(super) fn take_selection(&mut self, side: Side) -> Option<(Index2, Index2)> {
         let anchor = self.anchors.side_mut(side).take();
         let state = self.pane_mut(side);
         state.selection = None;
@@ -394,7 +394,7 @@ impl FileView {
 impl App {
     /// Whether the pane on `side` may be edited: only the right one, not under `--staged`
     /// (D006), and only for a file that is valid UTF-8 with one line-ending style (D043).
-    fn editable(&self, side: Side) -> bool {
+    pub(super) fn editable(&self, side: Side) -> bool {
         side == Side::Right
             && !self.staged
             && self
@@ -403,7 +403,7 @@ impl App {
     }
 
     /// The pane that has the focus, `None` while the sidebar has it.
-    fn focused_side(&self) -> Option<Side> {
+    pub(super) fn focused_side(&self) -> Option<Side> {
         match self.focus {
             Focus::LeftPane => Some(Side::Left),
             Focus::RightPane => Some(Side::Right),
