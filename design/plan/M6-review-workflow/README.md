@@ -13,7 +13,7 @@ The rest of the review workflow: refresh, search, conflicts, restoring deleted f
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S053](S053.md) | Refresh and refresh on focus regained | S013, S019, S021, S051 | todo |
+| [S053](S053.md) | Refresh and refresh on focus regained | S013, S019, S021, S051 | done |
 | [S055](S055.md) | Search and the sidebar filter | S010, S047 | todo |
 | [S056](S056.md) | Conflict resolution | S015, S030, S042, S050, S051 | todo |
 | [S057](S057.md) | Restoring deleted files | S016, S053 | todo |
