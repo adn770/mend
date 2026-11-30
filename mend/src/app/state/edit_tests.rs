@@ -338,7 +338,10 @@ fn ac1_vim_a_sequence_bound_to_a_mend_action_is_not_forwarded() {
     e.keys("d d");
     assert_eq!(e.right_text(), "second line here\nthird");
     // `d o` is mend's take-change: handled by mend, so edtui sees neither the `d` nor the `o`
-    // (an `o` would open a line and enter insert mode).
+    // (an `o` would open a line and enter insert mode). The cursor first goes to `third`, a line
+    // outside any change, so that taking (S050) has nothing to take and the text stays as it is.
+    e.keys("j");
+    assert_eq!(e.right_cursor().0, 1);
     e.keys("d o");
     assert_eq!(e.right_text(), "second line here\nthird");
     assert_eq!(e.right_mode(), EditorMode::Normal);

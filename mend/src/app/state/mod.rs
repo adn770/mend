@@ -3,6 +3,7 @@
 //! D051, D055, D061, D063). Tests drive [`App`] with events and read its state and its rendered
 //! screen.
 
+mod change;
 mod draw;
 mod edit;
 mod file;
@@ -40,6 +41,8 @@ use crate::ui::summary::is_too_small;
 use edit::Editing;
 use file::FileView;
 
+#[cfg(test)]
+mod change_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
@@ -523,6 +526,9 @@ impl App {
             Action::GoToLine => self.go_to_line_prompt = Some(String::new()),
             Action::Undo => self.undo_redo(false),
             Action::Redo => self.undo_redo(true),
+            Action::NextChange => self.step_change(true),
+            Action::PreviousChange => self.step_change(false),
+            Action::TakeChange | Action::PutChange => self.take_or_put(),
             _ => {}
         }
     }
