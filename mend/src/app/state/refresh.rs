@@ -19,6 +19,7 @@ impl App {
         let Refreshed {
             listing: relisted,
             base_moved,
+            held: _,
         } = match self.loader.relist() {
             Ok(refreshed) => refreshed,
             Err(error) => {

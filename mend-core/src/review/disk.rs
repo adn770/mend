@@ -169,6 +169,12 @@ impl DiskFile {
         })
     }
 
+    /// The record of the file at `path`, which belongs to no working tree and did not exist when
+    /// mend looked (S059 AC18).
+    pub fn absent(_path: &Path) -> DiskFile {
+        todo!("S059")
+    }
+
     /// Records that mend wrote `bytes` to the file: its stamp is taken now.
     pub fn record_write(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.stamp = stamp_of(&fs::metadata(self.full_path())?)?;

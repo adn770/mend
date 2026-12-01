@@ -167,6 +167,7 @@ impl Loader for FakeLoader {
                 unmerged: world.unmerged.clone(),
             },
             base_moved,
+            held: None,
         })
     }
 }

@@ -12,6 +12,7 @@ mod filter;
 mod hints;
 mod indent;
 mod mouse;
+mod no_index;
 mod recovery;
 mod refresh;
 mod restore;
@@ -49,6 +50,8 @@ use crate::ui::status::{Message, StatusState};
 use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
+#[allow(unused_imports)]
+pub use no_index::NoIndexRun;
 use recovery::Recovery;
 pub use recovery::RecoveryCopies;
 use save::{Disk, DiskPrompts};
@@ -62,6 +65,8 @@ mod conflict_tests;
 mod edit_tests;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod no_index_tests;
 #[cfg(test)]
 mod recovery_tests;
 #[cfg(test)]

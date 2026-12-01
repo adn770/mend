@@ -2,6 +2,7 @@
 //! files are reviewed, the environment colour detection reads, and the look the application draws
 //! with (S046; D008, D030, D051, D053, D060). `main` runs git and opens the terminal around them.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use mend_core::config::Config;
@@ -9,6 +10,8 @@ use mend_core::git::{
     ChangeStatus, ChangedFile, GitError, GitRunner, ReviewList, list_changes, list_unmerged,
     resolve_base,
 };
+
+use mend_core::review::{NoIndexEntry, NoIndexReview, RecoveryStore};
 
 use super::Capabilities;
 use super::loader::{RelistFn, Relisted};
@@ -108,6 +111,31 @@ pub fn relist_fn(
     })
 }
 
+/// The sidebar row of the `--no-index` `entry`, as the review model takes it (S059; D048).
+#[allow(dead_code)]
+pub fn changed_file(_entry: &NoIndexEntry) -> ChangedFile {
+    todo!("S059")
+}
+
+/// The recovery store of a `--no-index` run under `state_root`, named from the right side `new`
+/// (S059 AC16; D044, D048).
+#[allow(dead_code)]
+pub fn no_index_store(_state_root: &Path, _cwd: &Path, _new: &Path) -> RecoveryStore {
+    todo!("S059")
+}
+
+/// What a `--no-index` review turned out to hold (S059 AC18; D044, D048, D051, D063).
+#[allow(dead_code)]
+pub fn no_index_review_state(_review: &NoIndexReview, _recovery_copies: bool) -> ReviewState {
+    todo!("S059")
+}
+
+/// The system temporary folder, where a `--no-index` right file is a temporary copy (D048).
+#[allow(dead_code)]
+pub fn temp_folder(_tmpdir: Option<OsString>) -> PathBuf {
+    todo!("S059")
+}
+
 /// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it
 /// is unset (or not Unicode).
 pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
@@ -152,6 +180,8 @@ pub fn look(
     })
 }
 
+#[cfg(test)]
+mod no_index_tests;
 #[cfg(test)]
 mod reread_tests;
 #[cfg(test)]

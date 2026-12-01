@@ -168,6 +168,7 @@ impl Loader for FakeLoader {
         Ok(Refreshed {
             listing,
             base_moved: false,
+            held: None,
         })
     }
 }

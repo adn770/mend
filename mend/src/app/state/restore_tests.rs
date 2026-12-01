@@ -98,6 +98,7 @@ impl Loader for FakeLoader {
                 unmerged: Vec::new(),
             },
             base_moved: false,
+            held: None,
         })
     }
 

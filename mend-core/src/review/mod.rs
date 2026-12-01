@@ -31,7 +31,10 @@ pub use kind::{
 };
 pub use load::{EntryContent, LoadError, ReviewSides, load_entry};
 pub use model::{EntryStatus, ReviewEntry, ReviewModel};
-pub use no_index::{NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, load_no_index};
+pub use no_index::{
+    NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, NoIndexRight, load_no_index,
+    read_no_index_right, reload_no_index,
+};
 pub use recovery::{
     RecoveredFile, RecoveryError, RecoveryListing, RecoveryStore, UnreadableCopy,
     recovered_message, recovery_dir_name, recovery_root,

@@ -20,6 +20,11 @@ use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, Revi
 
 use crate::ui::summary::{Notice, Summary};
 
+mod no_index;
+
+#[allow(unused_imports)]
+pub use no_index::{NoIndexEntries, NoIndexLoader, NoIndexPaths};
+
 /// The text of both sides of a file once read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loaded {
@@ -123,14 +128,26 @@ pub struct Relisted {
     pub unmerged: Vec<UnmergedFile>,
 }
 
-/// What a loader answers to a refresh: the review listed again, and whether the left side now
-/// resolves to another commit than the one files were read against until then (D047).
+/// What a loader answers to a refresh: the review listed again, whether the left side now
+/// resolves to another commit than the one files were read against until then (D047), and for a
+/// review whose sides the loader holds, what changed in them (S059 AC15).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refreshed {
     /// The review as git lists it now.
     pub listing: Relisted,
     /// The left side moved, so the files already read have another left text.
     pub base_moved: bool,
+    /// The sides held by the loader, as a `--no-index` review's are; `None` for a git review.
+    pub held: Option<HeldRefresh>,
+}
+
+/// What a refresh read again of a review whose both sides the loader holds (S059 AC15; D048).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldRefresh {
+    /// The review's entries as read now.
+    pub entries: NoIndexEntries,
+    /// The files whose right side changed.
+    pub right_changed: Vec<PathBuf>,
 }
 
 /// What a loader that cannot list the review again answers to a refresh.
@@ -457,6 +474,7 @@ impl Loader for GitLoader {
         Ok(Refreshed {
             listing,
             base_moved,
+            held: None,
         })
     }
 

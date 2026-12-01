@@ -169,6 +169,35 @@ pub fn load_no_index(
     }
 }
 
+/// The right side of a `--no-index` review at one path: what it shows and where saving writes, if
+/// anywhere (S059 AC18; D048, D063).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoIndexRight {
+    /// The bytes shown.
+    pub bytes: Vec<u8>,
+    /// The file saving writes; `None` when the side is read-only.
+    pub editable_path: Option<PathBuf>,
+    /// The reason for a read-only side, when it is one of the notes.
+    pub note: Option<NoIndexNote>,
+    /// Nothing was at the path when it was read.
+    pub missing: bool,
+}
+
+/// Reads the right-hand file at `path` as a `--no-index` review reads its right files (S059 AC18).
+pub fn read_no_index_right(_path: &Path, _temp_dir: &Path) -> Result<NoIndexRight, NoIndexError> {
+    todo!("S059")
+}
+
+/// Loads the review of `left` against `right` again, for a refresh (S059 AC15).
+pub fn reload_no_index(
+    _left: &Path,
+    _right: &Path,
+    _temp_dir: &Path,
+    _previous: Option<&NoIndexEntry>,
+) -> Result<NoIndexReview, NoIndexError> {
+    todo!("S059")
+}
+
 /// The path git passes for the missing side of an added or deleted file (D048).
 const DEV_NULL: &str = "/dev/null";
 
