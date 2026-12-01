@@ -473,6 +473,13 @@ impl Loader for GitLoader {
         if !sides.staged && sides.root.join(path).symlink_metadata().is_ok() {
             return Err(RestoreError::NotDeleted.to_string());
         }
+        // Git would replace a part of the path that is no longer a folder, or write through a
+        // symlink, so a restore under one is refused and nothing is touched (D041, Q232).
+        if !sides.staged
+            && let Some(part) = not_a_folder(&sides.root, path)
+        {
+            return Err(format!("{} is not a folder", part.display()));
+        }
         restore_deleted(
             &relister.runner,
             &sides.root,
@@ -482,6 +489,23 @@ impl Loader for GitLoader {
         )
         .map_err(|error| error.to_string())
     }
+}
+
+/// The first part of the path above `path` that exists under `root` but is not a folder, a symlink
+/// included since it is not followed, as a path relative to `root`.
+fn not_a_folder(root: &Path, path: &Path) -> Option<PathBuf> {
+    path.ancestors()
+        .skip(1)
+        .filter(|part| !part.as_os_str().is_empty())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .find(|part| {
+            root.join(part)
+                .symlink_metadata()
+                .is_ok_and(|meta| !meta.is_dir())
+        })
+        .map(Path::to_path_buf)
 }
 
 /// The value behind `mutex`; a worker that panicked holding it left it whole, since it only
