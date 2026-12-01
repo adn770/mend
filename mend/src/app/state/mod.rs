@@ -88,6 +88,8 @@ mod search_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod undo_limits_tests;
+#[cfg(test)]
 mod wiring_tests;
 
 /// Which of a file's rows a buffer belongs to: its review row, or its recovery row (`!`), which
