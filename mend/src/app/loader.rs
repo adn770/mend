@@ -321,8 +321,14 @@ fn by_path(unmerged: Vec<UnmergedFile>) -> HashMap<PathBuf, UnmergedFile> {
 /// Reads the versions of the unmerged `file` in working-tree form, with the labels of the
 /// operation in progress; what git fails to read does not fail the file (D042, D063).
 fn read_versions(runner: &GitRunner, file: &UnmergedFile) -> ConflictVersions {
-    let _ = (runner, file);
-    todo!("S056")
+    versions_from(
+        &file.versions(),
+        |side| {
+            let bytes = read_conflict_version(runner, file, side)?;
+            Ok(decode(&bytes).text)
+        },
+        || conflict_labels(runner),
+    )
 }
 
 /// The versions of an unmerged file whose `existing` sides are each read by `read`, with the
@@ -334,8 +340,30 @@ fn versions_from(
     mut read: impl FnMut(ConflictSide) -> Result<String, GitError>,
     labels: impl FnOnce() -> Result<ConflictLabels, GitError>,
 ) -> ConflictVersions {
-    let _ = (existing, &mut read, labels);
-    todo!("S056")
+    let mut unreadable = Vec::new();
+    let mut text = |side: ConflictSide| {
+        if !existing.contains(&side) {
+            return None;
+        }
+        read(side)
+            .map_err(|err| unreadable.push((side, err.to_string())))
+            .ok()
+    };
+    let ours = text(ConflictSide::Ours);
+    let theirs = text(ConflictSide::Theirs);
+    let ancestor = text(ConflictSide::Ancestor);
+    let labels = labels().unwrap_or_else(|_| ConflictLabels {
+        ours: "ours".to_string(),
+        theirs: "theirs".to_string(),
+        ancestor: "ancestor".to_string(),
+    });
+    ConflictVersions {
+        ours,
+        theirs,
+        ancestor,
+        unreadable,
+        labels,
+    }
 }
 
 impl Loader for GitLoader {
@@ -377,8 +405,10 @@ impl Loader for GitLoader {
     }
 
     fn conflict_versions(&mut self, path: &Path) -> Option<ConflictVersions> {
-        let _ = path;
-        todo!("S056")
+        if self.staged() {
+            return None;
+        }
+        lock(&self.conflicts).versions.get(path).cloned()
     }
 
     fn relist(&mut self) -> Result<Refreshed, String> {

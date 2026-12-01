@@ -39,6 +39,7 @@ impl App {
         let recovered = self.offered_paths();
         self.model
             .refresh(&relisted.entries, &relisted.unmerged, &recovered, &unsaved);
+        self.forget_resolved_conflicts();
         self.show_after_refresh();
     }
 

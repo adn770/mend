@@ -11,7 +11,7 @@ use ratatui::widgets::{Clear, Widget};
 
 use super::{App, FileKey, Placeholder, SideNames};
 use crate::ui::gutter::Gutter;
-use crate::ui::pane::{Pane, PaneTitle, TitleHead, TitleNotes};
+use crate::ui::pane::{ConflictTint, Pane, PaneTitle, TitleHead, TitleNotes};
 use crate::ui::screen::{Placement, Screen, ScreenLayout};
 use crate::ui::sidebar::Sidebar;
 use crate::ui::status::{Bar, Counted, Position, StatusLine};
@@ -80,8 +80,10 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         path.as_deref().unwrap_or(""),
         view.unsaved,
     );
-    // A recovery row compares the recovered copy, titled by its time, with the file (D063).
-    let left_title = recovered.unwrap_or(left_title);
+    // A recovery row compares the recovered copy, titled by its time, with the file (D063); an
+    // unmerged file's left pane is titled by the version it shows (D042).
+    let version_title = view.conflict.as_ref().map(|conflict| conflict.title());
+    let left_title = recovered.or(version_title).unwrap_or(left_title);
     let gutter = Gutter {
         changes: &view.diff.changes,
         left_offset: view.left.viewport_offset().1,
@@ -119,6 +121,20 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
     };
     let prompt_open = screen.status.bar.is_some();
     screen.render(area, buf);
+    let layout = ScreenLayout::compute(area, placement, app.gutter_width);
+    // A floating sidebar is drawn over the panes (D063).
+    let floating = layout.sidebar.filter(|_| placement == Placement::Floating);
+    if !view.blocks.is_empty() {
+        ConflictTint {
+            diff: &view.diff,
+            words: &view.words,
+            blocks: &view.blocks,
+            styles: &app.styles,
+            offset: view.right.viewport_offset().1,
+            covered: floating,
+        }
+        .render(layout.right, buf);
+    }
 
     // The terminal cursor shows the focused pane's cursor, unless the status line has a prompt
     // with its own cursor or a floating sidebar covers the cell (D063).
@@ -127,9 +143,6 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         Focus::RightPane => Some(&view.right),
         Focus::Sidebar => None,
     };
-    let floating = (placement == Placement::Floating)
-        .then(|| ScreenLayout::compute(area, placement, app.gutter_width).sidebar)
-        .flatten();
     let cursor = focused
         .filter(|_| !prompt_open)
         .and_then(|state| state.cursor_screen_position())
@@ -255,13 +268,19 @@ impl App {
             Focus::LeftPane => Side::Left,
             Focus::RightPane | Focus::Sidebar => Side::Right,
         };
-        let (current, total) = self
-            .open_file()
-            .map_or((None, 0), |view| view.counter(side));
+        // An unmerged file counts its conflict blocks instead of its changes (D061).
+        let (counted, (current, total)) = match self.conflict_position() {
+            Some(counter) => (Counted::Conflicts, counter),
+            None => (
+                Counted::Changes,
+                self.open_file()
+                    .map_or((None, 0), |view| view.counter(side)),
+            ),
+        };
         Position {
             file,
             files: rows.len(),
-            counted: Counted::Changes,
+            counted,
             current,
             total,
         }

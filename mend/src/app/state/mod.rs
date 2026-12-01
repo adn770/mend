@@ -46,6 +46,7 @@ use crate::ui::screen::{Placement, ScreenLayout, SidebarState};
 use crate::ui::sidebar;
 use crate::ui::status::{Message, StatusState};
 use crate::ui::summary::is_too_small;
+use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
 use recovery::Recovery;
@@ -384,8 +385,8 @@ impl App {
             let key = FileKey::review(loaded.path.clone());
             if let Some(view) = self.files.get_mut(&key) {
                 // A kept right buffer is never replaced (D017); the left side is, once it moved
-                // (D047).
-                if self.left_rereads.remove(&loaded.path) {
+                // (D047), unless it shows a version of an unmerged file, which no base changes.
+                if self.left_rereads.remove(&loaded.path) && view.conflict.is_none() {
                     view.reload_left(loaded.left, self.clipboard.as_ref());
                     self.buffers_replaced(&key);
                 }
@@ -407,9 +408,33 @@ impl App {
     /// file is on disk.
     fn insert_view(&mut self, key: FileKey, mut loaded: Loaded) {
         self.record_on_disk(&key, &mut loaded);
+        // The left pane of an unmerged file shows one of its versions, ours first (D042).
+        let conflict = if key.recovered {
+            None
+        } else {
+            self.loader
+                .conflict_versions(&key.path)
+                .map(ConflictView::new)
+        };
+        if let Some(conflict) = &conflict {
+            loaded.left = conflict.left_text();
+        }
+        // A version git failed to read is reported as it comes on screen (D063).
+        let read_error = conflict
+            .as_ref()
+            .and_then(ConflictView::read_error)
+            .filter(|_| self.open.as_ref() == Some(&key));
+        if let Some(message) = read_error {
+            self.status.show(message);
+        }
+        let markers = conflict.is_some() || self.is_unmerged(&key.path);
         let highlighter = self.highlighter(&loaded);
         let modeless = self.keymap == KeymapName::Meld;
         let mut view = FileView::new(loaded, highlighter, modeless, &self.indent);
+        view.conflict = conflict;
+        if markers {
+            view.recognise_markers();
+        }
         if let Some(clipboard) = &self.clipboard {
             view.share_clipboard(clipboard);
         }
@@ -691,6 +716,10 @@ impl App {
             Action::SaveAll => {
                 self.save_all();
             }
+            Action::NextConflict => self.step_conflict(true),
+            Action::PreviousConflict => self.step_conflict(false),
+            Action::TakeBoth => self.take_both(),
+            Action::CycleConflictSide => self.cycle_conflict_side(),
             Action::DiscardRecovery => self.discard_recovery(),
             Action::Refresh => self.refresh(),
             _ => {}

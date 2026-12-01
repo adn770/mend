@@ -9,15 +9,17 @@ use std::sync::{Arc, LazyLock};
 use edtui::syntect::highlighting::{Color as SyntectColor, ThemeSet};
 use edtui::syntect::parsing::{SyntaxReference, SyntaxSet};
 use edtui::{EditorState, EditorTheme, EditorView, Highlight, Index2, SyntaxHighlighter};
-use mend_core::compare::{Change as DiffChange, ChangeKind, LineDiff, Side, WordMarks};
+use mend_core::compare::{
+    Change as DiffChange, ChangeKind, ConflictBlock, LineDiff, Side, WordMarks,
+};
 use mend_core::git::NO_COMMITS_TITLE;
 use mend_core::review::{Indent, ModeChange};
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Clear, Widget};
 
-use super::colors::{Change, Depth, Rgb, Styles, rgb_to_256};
+use super::colors::{Change, Depth, Rgb, Section, Styles, rgb_to_256};
 
 /// One pane: the buffer it shows and everything its drawing needs.
 pub struct Pane<'a> {
@@ -253,6 +255,84 @@ impl<'a> Rows<'a> {
                 Style::default(),
             );
         }
+    }
+}
+
+/// The conflict colours of the right pane of an unmerged file, drawn over the pane once it has
+/// been drawn: each line of a block's ours, ancestor or theirs section takes its section's
+/// background where the row shows its line colour, so the syntax colours, the changed words,
+/// search matches and the selection stay visible (D033, D042). Marker lines keep their colours.
+///
+/// It is a pass of its own rather than part of [`Pane`]'s row styling so that the pane, drawn
+/// for every comparison, carries nothing of conflicts. The price is a coupling: it recognises
+/// the cells to tint by the background [`Pane`] paints across each row from the same line
+/// style, which edtui leaves on cells whose text sets no background of its own; and since it
+/// runs after the whole screen is drawn, it must leave alone what is drawn over the pane, such
+/// as a floating sidebar.
+pub struct ConflictTint<'a> {
+    /// The line diff the pane was drawn with.
+    pub diff: &'a LineDiff,
+    /// The changed words of each change of `diff`.
+    pub words: &'a [WordMarks],
+    /// The conflict blocks of the right text, in file order.
+    pub blocks: &'a [ConflictBlock],
+    /// The colours of the diff and of the conflict sections.
+    pub styles: &'a Styles,
+    /// The first line the pane shows.
+    pub offset: usize,
+    /// An area drawn over the pane, such as a floating sidebar, which is left alone.
+    pub covered: Option<Rect>,
+}
+
+impl Widget for ConflictTint<'_> {
+    /// Tints the pane drawn over `area`, border included.
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let inner = Block::bordered().inner(area);
+        let rows = Rows {
+            diff: self.diff,
+            words: self.words,
+            side: Side::Right,
+            styles: self.styles,
+        };
+        for (y, line) in (inner.y..inner.bottom()).zip(self.offset..self.diff.right_lines) {
+            let Some(tint) =
+                section_of(self.blocks, line).and_then(|section| self.styles.conflict(section).bg)
+            else {
+                continue;
+            };
+            let base = rows.line_style(line).bg.unwrap_or(Color::Reset);
+            for x in inner.x..inner.right() {
+                let position = Position::new(x, y);
+                if self
+                    .covered
+                    .is_some_and(|covered| covered.contains(position))
+                {
+                    continue;
+                }
+                if let Some(cell) = buf.cell_mut(position)
+                    && cell.bg == base
+                {
+                    cell.set_bg(tint);
+                }
+            }
+        }
+    }
+}
+
+/// The section of a block holding `line`: `None` outside every block and on a marker line.
+fn section_of(blocks: &[ConflictBlock], line: usize) -> Option<Section> {
+    let index = blocks.partition_point(|block| block.range.end <= line);
+    let block = blocks
+        .get(index)
+        .filter(|block| block.range.contains(&line))?;
+    if block.ours.contains(&line) {
+        Some(Section::Ours)
+    } else if block.ancestor.as_ref().is_some_and(|a| a.contains(&line)) {
+        Some(Section::Ancestor)
+    } else if block.theirs.contains(&line) {
+        Some(Section::Theirs)
+    } else {
+        None
     }
 }
 

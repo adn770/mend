@@ -1,6 +1,6 @@
 //! The terminal user interface: colours and, later, the widgets (D027).
 
-// The conflict colours wait for S056; `ThemeError`'s parts and `Resolved::set` are read by tests.
+// `ThemeError`'s parts and `Resolved::set` are read by tests.
 #[allow(dead_code)]
 pub mod colors;
 pub mod gutter;
@@ -11,8 +11,6 @@ pub mod keys;
 pub mod pane;
 pub mod screen;
 pub mod sidebar;
-// Conflicts (S056) come later.
-#[allow(dead_code)]
 pub mod status;
 // The `no changes` notice is shown when a refresh empties the list (S053).
 #[allow(dead_code)]

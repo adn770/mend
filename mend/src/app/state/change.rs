@@ -5,6 +5,7 @@
 use mend_core::compare::{Navigation, RightSide, Side, Stay};
 use mend_core::review::EntryStatus;
 
+use super::conflict::BlockTake;
 use super::{App, FileKey};
 use crate::ui::status::Message;
 
@@ -38,11 +39,15 @@ impl App {
         let Some(side) = self.focused_side() else {
             return;
         };
-        let right = if self.editable(Side::Right) && !self.open_deleted() {
+        let right = if self.right_writable() {
             RightSide::Editable
         } else {
             RightSide::ReadOnly
         };
+        // Inside a conflict block `take-change` takes the whole block (D042).
+        if side == Side::Right && self.take_conflict(right) == BlockTake::Handled {
+            return;
+        }
         let Some(view) = self.open_file_mut() else {
             return;
         };
@@ -56,7 +61,7 @@ impl App {
 
     /// Whether the open file is deleted, so its right pane is empty and cannot be written to
     /// (D046).
-    fn open_deleted(&self) -> bool {
+    pub(super) fn open_deleted(&self) -> bool {
         let Some(open) = self.open.as_ref() else {
             return false;
         };

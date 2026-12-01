@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use edtui::{EditorMode, EditorState, Index2, Lines, SyntaxHighlighter};
 use mend_core::compare::{
-    LineDiff, Navigation, Refusal, RightSide, Side, WordMarks, change_counter, diff_lines,
-    diff_words_all, next_change, previous_change, sync_row, take_change,
+    ConflictBlock, LineDiff, Navigation, Refusal, Replacement, RightSide, Side, WordMarks,
+    change_counter, diff_lines, diff_words_all, find_conflicts, next_change, previous_change,
+    sync_row, take_change,
 };
 use mend_core::review::{
     Indent, IndentSettings, ReadOnlyReason, RediffTiming, TextDigest, detect_indent, rediff_timing,
@@ -15,6 +16,7 @@ use mend_core::review::{
 };
 
 use super::Loaded;
+use super::conflict::ConflictView;
 use super::edit::{Anchors, clamp_column};
 use super::scroll::Linked;
 use crate::app::clipboard::Clipboard;
@@ -53,6 +55,14 @@ pub(super) struct FileView {
     pub(super) linked: Option<Linked>,
     /// The indentation editing follows, detected when the file opened (D057, D063).
     pub(super) indent: Indent,
+    /// The right buffer is an unmerged file, whose conflict blocks are found (D042, D061).
+    pub(super) markers: bool,
+    /// The conflict blocks of the right buffer, found again with each edit; empty unless
+    /// `markers` (D042).
+    pub(super) blocks: Vec<ConflictBlock>,
+    /// The versions of an unmerged file the left pane cycles through; `None` for any other row,
+    /// a recovery row of an unmerged file included (D042, D061).
+    pub(super) conflict: Option<ConflictView>,
 }
 
 impl FileView {
@@ -89,9 +99,19 @@ impl FileView {
             highlighter,
             linked: None,
             indent,
+            markers: false,
+            blocks: Vec::new(),
+            conflict: None,
         };
         view.rediff();
         view
+    }
+
+    /// Marks the right buffer as an unmerged file, so that its conflict blocks are found and
+    /// kept up to date (D042, D061).
+    pub(super) fn recognise_markers(&mut self) {
+        self.markers = true;
+        self.blocks = find_conflicts(&self.right.lines.to_string());
     }
 
     /// Gives both panes `clipboard`, the one every pane shares (D049).
@@ -105,13 +125,30 @@ impl FileView {
         let right = self.right.lines.to_string();
         self.diff = diff_lines(&self.left_text, &right);
         self.words = diff_words_all(&self.left_text, &right, &self.diff.changes);
+        if self.markers {
+            self.blocks = find_conflicts(&right);
+        }
+    }
+
+    /// Compares again at once when a large buffer's delayed comparison is pending, so that what
+    /// an action reads matches the text it changes (D052).
+    pub(super) fn rediff_now(&mut self) {
+        if self.rediff_due.take().is_some() {
+            self.rediff();
+        }
+    }
+
+    /// The left side's text.
+    pub(super) fn left_text(&self) -> &str {
+        &self.left_text
     }
 
     /// Takes the right buffer's edits into account once its revision has changed: the buffer is
     /// unsaved unless its text hashes as the text last read or saved (D017, D063), and the
     /// comparison is recomputed at once for a file of up to 1 MB, else 100 ms after `now`
-    /// (D052). Keys that leave the revision alone cost nothing; an edit hashes and measures the
-    /// whole buffer, O(size) per edit.
+    /// (D052); the conflict blocks of an unmerged file are found again at once either way. Keys
+    /// that leave the revision alone cost nothing; an edit hashes, measures and, in an unmerged
+    /// file, scans the whole buffer, O(size) per edit.
     pub(super) fn note_edits(&mut self, now: Duration) {
         if !self.note_revision() {
             return;
@@ -122,7 +159,14 @@ impl FileView {
                 self.rediff_due = None;
                 self.rediff();
             }
-            RediffTiming::After(delay) => self.rediff_due = Some(now.saturating_add(delay)),
+            RediffTiming::After(delay) => {
+                self.rediff_due = Some(now.saturating_add(delay));
+                if self.markers {
+                    // The conflict counter reads the blocks of the text as edited while the
+                    // comparison waits (D052, D063).
+                    self.blocks = find_conflicts(&self.right.lines.to_string());
+                }
+            }
         }
     }
 
@@ -229,27 +273,38 @@ impl FileView {
         };
         if let Navigation::Moved { line, change } = navigation {
             self.current = Some(change);
-            let last_offset = self.line_count(side).saturating_sub(rows);
-            let offset = line.saturating_sub(sync_row(rows)).min(last_offset);
-            let state = self.pane_mut(side);
-            let (x, _) = state.viewport_offset();
-            state.set_viewport_offset(x, offset);
-            state.cursor = Index2::new(line, 0);
+            self.go_to_row(side, line, rows);
         }
         navigation
+    }
+
+    /// Puts the cursor of the pane on `side`, `rows` high, on `line`, scrolled onto the sync row
+    /// unless an end of the file clamps the pane; the other pane follows when the panes are next
+    /// linked (D045, D046).
+    pub(super) fn go_to_row(&mut self, side: Side, line: usize, rows: usize) {
+        let last_offset = self.line_count(side).saturating_sub(rows);
+        let offset = line.saturating_sub(sync_row(rows)).min(last_offset);
+        let state = self.pane_mut(side);
+        let (x, _) = state.viewport_offset();
+        state.set_viewport_offset(x, offset);
+        state.cursor = Index2::new(line, 0);
     }
 
     /// `take-change` or `put-change` from the pane on `side`: replaces the right lines of the
     /// change under its cursor with the left ones as one undo step, the right cursor on the first
     /// replaced line or the row above, and compares again at once (D046, D063).
     pub(super) fn take_change(&mut self, side: Side, right: RightSide) -> Result<(), Refusal> {
-        if self.rediff_due.take().is_some() {
-            // A large buffer's delayed comparison must match the text being replaced (D052).
-            self.rediff();
-        }
+        self.rediff_now();
         let left: Vec<&str> = text_lines(&self.left_text).collect();
         let row = self.pane(side).cursor.row;
         let replacement = take_change(&self.diff, side, row, self.current, &left, right)?;
+        self.replace_right(replacement);
+        Ok(())
+    }
+
+    /// Applies `replacement` to the right buffer as one undo step, the right cursor where it
+    /// says, and compares again at once (D046, D063).
+    pub(super) fn replace_right(&mut self, replacement: Replacement) {
         self.right.capture();
         // A selection or visual range named lines that are being replaced (D046).
         self.take_selection(Side::Right);
@@ -262,7 +317,6 @@ impl FileView {
         self.current = None;
         self.note_revision();
         self.rediff();
-        Ok(())
     }
 
     /// The change counter of the pane on `side`, from its cursor (D046).
@@ -311,7 +365,7 @@ fn replace_rows(lines: &mut Lines, range: Range<usize>, new: &[String]) {
 
 /// The lines of `text` as the comparison counts them: split at `\n` only, a final newline ending
 /// the last line, none in an empty text (D026, D043).
-fn text_lines(text: &str) -> impl Iterator<Item = &str> {
+pub(super) fn text_lines(text: &str) -> impl Iterator<Item = &str> {
     let body = text.strip_suffix('\n').unwrap_or(text);
     (!text.is_empty())
         .then(|| body.split('\n'))

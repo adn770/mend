@@ -324,8 +324,10 @@ impl App {
                     let _ = disk.file.record_write(&encode(&text, disk.saved.form()));
                 }
                 view.mark_saved();
-                let text = format!("saved {}", path.display());
-                self.status.show(Message::Info(text));
+                let saved = Message::Info(format!("saved {}", path.display()));
+                // An unmerged file says what is left to resolve instead (D042).
+                let message = self.conflicts_saved(key, &text).unwrap_or(saved);
+                self.status.show(message);
                 self.copy_settled(key);
                 Saved::Done
             }
