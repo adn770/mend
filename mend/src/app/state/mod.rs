@@ -62,6 +62,8 @@ mod conflict_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod mouse_tests;
+#[cfg(test)]
 mod recovery_tests;
 #[cfg(test)]
 mod refresh_tests;
