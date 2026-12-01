@@ -66,6 +66,8 @@ mod conflict_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod help_tests;
+#[cfg(test)]
 mod mouse_tests;
 #[cfg(test)]
 mod no_index_tests;
