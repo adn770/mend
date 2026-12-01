@@ -12,33 +12,162 @@ comment, fix a typo, or bring a change back from the original, without leaving t
 
 ## Status
 
-Design complete ([`design/mend.md`](design/mend.md), decisions D001–D061); implementation has not
-started. Planned stack: Rust, ratatui, a fork of edtui, syntect, imara-diff and the `git` command.
+mend is implemented as designed in [`design/mend.md`](design/mend.md) (decisions D001–D068).
+Stack: Rust, ratatui, a fork of edtui, syntect, imara-diff and the `git` command.
 
-## Layout
+## Installation
 
-- [`design/`](design/README.md): the design document and its decision records.
-  - [`design/mend.md`](design/mend.md): the design of mend, the place to start reading.
-  - [`design/decisions/`](design/decisions/README.md): one `D###.md` file per decision.
-- `debug/`: scratch output from development, not tracked.
+mend builds from source. It depends on a fork of [edtui](https://github.com/preiter93/edtui)
+whose changes are not yet contributed upstream, so mend and the fork must be cloned side by side,
+in the same parent folder, with the fork's `mend` branch checked out:
 
-## Terminal setup
+```sh
+git clone https://github.com/adn770/mend.git
+git clone -b mend https://github.com/adn770/edtui.git
+cd mend
+cargo install --path mend
+```
 
-- **iTerm2:** for copying from mend over SSH, enable Settings → General → Selection →
-  "Applications in terminal may access clipboard". Option+arrow keys reach mend with Option at
-  its default; if they do not in another terminal, set Option to send Esc+ (Meta).
-- **Selecting terminal text** while mend uses the mouse: hold Option while dragging in iTerm2, or
-  Shift in most other terminals; or set `mouse = false`.
-- **tmux:** add to `~/.tmux.conf`, so that focus changes and copying reach mend and your
-  clipboard, and colours stay true:
+This is the only route to install mend until the fork's changes are contributed upstream.
 
-  ```
-  set -g focus-events on
-  set -g set-clipboard on
-  set -as terminal-features ",xterm*:RGB"
-  ```
+## Use
 
-## Using mend as git difftool
+```sh
+mend .                              # HEAD against the working tree
+mend --staged .                     # HEAD against the index
+mend --base <rev> .                 # <rev> against the working tree
+mend --base <rev> --staged .        # <rev> against the index
+mend --merge-base --base <rev> .    # merge-base of <rev> and HEAD against the working tree
+mend --no-index <old> <new>         # two files or two directories, inside or outside git
+```
+
+The left pane is read-only. Only working-tree files are edited and saved: under `--staged` both
+panes are read-only, and mend never writes to the index. Paths limit the review as `git diff`'s
+paths do. Untracked files appear with `--untracked`.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `--staged`, `--cached` | Compare with the index instead of the working tree |
+| `--base <rev>` | Compare `<rev>` instead of `HEAD` |
+| `--merge-base` | Use the merge-base of `--base` and `HEAD` as the left side |
+| `--untracked` | Include untracked files (not with `--staged`) |
+| `--no-index` | Compare two files or directories outside git |
+| `--keymap <keymap>` | Use the `vim` or `meld` keymap for this run |
+| `--config <path>` | Read this configuration file instead of the default one |
+| `-h`, `--help` | Print help |
+| `-V`, `--version` | Print version |
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Normal quit, or nothing to review (`mend: no changes`) |
+| `1` | Runtime error |
+| `2` | Usage error |
+
+### Keys
+
+The default keymap is meld; `keymap = "vim"` or `--keymap vim` selects vim. Keys are written in
+the notation of the configuration file. A cell with `-` alone means no default key; `` `-` `` is
+the minus key. `ctrl+i` is bound only while the kitty keyboard protocol is active. Press `?` to
+see every key.
+
+#### Review
+
+| Action | Meld | Vim | What it does |
+|---|---|---|---|
+| `next-change` | `alt+down`, `ctrl+d` | `] c` | next change |
+| `previous-change` | `alt+up`, `ctrl+e` | `[ c` | previous change |
+| `next-file` | `alt+shift+down` | `] f` | next file |
+| `previous-file` | `alt+shift+up` | `[ f` | previous file |
+| `focus-left` | - | `ctrl+w h` | focus the region on the left |
+| `focus-right` | - | `ctrl+w l` | focus the region on the right |
+| `focus-next` | `ctrl+o` | `ctrl+w w` | focus the next region |
+| `focus-previous` | `ctrl+shift+o` | `ctrl+w shift+w` | focus the previous region |
+| `take-change` | `alt+shift+right` | `d o` | take change from the left |
+| `put-change` | `alt+right` | `d p` | put change to the right |
+| `toggle-sidebar` | `ctrl+b` | `-` | show or hide the sidebar |
+| `restore-file` | `r` | `r` | restore deleted file |
+| `discard-recovery` | `x` | `x` | discard recovery copy |
+| `show-keys` | `?`, `ctrl+p` | `?` | show keys |
+| `filter-files` | `/` | `/` | filter files |
+| `next-conflict` | `ctrl+k` | `] n` | next conflict |
+| `previous-conflict` | `ctrl+j` | `[ n` | previous conflict |
+| `take-both` | `ctrl+u` | `g b` | take both sides |
+| `cycle-conflict-side` | `ctrl+t` | `g s` | cycle conflict side |
+| `save` | `ctrl+s` | - | save |
+| `save-all` | `ctrl+shift+l` | - | save all |
+| `refresh` | `ctrl+r`, `f5` | - | refresh |
+| `quit` | `ctrl+q` | - | quit |
+| `quit-discard` | - | - | quit discarding edits |
+| `find` | `ctrl+f` | `/` | find |
+| `find-next` | `ctrl+g`, `f3` | `n` | next match |
+| `find-previous` | `ctrl+shift+g`, `shift+f3` | `shift+n` | previous match |
+| `go-to-line` | `ctrl+i`, `ctrl+l` | - | go to line |
+| `undo` | `ctrl+z` | `u` | undo |
+| `redo` | `ctrl+shift+z`, `ctrl+y` | `ctrl+r` | redo |
+
+#### Editing
+
+These act in the editable pane. In the vim keymap the editing keys are vim's own
+motions and operators (below), so most rows have no vim key.
+
+| Action | Meld | Vim | What it does |
+|---|---|---|---|
+| `move-up` | `up` | - | cursor up |
+| `move-down` | `down` | - | cursor down |
+| `move-left` | `left` | - | cursor left |
+| `move-right` | `right` | - | cursor right |
+| `move-word-left` | `alt+left`, `ctrl+left` | - | word left |
+| `move-word-right` | `alt+right`, `ctrl+right` | - | word right |
+| `move-line-start` | `home` | - | line start |
+| `move-line-end` | `end` | - | line end |
+| `move-file-start` | `ctrl+home` | - | file start |
+| `move-file-end` | `ctrl+end` | - | file end |
+| `move-page-up` | `pageup` | - | page up |
+| `move-page-down` | `pagedown` | - | page down |
+| `select-up` | `shift+up` | - | select up |
+| `select-down` | `shift+down` | - | select down |
+| `select-left` | `shift+left` | - | select left |
+| `select-right` | `shift+right` | - | select right |
+| `select-word-left` | `ctrl+shift+left` | - | select word left |
+| `select-word-right` | `ctrl+shift+right` | - | select word right |
+| `select-line-start` | `shift+home` | - | select to line start |
+| `select-line-end` | `shift+end` | - | select to line end |
+| `select-file-start` | `ctrl+shift+home` | - | select to file start |
+| `select-file-end` | `ctrl+shift+end` | - | select to file end |
+| `select-page-up` | `shift+pageup` | - | select page up |
+| `select-page-down` | `shift+pagedown` | - | select page down |
+| `select-all` | `ctrl+a` | - | select all |
+| `copy` | `ctrl+c` | - | copy |
+| `cut` | `ctrl+x` | - | cut |
+| `paste` | `ctrl+v` | - | paste |
+| `delete-before` | `backspace` | - | delete before cursor |
+| `delete-after` | `delete` | - | delete after cursor |
+| `delete-word-before` | `ctrl+w` | - | delete word before cursor |
+| `new-line` | `enter` | - | new line |
+| `indent` | `tab` | - | indent |
+| `unindent` | `shift+tab` | - | un-indent |
+| `clear-selection` | `esc` | - | clear selection |
+| `delete-line` | - | - | delete line |
+
+#### Sidebar
+
+| Action | Meld | Vim | What it does |
+|---|---|---|---|
+| `sidebar-up` | `k`, `up` | `k`, `up` | select previous file |
+| `sidebar-down` | `down`, `j` | `down`, `j` | select next file |
+| `sidebar-first` | `g`, `home` | `g`, `home` | select first file |
+| `sidebar-last` | `end`, `shift+g` | `end`, `shift+g` | select last file |
+| `open-file` | `enter` | `enter` | open file |
+| `close-sidebar` | `esc` | `esc` | close floating sidebar |
+
+In the vim keymap the editing is vim's own: the normal, insert and visual modes with their
+motions, operators and text objects (`hjkl`, `w`, `b`, `dd`, `yy`, `p`, `v`, `i` and so on) are not
+mend actions, so they are not rows above. `:` opens the command line: `w`, `wa`, `q`, `qa`,
+`q!`, `qa!`, `wq`, `x`, `wqa`, `xa`, `e`, `help`, and a line number to go to.
+
+### Using mend as git difftool
 
 ```sh
 git config --global difftool.mend.cmd 'mend --no-index "$LOCAL" "$REMOTE"'
@@ -48,6 +177,69 @@ git difftool -d -t mend     # all files at once, with the sidebar
 ```
 
 Comparing with the working tree, your edits in the right pane change the real files.
+
+## Configuration
+
+mend reads `$XDG_CONFIG_HOME/mend/config.toml`, by default `~/.config/mend/config.toml`, on every
+platform. A missing file means the defaults; an invalid one stops mend with an error naming the
+file and line. Command-line flags such as `--keymap` override the file for one run.
+
+| Setting | Default |
+|---|---|
+| `keymap` | `"meld"` (or `"vim"`) |
+| `theme_dark` | `"Monokai Extended"` |
+| `theme_light` | `"Monokai Extended Light"` |
+| `theme` | unset; one theme for any background, skipping the detection |
+| `underline_color` | `"auto"` (`on`, `off`) |
+| `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 |
+| `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins |
+| `indent` | `"auto"`, detected per file (`spaces`, `tabs`) |
+| `indent_width` | `2` |
+| `tab_width` | `4` |
+| `mouse` | `true` |
+| `[keys.meld]`, `[keys.vim.<mode>]` | empty |
+
+Key bindings are overridden in `[keys.meld]` and in `[keys.vim.normal]`, `[keys.vim.insert]` and
+`[keys.vim.visual]`. Entries map a key to an action name of the key table and are merged over the
+built-in tables; the action `"none"` removes a binding. Keys are written as `ctrl+s`,
+`alt+shift+right` or, for a sequence, `ctrl+w l`:
+
+```toml
+keymap = "meld"
+
+[keys.meld]
+"ctrl+n" = "next-change"
+"ctrl+d" = "none"
+```
+
+## Terminal setup
+
+- **iTerm2:** for copying from mend over SSH, enable Settings → General → Selection →
+  "Applications in terminal may access clipboard". Option+arrow keys reach mend with Option at
+  its default; if they do not in another terminal, set Option to send Esc+ (Meta).
+- **Selecting terminal text** while mend uses the mouse: Option-drag in iTerm2, or Shift-drag in
+  most other terminals; or set `mouse = false`.
+- **tmux:** add to `~/.tmux.conf`, so that focus changes and copying reach mend and your
+  clipboard, and colours stay true:
+
+  ```
+  set -g focus-events on
+  set -g set-clipboard on
+  set -as terminal-features ",xterm*:RGB"
+  ```
+
+  Features tmux does not pass on fall back as in a plain terminal. Without the kitty keyboard
+  protocol `ctrl+shift+l` arrives as `ctrl+l` (opening the go-to-line prompt, which `esc`
+  closes), `ctrl+shift+o` as `ctrl+o`, `ctrl+shift+z` as `ctrl+z` and `ctrl+shift+g` as
+  `ctrl+g`. When the terminal does not answer the background colour query, the `theme` setting
+  decides, then the `COLORFGBG` variable, and otherwise mend assumes a dark background.
+
+## Layout
+
+- [`design/`](design/README.md): the design document and its decision records.
+  - [`design/mend.md`](design/mend.md): the design of mend, the place to start reading.
+  - [`design/decisions/`](design/decisions/README.md): one `D###.md` file per decision.
+- `debug/`: scratch output from development, not tracked.
 
 ## Licence
 
