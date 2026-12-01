@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
-use mend_core::config::{BandStyle, Config, KeymapName, load_config};
+use mend_core::config::{BAND_STYLES, BandStyle, Config, KeymapName, load_config};
 
 #[cfg(test)]
 mod tests;
@@ -201,6 +201,13 @@ fn command() -> Command {
                 .help("Override the configured keymap"),
         )
         .arg(
+            Arg::new("band-style")
+                .long("band-style")
+                .value_name("style")
+                .value_parser(BAND_STYLES.map(|(name, _)| name))
+                .help("Override the configured band style"),
+        )
+        .arg(
             Arg::new("config")
                 .long("config")
                 .value_name("path")
@@ -241,6 +248,13 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
             .iter()
             .find(|(known, _)| known == name)
             .map(|(_, keymap)| *keymap)
+    });
+    // clap accepts only the names in `BAND_STYLES`, so the lookup always finds one.
+    let band_style = matches.get_one::<String>("band-style").and_then(|name| {
+        BAND_STYLES
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, style)| *style)
     });
     let config = matches.get_one::<PathBuf>("config").cloned();
 
@@ -287,7 +301,7 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
     Ok(Options {
         mode,
         keymap,
-        band_style: None,
+        band_style,
         config,
     })
 }
@@ -308,15 +322,20 @@ where
     }
 }
 
-/// Reads the configuration: the file named with `--config` (which must be readable), else the
-/// default file at `default_path` (which may be absent). Any problem is a usage error naming the
-/// file, line and problem.
+/// Reads the configuration of the run: the file named with `--config` (which must be readable),
+/// else the default file at `default_path` (which may be absent), with `--keymap` and
+/// `--band-style` applied over it. Any problem is a usage error naming the file, line and
+/// problem.
 pub fn load_configuration(options: &Options, default_path: &Path) -> Result<Config, Exit> {
     let (path, explicit) = match &options.config {
         Some(path) => (path.as_path(), true),
         None => (default_path, false),
     };
-    load_config(path, explicit).map_err(|error| Exit::usage(&error.to_string()))
+    let mut config =
+        load_config(path, explicit).map_err(|error| Exit::usage(&error.to_string()))?;
+    config.keymap = effective_keymap(options, &config);
+    config.band_style = effective_band_style(options, &config);
+    Ok(config)
 }
 
 /// The keymap of the run: `--keymap` when given, else the configured one.
@@ -326,8 +345,7 @@ pub fn effective_keymap(options: &Options, config: &Config) -> KeymapName {
 
 /// The band style of the run: `--band-style` when given, else the configured one (D069).
 pub fn effective_band_style(options: &Options, config: &Config) -> BandStyle {
-    let _ = (options, config);
-    todo!("S066")
+    options.band_style.unwrap_or(config.band_style)
 }
 
 /// What the review turned out to hold, once the repository and revisions were resolved.

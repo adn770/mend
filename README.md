@@ -55,6 +55,7 @@ paths do. Untracked files appear with `--untracked`.
 | `--untracked` | Include untracked files (not with `--staged`) |
 | `--no-index` | Compare two files or directories outside git |
 | `--keymap <keymap>` | Use the `vim` or `meld` keymap for this run |
+| `--band-style <style>` | Draw the gutter's bands `smooth` or as `blocks` for this run |
 | `--config <path>` | Read this configuration file instead of the default one |
 | `-h`, `--help` | Print help |
 | `-V`, `--version` | Print version |
@@ -192,6 +193,7 @@ file and line. Command-line flags such as `--keymap` override the file for one r
 | `theme` | unset; one theme for any background, skipping the detection |
 | `underline_color` | `"auto"` (`on`, `off`) |
 | `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 |
+| `band_style` | `"smooth"` (or `"blocks"`, half blocks only) |
 | `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins |
 | `indent` | `"auto"`, detected per file (`spaces`, `tabs`) |
 | `indent_width` | `2` |
@@ -214,6 +216,10 @@ keymap = "meld"
 
 ## Terminal setup
 
+- **Band style:** the default `band_style = "smooth"` draws the gutter's bands with the Unicode
+  13 block characters (sextants and smooth diagonal wedges). iTerm2, kitty, WezTerm, Ghostty and
+  foot show them; where they show as broken cells or shift columns, `band_style = "blocks"` (or
+  `--band-style blocks`) is the fallback, drawn with half blocks only.
 - **iTerm2:** for copying from mend over SSH, enable Settings → General → Selection →
   "Applications in terminal may access clipboard". Option+arrow keys reach mend with Option at
   its default; if they do not in another terminal, set Option to send Esc+ (Meta).

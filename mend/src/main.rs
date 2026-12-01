@@ -122,8 +122,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
         .map(PathBuf::from)
         .unwrap_or_default();
     let default_path = config_path(std::env::var_os("XDG_CONFIG_HOME").as_deref(), &home);
-    let mut config = cli::load_configuration(options, &default_path)?;
-    config.keymap = cli::effective_keymap(options, &config);
+    let config = cli::load_configuration(options, &default_path)?;
     let config_path = options.config.clone().unwrap_or(default_path);
     // Unknown theme names are configuration errors, found before the terminal is asked anything.
     check_themes(&config, &config_path).map_err(|error| Exit::usage(&error.to_string()))?;
