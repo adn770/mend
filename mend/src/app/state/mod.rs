@@ -29,8 +29,8 @@ use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind};
 use edtui::{EditorMode, SyntaxHighlighter};
 use mend_core::config::{Config, GutterWidth, KeymapName};
 use mend_core::keymap::{
-    Action, CommandLine, CommandLineOutput, Focus, Interrupt, KeyCode, KeyEvent, Keymap, Matcher,
-    Modifiers, Output, Situation, VimMode,
+    Action, CommandLine, CommandLineOutput, Context, ContextListing, Focus, Interrupt, KeyCode,
+    KeyEvent, Keymap, Matcher, Modifiers, Output, Situation, VimMode,
 };
 use mend_core::review::{
     EntryStatus, IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewEntry, ReviewModel,
@@ -45,9 +45,11 @@ use super::clipboard::Clipboard;
 use super::loader::{Loaded, Loader, Placeholder};
 use crate::ui::colors::{Background, Depth, Styles};
 use crate::ui::input::key_event;
+use crate::ui::keys::{KeysOverlay, Outcome};
 use crate::ui::pane::highlighter;
 use crate::ui::screen::{Placement, ScreenLayout, SidebarState};
 use crate::ui::status::{Message, StatusState};
+use crate::ui::summary::is_too_small;
 use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
@@ -250,7 +252,19 @@ pub struct App {
     depth: Depth,
     syntax_theme: String,
     /// The quit and keys hints of the status line (D050).
-    hints: String,
+    quit_and_keys: String,
+    /// The bindings of the active table, which the context hints are taken from (D050, D063);
+    /// listed once, as the tables do not change while mend runs.
+    hint_listing: Vec<ContextListing>,
+    /// The key tables with the user's overrides, which the keys overlay lists (D050). A copy of
+    /// purpose: the matcher and the editing state hold the tables only in the forms they match
+    /// keys with, and the overlay is built from the tables each time it opens.
+    tables: Keymap,
+    /// The kitty keyboard protocol is active, so the overlay lists the bindings that need it
+    /// (D055).
+    kitty: bool,
+    /// The keys overlay, while it is open (D050).
+    keys_overlay: Option<KeysOverlay>,
     gutter_width: GutterWidth,
     tab_width: usize,
     /// The indentation settings each file's style is detected under (D057).
@@ -305,7 +319,8 @@ impl App {
         // in should they still fail here.
         let keymap = Keymap::with_overrides(config.keymap, &config.key_overrides)
             .unwrap_or_else(|_| Keymap::defaults(config.keymap));
-        let hints = hints::quit_and_keys(&keymap, config.keymap);
+        let hint_listing = hints::listing(&keymap, config.keymap);
+        let quit_and_keys = hints::quit_and_keys(&hint_listing);
         let mut app = App {
             keymap: config.keymap,
             matcher: Matcher::new(&keymap),
@@ -331,7 +346,11 @@ impl App {
             sides: look.sides,
             depth: look.depth,
             syntax_theme: look.syntax_theme,
-            hints,
+            quit_and_keys,
+            hint_listing,
+            tables: keymap.clone(),
+            kitty: false,
+            keys_overlay: None,
             gutter_width: config.gutter_width,
             tab_width: usize::from(config.tab_width),
             indent: indent_settings(&config),
@@ -393,6 +412,7 @@ impl App {
     /// Tells the application whether the kitty keyboard protocol is active, which decides whether
     /// `ctrl+i` is bound (S055; D055).
     pub fn set_kitty(&mut self, active: bool) {
+        self.kitty = active;
         self.matcher.set_kitty(active);
     }
 
@@ -583,11 +603,25 @@ impl App {
         paths
     }
 
-    /// One key press: the open prompt or command line takes it first, then mend's bindings.
+    /// One key press: the keys overlay takes it first while open, then the open prompt or
+    /// command line, then mend's bindings.
     fn key(&mut self, key: CtKeyEvent) {
         let Some(event) = key_event(key) else {
             return;
         };
+        // While the keys overlay is open it takes every key, and none reaches the panes (D063)
+        // nor the message: the esc that closes the overlay leaves an error in place (D050).
+        if self.keys_overlay.is_some() && is_too_small(self.size.0, self.size.1) {
+            self.small_overlay_key(event);
+            return;
+        }
+        if let Some(overlay) = self.keys_overlay.as_mut() {
+            let screen = Rect::new(0, 0, self.size.0, self.size.1);
+            if overlay.key(key, screen) == Outcome::Closed {
+                self.keys_overlay = None;
+            }
+            return;
+        }
         // An information message lasts until the next key press (D050).
         self.status.key_pressed(key);
         self.editing.begin_key();
@@ -598,6 +632,44 @@ impl App {
             self.sidebar_scroll = None;
         }
         self.note_edits();
+    }
+
+    /// A key press while the keys overlay is open on a too-small screen: the too-small rule wins,
+    /// so only quitting works and the overlay stays open until the window grows. The quit key
+    /// quits; in the vim keymap `:` opens the command line unseen and it takes `q`, `!`, `a`,
+    /// `enter` and `esc`. The quit prompt answers as usual; every other key is ignored (D050,
+    /// D063; Q243, Q244).
+    fn small_overlay_key(&mut self, event: KeyEvent) {
+        if self.quit_prompt {
+            self.quit_prompt_key(event);
+            return;
+        }
+        let plain = event.modifiers == Modifiers::default();
+        if self.command_line.is_open() {
+            let takes = match event.code {
+                KeyCode::Char(c) => plain && matches!(c, 'q' | '!' | 'a'),
+                KeyCode::Enter | KeyCode::Esc => plain,
+                _ => false,
+            };
+            if takes {
+                self.command_line_key(event);
+            }
+            return;
+        }
+        if self.keymap == KeymapName::Vim {
+            if event == KeyEvent::new(KeyCode::Char(':'), Modifiers::default()) {
+                self.command_line.open();
+            }
+            return;
+        }
+        let quit = hints::listing(&self.tables, self.keymap)
+            .iter()
+            .filter(|l| l.context == Context::Comparison)
+            .flat_map(|l| &l.bindings)
+            .any(|b| b.action == Some(Action::Quit) && b.keys.events() == [event]);
+        if quit {
+            self.run(Action::Quit);
+        }
     }
 
     /// One key press in the notation of the tables.
@@ -772,6 +844,9 @@ impl App {
             Action::DiscardRecovery => self.discard_recovery(),
             Action::Refresh => self.refresh(),
             Action::RestoreFile => self.restore_file(),
+            Action::ShowKeys => {
+                self.keys_overlay = Some(KeysOverlay::new(&self.tables, self.keymap, self.kitty));
+            }
             _ => {}
         }
     }
@@ -900,10 +975,11 @@ impl App {
         }
     }
 
-    /// Whether a prompt, the command line, the find bar or the filter input is open: it takes
-    /// every key, and neither a click nor a paste changes anything behind it.
+    /// Whether a prompt, the command line, the find bar, the filter input or the keys overlay is
+    /// open: it takes every key, and neither a click nor a paste changes anything behind it.
     fn input_open(&self) -> bool {
-        self.quit_prompt
+        self.keys_overlay.is_some()
+            || self.quit_prompt
             || self.disk_prompt_open()
             || self.command_line.is_open()
             || self.go_to_line_prompt.is_some()

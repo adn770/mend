@@ -10,7 +10,7 @@ use ratatui::layout::Rect;
 use ratatui::widgets::{Clear, Widget};
 
 use super::no_index::NoIndexFile;
-use super::{App, FileKey, Placeholder, SideNames};
+use super::{App, FileKey, Placeholder, SideNames, hints};
 use crate::ui::gutter::Gutter;
 use crate::ui::pane::{ConflictTint, Pane, PaneTitle, TitleHead, TitleNotes};
 use crate::ui::screen::{Placement, Screen, ScreenLayout};
@@ -18,19 +18,34 @@ use crate::ui::sidebar::Sidebar;
 use crate::ui::status::{Bar, Counted, Position, StatusLine};
 use crate::ui::summary::{Notice, NoticeView, SummaryView, is_too_small, render_centred};
 
-/// Draws the whole screen of `app` into `buf`, over `buf.area`.
+/// Draws the whole screen of `app` into `buf`, over `buf.area`, and the keys overlay over it
+/// while it is open (D050).
 pub(super) fn render(app: &mut App, buf: &mut Buffer) {
+    render_screen(app, buf);
+    let area = buf.area;
+    if let Some(overlay) = &app.keys_overlay
+        && !is_too_small(area.width, area.height)
+    {
+        overlay.render(area, buf);
+        // The box covers the panes, and the cursor with them.
+        app.cursor = None;
+    }
+}
+
+/// Draws the screen under the keys overlay.
+fn render_screen(app: &mut App, buf: &mut Buffer) {
     let area = buf.area;
     Clear.render(area, buf);
     app.cursor = None;
     let bar = app.bar();
     let position = app.position();
+    let context_hints = app.context_hints();
     let status = StatusLine {
         mode: app.vim_mode(),
         position,
         message: app.status.message(),
-        context_hints: "",
-        quit_and_keys: &app.hints,
+        context_hints: &context_hints,
+        quit_and_keys: &app.quit_and_keys,
         bar: bar.as_ref(),
     };
     if is_too_small(area.width, area.height) {
@@ -285,7 +300,8 @@ impl App {
             Some(Bar::QuitPrompt {
                 unsaved: self.unsaved_keys().len(),
             })
-        } else if self.command_line.is_open() {
+        } else if self.command_line.is_open() && self.keys_overlay.is_none() {
+            // Open under the overlay only on a too-small screen, where it stays unseen (Q244).
             Some(Bar::Command {
                 text: self.command_line.text().to_string(),
                 cursor: self.command_line.cursor(),
@@ -297,6 +313,29 @@ impl App {
                 digits: digits.clone(),
             })
         }
+    }
+
+    /// The hints of the focused region (D050, D063): the sidebar's open and filter, with restore on
+    /// a deleted file's row and discard on a recovered one; a conflict file's side and both; else
+    /// next with take in the right pane, put in the left one.
+    fn context_hints(&self) -> String {
+        let mut wanted = Vec::new();
+        match self.focus {
+            Focus::Sidebar => {
+                wanted.extend(hints::SIDEBAR);
+                match self.model.selected().map(|entry| entry.status) {
+                    Some(EntryStatus::Deleted) => wanted.push(hints::RESTORE),
+                    Some(EntryStatus::Recovered) => wanted.push(hints::DISCARD),
+                    _ => {}
+                }
+            }
+            _ if self.open_file().is_some_and(|view| view.markers) => {
+                wanted.extend(hints::CONFLICT);
+            }
+            Focus::RightPane => wanted.extend(hints::RIGHT_PANE),
+            Focus::LeftPane => wanted.extend(hints::LEFT_PANE),
+        }
+        hints::context_hints(&self.hint_listing, &wanted)
     }
 
     /// `file i/n · change j/m`, the counter from the focused pane's cursor (D046, D061).

@@ -125,7 +125,9 @@ pub struct StatusLine<'a> {
     pub position: Position,
     /// The message, which replaces the context hints.
     pub message: Option<&'a Message>,
-    /// The hints of the current context, such as `r restore`; empty for none.
+    /// The hints of the current context, such as `r restore`; empty for none. They are drawn as
+    /// given, followed by one space and the quit and keys hints, so a caller that wants a
+    /// separator between the two ends this text with it.
     pub context_hints: &'a str,
     /// How to quit and list the keys, from the active keymap, such as `:q quit · ? keys`.
     pub quit_and_keys: &'a str,
