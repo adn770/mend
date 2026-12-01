@@ -2,7 +2,7 @@
 //! D053, D063).
 
 use mend_core::compare::{BandCell, CellFill, Change as DiffChange, ChangeKind, band_geometry};
-use mend_core::config::GutterWidth;
+use mend_core::config::{BandStyle, GutterWidth};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
@@ -31,6 +31,8 @@ pub struct Gutter<'a> {
     pub right_offset: usize,
     /// The colours the bands are drawn with; without colour, bands are shaded (D053).
     pub styles: &'a Styles,
+    /// How the bands are drawn with colour on (D069).
+    pub style: BandStyle,
 }
 
 impl Widget for Gutter<'_> {
@@ -85,5 +87,7 @@ impl Gutter<'_> {
     }
 }
 
+#[cfg(test)]
+mod band_style_tests;
 #[cfg(test)]
 mod tests;

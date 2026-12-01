@@ -114,6 +114,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
         left_offset: view.left.viewport_offset().1,
         right_offset: view.right.viewport_offset().1,
         styles: &app.styles,
+        style: app.band_style,
     };
     let screen = Screen {
         sidebar: Some(sidebar),

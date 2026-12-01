@@ -325,13 +325,14 @@ fn ac15_key_tables_show_example_notation() {
 }
 
 /// The settings of `design/mend.md` §9, as the configuration file names them.
-const SETTINGS: [&str; 11] = [
+const SETTINGS: [&str; 12] = [
     "keymap",
     "theme_dark",
     "theme_light",
     "theme",
     "underline_color",
     "gutter_width",
+    "band_style",
     "color",
     "indent",
     "indent_width",
@@ -478,6 +479,7 @@ fn ac4_options_table_lists_every_option_and_help_shows_each() {
         "--untracked",
         "--no-index",
         "--keymap",
+        "--band-style",
         "--config",
         "-h",
         "--help",
@@ -643,4 +645,54 @@ fn ac7_configuration_section_shows_valid_key_override_example() {
     );
     Keymap::with_overrides(config.keymap, &config.key_overrides)
         .unwrap_or_else(|e| panic!("the example is not a valid override: {e}\n{text}"));
+}
+
+/// AC10 (D069): the settings table lists `band_style` with its default `"smooth"`, and the
+/// options table lists `--band-style` with its two values.
+#[test]
+fn ac10_readme_lists_band_style_and_its_option() {
+    let settings = table_with_header(readme(), &["Setting", "Default"]);
+    let row = settings
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s == "band_style"))
+        .expect("the settings table has a row for `band_style`");
+    assert_eq!(
+        default_value(&row[1]),
+        "\"smooth\"",
+        "its default: `{}`",
+        row[1]
+    );
+    assert!(
+        row[1..].iter().any(|cell| cell.contains("blocks")),
+        "the row names the other option, `blocks`: {row:?}"
+    );
+    let options = table_with_header(readme(), &["Option", "Meaning"]);
+    let row = options
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s.contains("--band-style")))
+        .expect("the options table has a row for `--band-style`");
+    let text = row.join(" ");
+    assert!(
+        text.contains("smooth") && text.contains("blocks"),
+        "the row names both values: {row:?}"
+    );
+}
+
+/// AC10 (D069): the `band_style` default the README gives is the default of the code.
+#[test]
+fn ac10_readme_default_of_band_style_is_the_code_default() {
+    let table = table_with_header(readme(), &["Setting", "Default"]);
+    let defaults = defaults_from(None).expect("the defaults");
+    let row = table
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s == "band_style"))
+        .expect("the settings table has a row for `band_style`");
+    assert!(is_code_default(
+        "band_style",
+        &default_value(&row[1]),
+        &defaults
+    ));
 }

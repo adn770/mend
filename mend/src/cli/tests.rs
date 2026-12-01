@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mend_core::config::{Config, KeymapName};
+use mend_core::config::{BandStyle, Config, KeymapName};
 
 use super::*;
 
@@ -757,4 +757,120 @@ fn ac13_the_singular_hint_also_comes_from_the_start_up_check() {
         exit.line(),
         "mend: no changes (1 untracked file; use --untracked)"
     );
+}
+
+// S066 AC2 (D028, D051, D069)
+
+#[test]
+fn ac2_band_style_values_override_the_configured_style() {
+    assert_eq!(
+        run(&["--band-style", "smooth"]).band_style,
+        Some(BandStyle::Smooth)
+    );
+    assert_eq!(
+        run(&["--band-style", "blocks"]).band_style,
+        Some(BandStyle::Blocks)
+    );
+    assert_eq!(run(&[]).band_style, None);
+}
+
+#[test]
+fn ac2_the_option_combines_with_the_others() {
+    let options = run(&["--keymap", "vim", "--band-style", "blocks", "--staged"]);
+    assert_eq!(options.band_style, Some(BandStyle::Blocks));
+    assert_eq!(options.keymap, Some(KeymapName::Vim));
+}
+
+#[test]
+fn ac2_effective_band_style_prefers_the_option() {
+    let mut config = Config {
+        band_style: BandStyle::Smooth,
+        ..Config::default()
+    };
+    assert_eq!(effective_band_style(&run(&[]), &config), BandStyle::Smooth);
+    assert_eq!(
+        effective_band_style(&run(&["--band-style", "blocks"]), &config),
+        BandStyle::Blocks
+    );
+    config.band_style = BandStyle::Blocks;
+    assert_eq!(effective_band_style(&run(&[]), &config), BandStyle::Blocks);
+    assert_eq!(
+        effective_band_style(&run(&["--band-style", "smooth"]), &config),
+        BandStyle::Smooth
+    );
+}
+
+#[test]
+fn ac2_other_band_style_values_are_usage_errors() {
+    // The option exists: only its value is wrong below.
+    run(&["--band-style", "smooth"]);
+    let exit = usage_error(&["--band-style", "wedge"]);
+    assert!(
+        exit.line().contains("wedge"),
+        "{:?} names the value",
+        exit.line()
+    );
+    assert!(
+        !exit.line().contains("unexpected argument"),
+        "{:?} is about the value",
+        exit.line()
+    );
+    usage_error(&["--band-style", ""]);
+    usage_error(&["--band-style", "Smooth"]);
+    usage_error(&["--band-style", "BLOCKS"]);
+    usage_error(&["--band-style"]);
+}
+
+#[test]
+fn ac2_the_usage_error_for_a_value_with_a_line_end_stays_one_line() {
+    run(&["--band-style", "blocks"]);
+    usage_error(&["--band-style", "wed\nge"]);
+}
+
+#[test]
+fn ac2_help_lists_the_option_with_its_two_values() {
+    for flag in ["--help", "-h"] {
+        let Ok(Parsed::Help(text)) = parse([flag]) else {
+            panic!("{flag} should print help");
+        };
+        let line = text
+            .lines()
+            .find(|line| line.contains("--band-style"))
+            .unwrap_or_else(|| panic!("help for {flag} lists --band-style:\n{text}"));
+        assert!(line.contains("--band-style <"), "{line:?} shows a value");
+        assert!(
+            text.contains("[possible values: smooth, blocks]"),
+            "help for {flag} lists both values:\n{text}"
+        );
+    }
+}
+
+#[test]
+fn ac2_the_loaded_configuration_carries_the_band_style_option() {
+    let dir = ScratchDir::new("ac2-band-style-loaded");
+    let smooth = dir.file("smooth.toml", "band_style = \"smooth\"\n");
+    let blocks = dir.file("blocks.toml", "band_style = \"blocks\"\n");
+    let loaded = |args: &[&str], file: &Path| {
+        load_configuration(&run(args), file)
+            .expect("valid file")
+            .band_style
+    };
+    assert_eq!(loaded(&[], &smooth), BandStyle::Smooth);
+    assert_eq!(loaded(&[], &blocks), BandStyle::Blocks);
+    assert_eq!(
+        loaded(&["--band-style", "blocks"], &smooth),
+        BandStyle::Blocks
+    );
+    assert_eq!(
+        loaded(&["--band-style", "smooth"], &blocks),
+        BandStyle::Smooth
+    );
+}
+
+#[test]
+fn ac2_the_loaded_configuration_carries_the_keymap_option_too() {
+    let dir = ScratchDir::new("ac2-keymap-loaded");
+    let vim = dir.file("vim.toml", "keymap = \"vim\"\n");
+    let config = load_configuration(&run(&["--keymap", "meld"]), &vim).expect("valid file");
+    assert_eq!(config.keymap, KeymapName::Meld);
 }

@@ -50,6 +50,20 @@ pub enum GutterWidth {
     Columns(u8),
 }
 
+/// The `band_style` setting (D069): how the gutter's connector bands are drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BandStyle {
+    /// Sextants and smooth diagonal wedges (Unicode 13), the default.
+    Smooth,
+    /// Half blocks only.
+    Blocks,
+}
+
+/// The names of the band styles (D069), as the `band_style` setting and the `--band-style`
+/// option spell them, in the order they are listed.
+pub const BAND_STYLES: [(&str, BandStyle); 2] =
+    [("smooth", BandStyle::Smooth), ("blocks", BandStyle::Blocks)];
+
 /// The `color` setting (D053).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorSetting {
@@ -117,6 +131,8 @@ pub struct Config {
     pub underline_color: UnderlineColor,
     /// `gutter_width`.
     pub gutter_width: GutterWidth,
+    /// `band_style`.
+    pub band_style: BandStyle,
     /// `color`.
     pub color: ColorSetting,
     /// `indent`.
@@ -182,6 +198,7 @@ impl Default for Config {
             theme: None,
             underline_color: UnderlineColor::Auto,
             gutter_width: GutterWidth::Auto,
+            band_style: BandStyle::Smooth,
             color: ColorSetting::Auto,
             indent: IndentSetting::Auto,
             indent_width: 2,

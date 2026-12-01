@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind};
 use edtui::{EditorMode, SyntaxHighlighter};
-use mend_core::config::{Config, GutterWidth, KeymapName};
+use mend_core::config::{BandStyle, Config, GutterWidth, KeymapName};
 use mend_core::keymap::{
     Action, CommandLine, CommandLineOutput, Context, ContextListing, Focus, Interrupt, KeyCode,
     KeyEvent, Keymap, Matcher, Modifiers, Output, Situation, VimMode,
@@ -268,6 +268,8 @@ pub struct App {
     /// The keys overlay, while it is open (D050).
     keys_overlay: Option<KeysOverlay>,
     gutter_width: GutterWidth,
+    /// The `band_style` setting, with `--band-style` applied (D069).
+    band_style: BandStyle,
     tab_width: usize,
     /// The indentation settings each file's style is detected under (D057).
     indent: IndentSettings,
@@ -354,6 +356,7 @@ impl App {
             kitty: false,
             keys_overlay: None,
             gutter_width: config.gutter_width,
+            band_style: config.band_style,
             tab_width: usize::from(config.tab_width),
             indent: indent_settings(&config),
             cursor: None,

@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use mend_core::config::{Config, KeyOverride, KeySection, KeymapName};
+use mend_core::config::{BandStyle, Config, KeyOverride, KeySection, KeymapName};
 use mend_core::git::{ChangeStatus, ChangedFile};
 use mend_core::keymap::KeySequence;
 use mend_core::review::ReviewModel;
@@ -352,4 +352,65 @@ fn ac10_a_failed_read_shows_why() {
         "{screen:#?}"
     );
     assert!(!screen.iter().any(|r| r.contains("loading")), "{screen:#?}");
+}
+
+// ---- S066 AC2: the band style reaches the drawn gutter (D069) ----
+
+/// Two lines added after the first line: the band has a thin end on the left (D069).
+fn slanted_file() -> Instant {
+    let mut loader = Instant::default();
+    loader.texts.insert(
+        PathBuf::from("a.rs"),
+        (
+            "fn main() {}\n".to_string(),
+            "fn main() {}\nadded one\nadded two\n".to_string(),
+        ),
+    );
+    loader
+}
+
+fn gutter_symbols(config: Config) -> Vec<String> {
+    let mut app = app_with(config, slanted_file(), coloured_look());
+    let buf = buffer(&mut app);
+    let gutter = app.layout().gutter;
+    (gutter.y..gutter.bottom())
+        .flat_map(|y| (gutter.x..gutter.right()).map(move |x| (x, y)))
+        .map(|position| buf[position].symbol().to_string())
+        .collect()
+}
+
+#[test]
+fn ac2_the_blocks_style_draws_only_spaces_and_half_blocks() {
+    let config = Config {
+        band_style: BandStyle::Blocks,
+        ..Config::default()
+    };
+    let symbols = gutter_symbols(config);
+    assert!(
+        symbols
+            .iter()
+            .all(|s| matches!(s.as_str(), " " | "\u{2580}" | "\u{2584}")),
+        "{symbols:?}"
+    );
+    assert!(
+        symbols.iter().any(|s| s != " "),
+        "the band's thin end is an edge cell: {symbols:?}"
+    );
+}
+
+#[test]
+fn ac2_the_smooth_style_draws_sextants_or_wedges_on_a_slanted_edge() {
+    let config = Config {
+        band_style: BandStyle::Smooth,
+        ..Config::default()
+    };
+    let symbols = gutter_symbols(config);
+    assert!(
+        symbols.iter().any(|s| s
+            .chars()
+            .next()
+            .is_some_and(|c| ('\u{1FB00}'..='\u{1FB67}').contains(&c))),
+        "{symbols:?}"
+    );
+    assert!(!symbols.iter().any(|s| s == "\u{2588}"), "{symbols:?}");
 }

@@ -5,6 +5,7 @@ mod bands;
 mod conflicts;
 mod lines;
 mod navigate;
+mod shape;
 mod sync;
 mod words;
 
@@ -19,5 +20,6 @@ pub use navigate::{
     ChangeCounter, Navigation, Refusal, Replacement, RightSide, Stay, change_counter, next_change,
     previous_change, take_change, take_conflict_block,
 };
+pub use shape::{BandOwner, ShapedCell, band_shape};
 pub use sync::{sync_line, sync_offset, sync_row};
 pub use words::{WordMark, WordMarks, diff_words, diff_words_all};

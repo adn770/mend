@@ -10,15 +10,16 @@ use std::path::PathBuf;
 
 use edtui::{EditorState, Lines};
 use mend_core::compare::{Side, diff_lines, diff_words_all};
-use mend_core::config::{GutterWidth, KeymapName};
+use mend_core::config::{BandStyle, GutterWidth, KeymapName};
 use mend_core::git::{ChangeStatus, ChangedFile};
 use mend_core::review::ReviewModel;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
+use ratatui::style::Color;
 use ratatui::widgets::Widget;
 
 use super::{Placement, Screen, ScreenLayout, SidebarState};
-use crate::ui::colors::{Background, Depth, Styles};
+use crate::ui::colors::{Background, Change, Depth, Styles};
 use crate::ui::gutter::Gutter;
 use crate::ui::pane::Pane;
 use crate::ui::sidebar::Sidebar;
@@ -159,6 +160,7 @@ fn draw(setup: &Setup) -> Buffer {
             left_offset: 0,
             right_offset: 0,
             styles: &styles,
+            style: BandStyle::Smooth,
         },
         right: pane(&mut right, Side::Right, RIGHT_TITLE),
         gutter_width: setup.gutter,
@@ -219,6 +221,7 @@ fn alone_gutter(into: Rect) -> Buffer {
             left_offset: 0,
             right_offset: 0,
             styles: &styles,
+            style: BandStyle::Smooth,
         }
         .render(local, buf)
     })
@@ -686,18 +689,27 @@ fn ac7_line_numbers_are_inside_the_pane_borders() {
     }
 }
 
+/// Whether `symbol` is one the default `smooth` style draws with colour on (S066 AC5; D069): a
+/// space, a half block on the side, a sextant or a smooth diagonal wedge.
+fn is_smooth_symbol(symbol: &str) -> bool {
+    let mut chars = symbol.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => matches!(c, ' ' | '\u{258C}' | '\u{2590}' | '\u{1FB00}'..='\u{1FB67}'),
+        _ => false,
+    }
+}
+
 #[test]
 fn ac7_the_gutter_holds_only_bands() {
     let setup = Setup::new(120, Placement::Docked);
     let layout = setup.layout();
     let screen = draw(&setup);
-    let bands = [" ", "\u{2588}", "\u{2580}", "\u{2584}"];
-    let mut drawn = 0;
+    let mut filled = 0;
     for cell in cells(&screen, layout.gutter) {
-        assert!(bands.contains(&cell.symbol()), "{:?}", cell.symbol());
-        drawn += usize::from(cell.symbol() != " ");
+        assert!(is_smooth_symbol(cell.symbol()), "{:?}", cell.symbol());
+        filled += usize::from(cell.bg != Color::Reset);
     }
-    assert!(drawn > 0, "the fixture has changes, so bands are drawn");
+    assert!(filled > 0, "the fixture has changes, so bands are drawn");
 }
 
 /// The gutter's rows beside the panes' text: its column without the rows of the panes' top and
@@ -732,11 +744,17 @@ fn ac7_gutter_bands_line_up_with_the_pane_text_rows() {
             "gutter row {y} has no band"
         );
     }
-    assert_eq!(
-        text(&screen, 2, gutter.x, gutter.right()),
-        "\u{2588}".repeat(usize::from(gutter.width)),
-        "the band of line 2 fills gutter row 2"
-    );
+    let band = styles()
+        .band(Change::Changed)
+        .expect("the changed colour with colour on");
+    for x in gutter.x..gutter.right() {
+        assert_eq!(screen[(x, 2)].symbol(), " ", "({x}, 2) is a whole cell");
+        assert_eq!(
+            screen[(x, 2)].bg,
+            band,
+            "the band of line 2 fills gutter row 2 at column {x}"
+        );
+    }
 }
 
 /// The gutter's rows beside the panes' top and bottom borders stay blank.

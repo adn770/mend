@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
-use mend_core::config::{Config, KeymapName, load_config};
+use mend_core::config::{BandStyle, Config, KeymapName, load_config};
 
 #[cfg(test)]
 mod tests;
@@ -62,6 +62,8 @@ pub struct Options {
     pub mode: Mode,
     /// `--keymap`, overriding the configured keymap.
     pub keymap: Option<KeymapName>,
+    /// `--band-style`, overriding the configured band style (D069).
+    pub band_style: Option<BandStyle>,
     /// `--config`, the configuration file to read instead of the default one.
     pub config: Option<PathBuf>,
 }
@@ -285,6 +287,7 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
     Ok(Options {
         mode,
         keymap,
+        band_style: None,
         config,
     })
 }
@@ -319,6 +322,12 @@ pub fn load_configuration(options: &Options, default_path: &Path) -> Result<Conf
 /// The keymap of the run: `--keymap` when given, else the configured one.
 pub fn effective_keymap(options: &Options, config: &Config) -> KeymapName {
     options.keymap.unwrap_or(config.keymap)
+}
+
+/// The band style of the run: `--band-style` when given, else the configured one (D069).
+pub fn effective_band_style(options: &Options, config: &Config) -> BandStyle {
+    let _ = (options, config);
+    todo!("S066")
 }
 
 /// What the review turned out to hold, once the repository and revisions were resolved.
