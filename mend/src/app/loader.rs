@@ -102,6 +102,13 @@ pub trait Loader {
     fn relist(&mut self) -> Result<Refreshed, String> {
         Err(NO_REFRESH.to_string())
     }
+
+    /// Restores the deleted file at `path` to the working tree from the review's left side with
+    /// `git restore --source=<base> --worktree -- <path>`; the error is git's message (S057;
+    /// D041, D063).
+    fn restore(&mut self, _path: &Path) -> Result<(), String> {
+        todo!("S057")
+    }
 }
 
 /// What a refresh reads again from git: the left side resolved afresh, the changed files and the
@@ -472,5 +479,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
 mod conflict_tests;
 #[cfg(test)]
 mod relist_tests;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod tests;

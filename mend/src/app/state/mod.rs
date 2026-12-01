@@ -13,6 +13,7 @@ mod hints;
 mod indent;
 mod recovery;
 mod refresh;
+mod restore;
 mod save;
 mod scroll;
 mod search;
@@ -64,6 +65,8 @@ mod edit_tests;
 mod recovery_tests;
 #[cfg(test)]
 mod refresh_tests;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
@@ -722,6 +725,7 @@ impl App {
             Action::CycleConflictSide => self.cycle_conflict_side(),
             Action::DiscardRecovery => self.discard_recovery(),
             Action::Refresh => self.refresh(),
+            Action::RestoreFile => self.restore_file(),
             _ => {}
         }
     }
