@@ -19,4 +19,4 @@ The rest of the review workflow: refresh, search, conflicts, restoring deleted f
 | [S057](S057.md) | Restoring deleted files | S016, S053 | done |
 | [S058](S058.md) | Mouse | S049 | done |
 | [S059](S059.md) | `--no-index` sessions | S022, S046, S051 | done |
-| [S060](S060.md) | Help: keys overlay and status-line hints | S043, S046 | todo |
+| [S060](S060.md) | Help: keys overlay and status-line hints | S043, S046 | done |
