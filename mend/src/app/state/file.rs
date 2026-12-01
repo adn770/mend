@@ -82,8 +82,8 @@ impl FileView {
         indent: &IndentSettings,
     ) -> FileView {
         let indent = detect_indent(&loaded.right, &loaded.left, indent);
-        let mut left = EditorState::new(Lines::from(&loaded.left));
-        let mut right = EditorState::new(Lines::from(&loaded.right));
+        let mut left = limited_buffer(&loaded.left);
+        let mut right = limited_buffer(&loaded.right);
         if modeless {
             left.mode = EditorMode::Insert;
             right.mode = EditorMode::Insert;
@@ -341,11 +341,25 @@ impl FileView {
     }
 }
 
+/// The most undo steps a buffer keeps (D056).
+const MAX_UNDO_STEPS: usize = 100;
+
+/// The largest total size of a buffer's undo copies, 100 MB (D056).
+const MAX_UNDO_BYTES: usize = 100_000_000;
+
+/// A buffer holding `text`, with D056's limits on its undo history.
+fn limited_buffer(text: &str) -> EditorState {
+    let mut state = EditorState::new(Lines::from(text));
+    state.set_max_undo_steps(MAX_UNDO_STEPS);
+    state.set_max_undo_bytes(Some(MAX_UNDO_BYTES));
+    state
+}
+
 /// A buffer of `text` in place of `old`: in its mode (visual becomes normal), with the cursor and
 /// scroll on the same line numbers clamped to the new length (D058), sharing `clipboard`. The
 /// length counts the text's lines, so a final newline does not count the empty row after it.
 fn reloaded(old: &EditorState, text: &str, clipboard: Option<&Clipboard>) -> EditorState {
-    let mut state = EditorState::new(Lines::from(text));
+    let mut state = limited_buffer(text);
     state.mode = match old.mode {
         EditorMode::Visual => EditorMode::Normal,
         mode => mode,
