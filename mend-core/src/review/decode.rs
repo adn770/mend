@@ -5,6 +5,8 @@ use std::borrow::Cow;
 use std::io;
 use std::path::Path;
 
+use super::NoIndexNote;
+
 /// The line-ending style of a file (D043).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineEndingStyle {
@@ -23,6 +25,9 @@ pub enum ReadOnlyReason {
     NotUtf8,
     /// The file mixes `\n` and `\r\n`.
     MixedLineEndings,
+    /// A `--no-index` right side that saving cannot write: a temporary copy, or a link that is
+    /// not followed, or a special file (D048, D063).
+    NoIndex(NoIndexNote),
 }
 
 impl ReadOnlyReason {
@@ -31,6 +36,7 @@ impl ReadOnlyReason {
         match self {
             ReadOnlyReason::NotUtf8 => "not UTF-8",
             ReadOnlyReason::MixedLineEndings => "mixed line endings",
+            ReadOnlyReason::NoIndex(note) => note.text(),
         }
     }
 }

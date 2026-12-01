@@ -142,14 +142,42 @@ enum Inspection {
     Unreadable { reason: String },
 }
 
-/// A working-tree file with the stamp and bytes of when mend last read or wrote it.
+/// Where a recorded file is, and the path its messages name it by.
+#[derive(Debug)]
+enum Location {
+    /// The file at `path` inside the working tree `root`, named by `path`.
+    Tree { root: PathBuf, path: PathBuf },
+    /// A file outside any tree, such as a `--no-index` right side (S059), named by its path.
+    Alone(PathBuf),
+}
+
+impl Location {
+    /// The path the file is read from and written to.
+    fn full(&self) -> PathBuf {
+        match self {
+            Location::Tree { root, path } => root.join(path),
+            Location::Alone(path) => path.clone(),
+        }
+    }
+
+    /// The path messages name the file by.
+    fn shown(&self) -> &Path {
+        match self {
+            Location::Tree { path, .. } | Location::Alone(path) => path,
+        }
+    }
+}
+
+/// A working-tree file, or a file outside any tree, with the stamp and bytes of when mend last
+/// read or wrote it.
 #[derive(Debug)]
 pub struct DiskFile {
-    root: PathBuf,
-    path: PathBuf,
+    location: Location,
     stamp: DiskStamp,
     bytes: Vec<u8>,
     detected: Option<Detected>,
+    /// The file did not exist when last looked at, so its absence is no change.
+    absent: bool,
 }
 
 impl DiskFile {
@@ -158,21 +186,44 @@ impl DiskFile {
     /// It does not reuse [`read_working_tree_file`](super::read_working_tree_file): the stamp must
     /// come from the opened file, so that it describes the same version as the bytes.
     pub fn read(root: &Path, path: &Path) -> io::Result<DiskFile> {
-        let full = root.join(path);
-        let (stamp, bytes) = read_with_stamp(&full)?;
-        Ok(DiskFile {
+        DiskFile::read_at(Location::Tree {
             root: root.to_path_buf(),
             path: path.to_path_buf(),
+        })
+    }
+
+    /// Reads the file at `path`, which belongs to no working tree, and records its stamp and
+    /// bytes; its messages name it by `path` (S059; D048).
+    pub fn read_alone(path: &Path) -> io::Result<DiskFile> {
+        DiskFile::read_at(Location::Alone(path.to_path_buf()))
+    }
+
+    fn read_at(location: Location) -> io::Result<DiskFile> {
+        let (stamp, bytes) = read_with_stamp(&location.full())?;
+        Ok(DiskFile {
+            location,
             stamp,
             bytes,
             detected: None,
+            absent: false,
         })
     }
 
     /// The record of the file at `path`, which belongs to no working tree and did not exist when
-    /// mend looked (S059 AC18).
-    pub fn absent(_path: &Path) -> DiskFile {
-        todo!("S059")
+    /// mend looked: while it still does not, it is unchanged, and once it exists it has changed
+    /// unless it is empty (S059 AC18).
+    pub fn absent(path: &Path) -> DiskFile {
+        DiskFile {
+            location: Location::Alone(path.to_path_buf()),
+            // No file has this stamp, so a file made since is read and compared.
+            stamp: DiskStamp {
+                modified: SystemTime::UNIX_EPOCH,
+                size: 0,
+            },
+            bytes: Vec::new(),
+            detected: None,
+            absent: true,
+        }
     }
 
     /// Records that mend wrote `bytes` to the file: its stamp is taken now.
@@ -180,6 +231,7 @@ impl DiskFile {
         self.stamp = stamp_of(&fs::metadata(self.full_path())?)?;
         self.bytes = bytes.to_vec();
         self.detected = None;
+        self.absent = false;
         Ok(())
     }
 
@@ -211,8 +263,13 @@ impl DiskFile {
         let full = self.full_path();
         let stamp = match fs::metadata(&full).and_then(|m| stamp_of(&m)) {
             Ok(stamp) => stamp,
+            Err(e) if self.absent && e.kind() == io::ErrorKind::NotFound => {
+                return Inspection::Unchanged;
+            }
             Err(e) => return missing_or_unreadable(&e),
         };
+        // Once the file exists, its absence would be a deletion.
+        self.absent = false;
         if stamp == self.stamp {
             return Inspection::Unchanged;
         }
@@ -234,7 +291,7 @@ impl DiskFile {
     pub fn decide(&mut self, moment: CheckMoment, unsaved_edits: bool) -> DiskReport {
         match self.inspect() {
             Inspection::Unreadable { reason } => {
-                let text = format!("cannot read {}: {reason}", self.path.display());
+                let text = format!("cannot read {}: {reason}", self.location.shown().display());
                 report(DiskDecision::Proceed, Some(error(text)))
             }
             Inspection::Deleted if unsaved_edits => self.differs(Detected::Deleted, moment),
@@ -261,7 +318,7 @@ impl DiskFile {
     }
 
     fn full_path(&self) -> PathBuf {
-        self.root.join(&self.path)
+        self.location.full()
     }
 
     fn reload_silently(&mut self, stamp: DiskStamp, bytes: Vec<u8>) -> DiskReport {
@@ -270,7 +327,7 @@ impl DiskFile {
         self.detected = None;
         let message = StatusMessage {
             level: MessageLevel::Info,
-            text: format!("reloaded {}", self.path.display()),
+            text: format!("reloaded {}", self.location.shown().display()),
         };
         report(
             DiskDecision::ReloadSilently {
@@ -286,7 +343,7 @@ impl DiskFile {
     /// the message only on a new detection.
     fn differs(&mut self, detected: Detected, moment: CheckMoment) -> DiskReport {
         let message = (self.detected != Some(detected)).then(|| {
-            let path = self.path.display();
+            let path = self.location.shown().display();
             error(match detected {
                 Detected::Changed => format!("{path} changed on disk"),
                 Detected::Deleted => format!("{path} was deleted on disk"),

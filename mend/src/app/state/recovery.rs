@@ -98,6 +98,8 @@ struct Published {
 
 /// A published copy of a right buffer.
 struct Copy {
+    /// The copy's name in the store (S059 AC17).
+    name: PathBuf,
     /// The buffer's revision when it was published, so an unchanged buffer is not copied again.
     revision: u64,
     text: String,
@@ -129,17 +131,20 @@ impl RecoveryCopies {
             let Some(store) = published.store.clone() else {
                 return Vec::new();
             };
-            let copies: Vec<(PathBuf, String, FileForm)> = published
+            let copies: Vec<(PathBuf, PathBuf, String, FileForm)> = published
                 .buffers
                 .iter()
-                .map(|(key, copy)| (key.path.clone(), copy.text.clone(), copy.form.clone()))
+                .map(|(key, copy)| {
+                    let (name, text, form) = (&copy.name, &copy.text, &copy.form);
+                    (key.path.clone(), name.clone(), text.clone(), form.clone())
+                })
                 .collect();
             (store, copies)
         };
         copies
             .into_iter()
-            .filter(|(path, text, form)| store.write(path, text, form).is_ok())
-            .map(|(path, _, _)| path)
+            .filter(|(_, name, text, form)| store.write(name, text, form).is_ok())
+            .map(|(path, _, _, _)| path)
             .collect()
     }
 }
@@ -165,9 +170,10 @@ impl App {
                 .and_then(|meta| meta.modified())
                 .ok();
             let text = decode(&copy.content).text;
+            let path = self.recovered_path(&copy.path);
             self.recovery
                 .offered
-                .insert(copy.path, Offered { text, modified });
+                .insert(path, Offered { text, modified });
         }
         shared.lock().store = Some(store.clone());
         self.recovery.shared = shared;
@@ -206,12 +212,13 @@ impl App {
         let Some(offered) = self.recovery.offered.get(&key.path) else {
             return;
         };
-        let loaded = Loaded {
+        let mut loaded = Loaded {
             path: key.path.clone(),
             left: offered.text.clone(),
             right: String::new(),
             right_read_only: None,
         };
+        self.recovered_right(&mut loaded);
         self.insert_view(key, loaded);
     }
 
@@ -260,6 +267,7 @@ impl App {
                 continue;
             };
             let copy = Copy {
+                name: self.copy_name(&key.path),
                 revision,
                 text: view.right.lines.to_string(),
                 form: disk.form().clone(),
@@ -331,8 +339,9 @@ impl App {
     /// Deletes the copy of `path` from the store; it is no longer this session's to delete.
     fn delete_copy(&mut self, path: &Path) -> Result<(), RecoveryError> {
         self.recovery.written.remove(path);
+        let name = self.copy_name(path);
         match self.recovery.store.as_ref() {
-            Some(store) => store.delete(path),
+            Some(store) => store.delete(&name),
             None => Ok(()),
         }
     }
@@ -350,6 +359,7 @@ impl App {
         self.files.remove(&key);
         self.disks.remove(&key);
         self.placeholders.remove(&key);
+        self.settle_two_file_sidebar();
         if self.open.as_ref() == Some(&key) {
             self.open = None;
             let focus = self.focus;

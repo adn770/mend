@@ -10,8 +10,7 @@ use mend_core::git::{
     ChangeStatus, ChangedFile, GitError, GitRunner, ReviewList, list_changes, list_unmerged,
     resolve_base,
 };
-
-use mend_core::review::{NoIndexEntry, NoIndexReview, RecoveryStore};
+use mend_core::review::{EntryStatus, NoIndexEntry, NoIndexReview, RecoveryStore};
 
 use super::Capabilities;
 use super::loader::{RelistFn, Relisted};
@@ -70,6 +69,24 @@ pub fn review_entries(
     (entries, state)
 }
 
+/// The sidebar row of the `--no-index` `entry`, as the review model takes it (S059; D048).
+pub fn changed_file(entry: &NoIndexEntry) -> ChangedFile {
+    let status = match entry.status {
+        EntryStatus::Added => ChangeStatus::Added,
+        EntryStatus::Deleted => ChangeStatus::Deleted,
+        _ => ChangeStatus::Modified,
+    };
+    ChangedFile {
+        status,
+        path: entry.path.clone(),
+        old_path: None,
+        old_mode: None,
+        new_mode: None,
+        old_id: None,
+        binary: entry.binary,
+    }
+}
+
 /// Reads the review again for a refresh: resolves the left side `request` names, lists the
 /// changed files under `paths` (untracked ones only when `untracked`) and the unmerged files
 /// (S053; D018, D047, D058).
@@ -111,29 +128,40 @@ pub fn relist_fn(
     })
 }
 
-/// The sidebar row of the `--no-index` `entry`, as the review model takes it (S059; D048).
-#[allow(dead_code)]
-pub fn changed_file(_entry: &NoIndexEntry) -> ChangedFile {
-    todo!("S059")
+/// The recovery store of a `--no-index` run under the recovery root `state_root`, named from the
+/// absolute path of the right side `new`, which is taken relative to `cwd` when relative (S059
+/// AC16; D044, D048).
+pub fn no_index_store(state_root: &Path, cwd: &Path, new: &Path) -> RecoveryStore {
+    // `.` components and a final `/` do not make another path of the same side.
+    let absolute: PathBuf = cwd.join(new).components().collect();
+    RecoveryStore::for_no_index(state_root, &absolute)
 }
 
-/// The recovery store of a `--no-index` run under `state_root`, named from the right side `new`
-/// (S059 AC16; D044, D048).
-#[allow(dead_code)]
-pub fn no_index_store(_state_root: &Path, _cwd: &Path, _new: &Path) -> RecoveryStore {
-    todo!("S059")
+/// What a `--no-index` review turned out to hold: no files when two directories have no differing
+/// file, or when the two files given have equal contents, which end the run with `no changes`
+/// unless the right side's recovery store has copies (`recovery_copies`), which keep it open
+/// (S059 AC18; D044, D048, D051, D063). There is no untracked hint.
+pub fn no_index_review_state(review: &NoIndexReview, recovery_copies: bool) -> ReviewState {
+    // Two files always make one entry; it is empty when both hold the same bytes (D063).
+    let identical = |entry: &NoIndexEntry| {
+        !review.sidebar && entry.status == EntryStatus::Modified && entry.left == entry.right
+    };
+    if review.entries.iter().all(identical) {
+        ReviewState::Empty {
+            untracked: 0,
+            recovery_copies,
+        }
+    } else {
+        ReviewState::Files
+    }
 }
 
-/// What a `--no-index` review turned out to hold (S059 AC18; D044, D048, D051, D063).
-#[allow(dead_code)]
-pub fn no_index_review_state(_review: &NoIndexReview, _recovery_copies: bool) -> ReviewState {
-    todo!("S059")
-}
-
-/// The system temporary folder, where a `--no-index` right file is a temporary copy (D048).
-#[allow(dead_code)]
-pub fn temp_folder(_tmpdir: Option<OsString>) -> PathBuf {
-    todo!("S059")
+/// The system temporary folder, where a `--no-index` right file is a temporary copy: `$TMPDIR`
+/// given as `tmpdir`, or `/tmp` when it is unset or empty (D048).
+pub fn temp_folder(tmpdir: Option<OsString>) -> PathBuf {
+    tmpdir
+        .filter(|dir| !dir.is_empty())
+        .map_or_else(|| PathBuf::from("/tmp"), PathBuf::from)
 }
 
 /// The variables of [`Env`] read through `var`, which gives a variable's value or `None` when it

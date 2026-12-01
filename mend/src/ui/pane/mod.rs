@@ -20,6 +20,7 @@ use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Clear, Widget};
 
 use super::colors::{Change, Depth, Rgb, Section, Styles, rgb_to_256};
+use super::text::{shorten, text_width};
 
 /// One pane: the buffer it shows and everything its drawing needs.
 pub struct Pane<'a> {
@@ -537,6 +538,9 @@ pub enum TitleHead<'a> {
         /// The new path of a renamed or copied file; `None` for other files.
         new_path: Option<&'a str>,
     },
+    /// Either pane of a `--no-index` review: the side's path as given on the command line, or
+    /// the directory as given joined with the file's relative path (D048, D063).
+    Path(&'a str),
 }
 
 /// What the top border of a pane says.
@@ -566,15 +570,36 @@ impl PaneTitle<'_> {
                 side_name,
                 new_path: None,
             } => side_name.to_string(),
+            TitleHead::Path(path) => path.to_string(),
         };
+        text.push_str(&self.tail());
+        text
+    }
+
+    /// What follows the head: the notes, then the unsaved marker.
+    fn tail(&self) -> String {
+        let mut tail = String::new();
         for note in self.notes.list() {
-            text.push_str(NOTE_SEPARATOR);
-            text.push_str(&note);
+            tail.push_str(NOTE_SEPARATOR);
+            tail.push_str(&note);
         }
         if self.unsaved {
-            text.push(' ');
-            text.push_str(UNSAVED);
+            tail.push(' ');
+            tail.push_str(UNSAVED);
         }
+        tail
+    }
+
+    /// The title text within `room` columns: a [`TitleHead::Path`] longer than the room its
+    /// notes leave is shortened in the middle, as sidebar paths are (D010, D063); other titles
+    /// are as [`PaneTitle::text`] gives them.
+    pub fn text_within(&self, room: usize) -> String {
+        let TitleHead::Path(path) = self.head else {
+            return self.text();
+        };
+        let tail = self.tail();
+        let mut text = shorten(path, room.saturating_sub(text_width(&tail)));
+        text.push_str(&tail);
         text
     }
 }

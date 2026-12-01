@@ -151,11 +151,22 @@ pub fn load_no_index(
     right: &Path,
     temp_dir: &Path,
 ) -> Result<NoIndexReview, NoIndexError> {
+    load(left, right, temp_dir, None)
+}
+
+/// The review of `left` against `right`; a left stream keeps its bytes from `previous` when given
+/// (see [`reload_no_index`]).
+fn load(
+    left: &Path,
+    right: &Path,
+    temp_dir: &Path,
+    previous: Option<&NoIndexEntry>,
+) -> Result<NoIndexReview, NoIndexError> {
     let left_is_dir = is_directory(left)?;
     let right_is_dir = is_directory(right)?;
     match (left_is_dir, right_is_dir) {
         (false, false) => Ok(NoIndexReview {
-            entries: vec![load_files(left, right, temp_dir)?],
+            entries: vec![load_files(left, right, temp_dir, previous)?],
             sidebar: false,
         }),
         (true, true) => Ok(NoIndexReview {
@@ -173,29 +184,53 @@ pub fn load_no_index(
 /// anywhere (S059 AC18; D048, D063).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoIndexRight {
-    /// The bytes shown.
+    /// The bytes shown: the file's, a followed link's target's, or a link's own target text;
+    /// empty for a special file or a path with nothing at it.
     pub bytes: Vec<u8>,
-    /// The file saving writes; `None` when the side is read-only.
+    /// The file saving writes, created when it does not exist; `None` when the side is
+    /// read-only.
     pub editable_path: Option<PathBuf>,
     /// The reason for a read-only side, when it is one of the notes.
     pub note: Option<NoIndexNote>,
-    /// Nothing was at the path when it was read.
+    /// Nothing was at the path when it was read: saving an editable side creates the file.
     pub missing: bool,
 }
 
-/// Reads the right-hand file at `path` as a `--no-index` review reads its right files (S059 AC18).
-pub fn read_no_index_right(_path: &Path, _temp_dir: &Path) -> Result<NoIndexRight, NoIndexError> {
-    todo!("S059")
+/// Reads the right-hand file at `path` as a `--no-index` review reads its right files (links
+/// followed to regular files, special files never read, temporary copies read-only); a path with
+/// nothing at it is an empty, missing side that saving creates (S059 AC18; D048, D063).
+pub fn read_no_index_right(path: &Path, temp_dir: &Path) -> Result<NoIndexRight, NoIndexError> {
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            // Saving creates the file, unless it would be a temporary copy (D048).
+            let temporary = in_folder(path, temp_dir);
+            Ok(NoIndexRight {
+                bytes: Vec::new(),
+                editable_path: (!temporary).then(|| path.to_path_buf()),
+                note: temporary.then_some(NoIndexNote::TemporaryCopy),
+                missing: true,
+            })
+        }
+        Err(e) => Err(NoIndexError::read(path, e)),
+        Ok(meta) if !meta.is_symlink() && !meta.is_file() && !meta.is_dir() => {
+            Ok(NoIndexRight::special())
+        }
+        Ok(_) => read_right(path, temp_dir),
+    }
 }
 
-/// Loads the review of `left` against `right` again, for a refresh (S059 AC15).
+/// Loads the review of `left` against `right` again, for a refresh: as [`load_no_index`], except
+/// that a left file given on the command line that is neither a regular file nor a directory,
+/// such as the pipe of a shell's `<(cmd)`, is not read again, since it gives its contents only
+/// once: it keeps the bytes it had in `previous`, the entry of two files as last read (S059 AC15;
+/// D048).
 pub fn reload_no_index(
-    _left: &Path,
-    _right: &Path,
-    _temp_dir: &Path,
-    _previous: Option<&NoIndexEntry>,
+    left: &Path,
+    right: &Path,
+    temp_dir: &Path,
+    previous: Option<&NoIndexEntry>,
 ) -> Result<NoIndexReview, NoIndexError> {
-    todo!("S059")
+    load(left, right, temp_dir, previous)
 }
 
 /// The path git passes for the missing side of an added or deleted file (D048).
@@ -225,51 +260,62 @@ fn is_binary(bytes: &[u8]) -> bool {
     bytes.iter().take(BINARY_PROBE).any(|&b| b == 0)
 }
 
-/// What a right-hand side shows and where saving writes, if anywhere.
-struct RightSide {
-    bytes: Vec<u8>,
-    editable_path: Option<PathBuf>,
-    note: Option<NoIndexNote>,
+/// Whether `path`, given on the command line, gives its contents only once: neither a regular file
+/// nor a directory, such as a pipe (D048).
+fn is_stream(path: &Path) -> bool {
+    !is_dev_null(path) && fs::metadata(path).is_ok_and(|meta| !meta.is_file() && !meta.is_dir())
 }
 
-impl RightSide {
+impl NoIndexRight {
     /// A link that is not followed: its target text, read-only, with the reason (D038, D063).
     fn link(path: &Path, note: NoIndexNote) -> Result<Self, NoIndexError> {
-        Ok(RightSide {
+        Ok(NoIndexRight {
             bytes: link_text(path)?,
             editable_path: None,
             note: Some(note),
+            missing: false,
         })
     }
 
     /// A special file: never read, so it shows no content and cannot be saved (D063).
     fn special() -> Self {
-        RightSide {
+        NoIndexRight {
             bytes: Vec::new(),
             editable_path: None,
             note: Some(NoIndexNote::SpecialFile),
+            missing: false,
         }
     }
 
-    /// No right side: a deleted file.
+    /// No right side: a deleted file, which saving never creates.
     fn absent() -> Self {
-        RightSide {
+        NoIndexRight {
             bytes: Vec::new(),
             editable_path: None,
             note: None,
+            missing: true,
         }
     }
 }
 
-/// The single entry of two files (D048, D063).
-fn load_files(left: &Path, right: &Path, temp_dir: &Path) -> Result<NoIndexEntry, NoIndexError> {
+/// The single entry of two files (D048, D063); a left stream keeps its bytes from `previous`
+/// when given.
+fn load_files(
+    left: &Path,
+    right: &Path,
+    temp_dir: &Path,
+    previous: Option<&NoIndexEntry>,
+) -> Result<NoIndexEntry, NoIndexError> {
+    let kept = previous.filter(|_| is_stream(left));
     let left_bytes = if is_dev_null(left) {
         Vec::new()
+    } else if let Some(previous) = kept {
+        previous.left.clone()
     } else {
         fs::read(left).map_err(|e| NoIndexError::read(left, e))?
     };
     let (status, path, side) = if is_dev_null(right) {
-        (EntryStatus::Deleted, left, RightSide::absent())
+        (EntryStatus::Deleted, left, NoIndexRight::absent())
     } else {
         let status = if is_dev_null(left) {
             EntryStatus::Added
@@ -298,7 +344,7 @@ impl NoIndexEntry {
         right_path: PathBuf,
         left: Vec<u8>,
         left_note: Option<NoIndexNote>,
-        right: RightSide,
+        right: NoIndexRight,
     ) -> Self {
         NoIndexEntry {
             status,
@@ -317,18 +363,18 @@ impl NoIndexEntry {
 
 /// Reads a right-hand file, following a link to a regular file and classifying what saving may
 /// write (D048, D063).
-fn read_right(path: &Path, temp_dir: &Path) -> Result<RightSide, NoIndexError> {
+fn read_right(path: &Path, temp_dir: &Path) -> Result<NoIndexRight, NoIndexError> {
     let meta = fs::symlink_metadata(path).map_err(|e| NoIndexError::read(path, e))?;
     if !meta.is_symlink() {
         return regular_right(path, path.to_path_buf(), temp_dir);
     }
     match fs::metadata(path) {
-        Err(_) => return RightSide::link(path, NoIndexNote::BrokenLink),
+        Err(_) => return NoIndexRight::link(path, NoIndexNote::BrokenLink),
         Ok(target) if target.is_dir() => {
-            return RightSide::link(path, NoIndexNote::LinkToDirectory);
+            return NoIndexRight::link(path, NoIndexNote::LinkToDirectory);
         }
         Ok(target) if !target.is_file() => {
-            return RightSide::link(path, NoIndexNote::LinkToSpecialFile);
+            return NoIndexRight::link(path, NoIndexNote::LinkToSpecialFile);
         }
         Ok(_) => {}
     }
@@ -339,20 +385,33 @@ fn read_right(path: &Path, temp_dir: &Path) -> Result<RightSide, NoIndexError> {
 
 /// A regular right-hand file at `path`, saved to `target`: read-only when `target` lies in the
 /// temporary folder, because it is a copy whose edits would be lost (D048).
-fn regular_right(path: &Path, target: PathBuf, temp_dir: &Path) -> Result<RightSide, NoIndexError> {
+fn regular_right(
+    path: &Path,
+    target: PathBuf,
+    temp_dir: &Path,
+) -> Result<NoIndexRight, NoIndexError> {
     let bytes = fs::read(path).map_err(|e| NoIndexError::read(path, e))?;
     let temporary = in_folder(&target, temp_dir);
-    Ok(RightSide {
+    Ok(NoIndexRight {
         bytes,
         editable_path: (!temporary).then_some(target),
         note: temporary.then_some(NoIndexNote::TemporaryCopy),
+        missing: false,
     })
 }
 
 /// Whether `path` lies inside `folder`, comparing canonical paths since either may be named
 /// through a link (`/var` is `/private/var` on macOS).
 fn in_folder(path: &Path, folder: &Path) -> bool {
-    let canonical = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    // A path with nothing at it is placed by its nearest folder that exists.
+    let canonical = |p: &Path| {
+        fs::canonicalize(p).unwrap_or_else(|_| {
+            p.parent()
+                .zip(p.file_name())
+                .and_then(|(parent, name)| fs::canonicalize(parent).ok().map(|dir| dir.join(name)))
+                .unwrap_or_else(|| p.to_path_buf())
+        })
+    };
     canonical(path).starts_with(canonical(folder))
 }
 
@@ -409,7 +468,7 @@ fn load_directories(
             None => None,
         };
         let right_side = match right_node {
-            Some(Node::Special) => Some(RightSide::special()),
+            Some(Node::Special) => Some(NoIndexRight::special()),
             Some(_) => Some(read_right(&right_path, temp_dir)?),
             None => None,
         };
@@ -429,7 +488,7 @@ fn load_directories(
             right_path,
             left_side.unwrap_or_default(),
             left_note,
-            right_side.unwrap_or_else(RightSide::absent),
+            right_side.unwrap_or_else(NoIndexRight::absent),
         ));
     }
     Ok(entries)

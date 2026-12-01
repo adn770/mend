@@ -9,7 +9,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Widget};
 
 use super::colors::Styles;
-use super::text::{ELLIPSIS, tail_within, text_width};
+use super::text::{shorten, text_width};
 
 /// The sidebar: a bordered list with one row per file of the review model.
 pub struct Sidebar<'a> {
@@ -220,28 +220,6 @@ fn row_path(entry: &ReviewEntry, room: usize) -> String {
         shorten(&old, old_room),
         shorten(&new, new_room)
     )
-}
-
-/// `path` within `room` columns: whole if it fits; else its first component, `…` and its file
-/// name; else `…` and the end of the file name that fits (D010, D063).
-fn shorten(path: &str, room: usize) -> String {
-    if text_width(path) <= room {
-        return path.to_string();
-    }
-    let name = path.rsplit('/').next().unwrap_or(path);
-    if let Some((first, rest)) = path.split_once('/')
-        && rest.contains('/')
-    {
-        let middle = format!("{first}/{ELLIPSIS}/{name}");
-        if text_width(&middle) <= room {
-            return middle;
-        }
-    }
-    if room == 0 {
-        return String::new();
-    }
-    let tail = tail_within(name, room.saturating_sub(text_width(ELLIPSIS)));
-    format!("{ELLIPSIS}{tail}")
 }
 
 #[cfg(test)]

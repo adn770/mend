@@ -4,11 +4,12 @@
 use mend_core::compare::Side;
 use mend_core::config::GutterWidth;
 use mend_core::keymap::Focus;
-use mend_core::review::{EntryStatus, ReviewEntry};
+use mend_core::review::{EntryStatus, NoIndexNote, ReadOnlyReason, ReviewEntry};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Clear, Widget};
 
+use super::no_index::NoIndexFile;
 use super::{App, FileKey, Placeholder, SideNames};
 use crate::ui::gutter::Gutter;
 use crate::ui::pane::{ConflictTint, Pane, PaneTitle, TitleHead, TitleNotes};
@@ -75,12 +76,20 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         .open
         .as_ref()
         .map(|open| open.path.to_string_lossy().into_owned());
-    let (left_title, right_title) = titles(
-        &app.sides,
-        entry,
-        path.as_deref().unwrap_or(""),
-        view.unsaved,
-    );
+    let layout = ScreenLayout::compute(area, placement, app.gutter_width);
+    let no_index = app.open.as_ref().and_then(|open| {
+        app.no_index.as_ref()?.with_file(&open.path, |file| {
+            no_index_titles(file, view.right_read_only, view.unsaved, &layout)
+        })
+    });
+    let (left_title, right_title) = no_index.unwrap_or_else(|| {
+        titles(
+            &app.sides,
+            entry,
+            path.as_deref().unwrap_or(""),
+            view.unsaved,
+        )
+    });
     // A recovery row compares the recovered copy, titled by its time, with the file (D063); an
     // unmerged file's left pane is titled by the version it shows (D042).
     let version_title = view.conflict.as_ref().map(|conflict| conflict.title());
@@ -122,7 +131,6 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
     };
     let prompt_open = screen.status.bar.is_some();
     screen.render(area, buf);
-    let layout = ScreenLayout::compute(area, placement, app.gutter_width);
     // A floating sidebar is drawn over the panes (D063).
     let floating = layout.sidebar.filter(|_| placement == Placement::Floating);
     if !view.blocks.is_empty() {
@@ -231,6 +239,40 @@ fn titles(
         unsaved,
     };
     (left.text(), right.text())
+}
+
+/// The titles of the left and right panes of a `--no-index` file: each side's path as given,
+/// shortened in the middle to fit its pane, with the note of a read-only side (D048, D063).
+fn no_index_titles(
+    file: &NoIndexFile<'_>,
+    right_read_only: Option<ReadOnlyReason>,
+    unsaved: bool,
+    layout: &ScreenLayout,
+) -> (String, String) {
+    // The title runs along the top border, between its corners.
+    let room = |pane: Rect| usize::from(pane.width.saturating_sub(2));
+    let left_path = file.left_path.to_string_lossy();
+    let right_path = file.right_path.to_string_lossy();
+    let left = PaneTitle {
+        head: TitleHead::Path(&left_path),
+        notes: TitleNotes {
+            read_only: file.left_note.map(NoIndexNote::text),
+            ..TitleNotes::default()
+        },
+        unsaved: false,
+    };
+    let right = PaneTitle {
+        head: TitleHead::Path(&right_path),
+        notes: TitleNotes {
+            read_only: right_read_only.map(ReadOnlyReason::note),
+            ..TitleNotes::default()
+        },
+        unsaved,
+    };
+    (
+        left.text_within(room(layout.left)),
+        right.text_within(room(layout.right)),
+    )
 }
 
 impl App {

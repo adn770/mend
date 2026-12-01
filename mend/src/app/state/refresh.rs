@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use mend_core::git::ResolvedBase;
 
 use super::{App, FileKey, Placeholder};
-use crate::app::loader::Refreshed;
+use crate::app::loader::{HeldRefresh, Refreshed};
 use crate::ui::status::Message;
 use crate::ui::summary::Notice;
 
@@ -19,7 +19,7 @@ impl App {
         let Refreshed {
             listing: relisted,
             base_moved,
-            held: _,
+            held,
         } = match self.loader.relist() {
             Ok(refreshed) => refreshed,
             Err(error) => {
@@ -29,6 +29,9 @@ impl App {
         };
         if base_moved {
             self.take_moved_base(relisted.base);
+        }
+        if let Some(held) = held {
+            self.take_held(held);
         }
         self.retry_timed_out();
         let unsaved: Vec<PathBuf> = self
@@ -48,14 +51,43 @@ impl App {
     /// changes and every file is read again when next shown, and the shown one at once (D047).
     fn take_moved_base(&mut self, base: ResolvedBase) {
         self.sides.left = base.title;
-        self.left_rereads = self
+        let kept = self
             .files
             .keys()
             .filter(|key| !key.recovered)
-            .map(|key| key.path.clone())
-            .collect();
+            .map(|key| key.path.clone());
+        self.rereads.only_left(kept);
         self.requested.clear();
         self.placeholders.clear();
+    }
+
+    /// Takes what a refresh read again of the sides the loader holds: the `--no-index` entries,
+    /// which titles and saving follow, and the files whose right side changed (S059 AC15).
+    fn take_held(&mut self, held: HeldRefresh) {
+        let HeldRefresh {
+            entries,
+            right_changed,
+        } = held;
+        self.set_no_index_entries(entries);
+        for path in right_changed {
+            self.reread_right(path);
+        }
+    }
+
+    /// Reads the right side of `path` again when it is next shown, its contents having changed
+    /// in the loader (S059 AC15). A right side checked on disk is left to that check, which keeps
+    /// unsaved edits (D018); one that is not is read-only, so it has none to keep.
+    fn reread_right(&mut self, path: PathBuf) {
+        let key = FileKey::review(path);
+        let unshown = self.placeholders.remove(&key).is_some();
+        let held = !self.disks.contains_key(&key)
+            && self.files.get(&key).is_some_and(|view| !view.unsaved);
+        if unshown || held {
+            self.requested.remove(&key.path);
+        }
+        if held {
+            self.rereads.right(key.path);
+        }
     }
 
     /// Forgets the files whose reading timed out, so that they are read again when shown (D034).

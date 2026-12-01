@@ -31,16 +31,30 @@ impl Disk {
     /// A symlink is refused, so it cannot be saved: the review shows a link's own text, its
     /// target path as git records it, and writing that text through the link would replace the
     /// target's content. Following links to edit their targets is `--no-index`'s (D048, D063).
-    fn read(root: &Path, path: &Path) -> Result<(Disk, DecodedFile), String> {
-        let full = root.join(path);
+    fn read(place: &DiskPlace) -> Result<(Disk, DecodedFile), String> {
+        let full = place.full();
         let meta = fs::symlink_metadata(&full).map_err(|e| e.to_string())?;
         if !meta.is_file() {
             return Err("not a regular file".to_string());
         }
-        let file = DiskFile::read(root, path).map_err(|e| e.to_string())?;
+        let file = match place {
+            DiskPlace::Tree { root, path } => DiskFile::read(root, path),
+            DiskPlace::File { path, .. } => DiskFile::read_alone(path),
+        }
+        .map_err(|e| e.to_string())?;
         let decoded = decode(file.bytes());
         let saved = baseline(&full, &decoded);
         Ok((Disk { full, file, saved }, decoded))
+    }
+
+    /// The record of the `--no-index` file at `path`, which does not exist: saving creates it
+    /// (S059 AC18).
+    fn absent(path: &Path) -> (Disk, DecodedFile) {
+        let full = path.to_path_buf();
+        let file = DiskFile::absent(path);
+        let decoded = decode(&[]);
+        let saved = baseline(&full, &decoded);
+        (Disk { full, file, saved }, decoded)
     }
 
     /// The form a save writes the file with: its line endings, BOM and final newline (D043).
@@ -51,6 +65,25 @@ impl Disk {
     /// Takes `decoded` as the text the file holds, the baseline a save compares with.
     fn set_baseline(&mut self, decoded: &DecodedFile) {
         self.saved = baseline(&self.full, decoded);
+    }
+}
+
+/// Where the right side of a row is read from and saved to (D006, D048).
+enum DiskPlace {
+    /// The file at `path` inside the working tree `root`.
+    Tree { root: PathBuf, path: PathBuf },
+    /// A `--no-index` file saving writes, a followed link's target; `missing` when nothing was at
+    /// it, so that saving creates it (S059 AC18).
+    File { path: PathBuf, missing: bool },
+}
+
+impl DiskPlace {
+    /// The path the file is read from and written to.
+    fn full(&self) -> PathBuf {
+        match self {
+            DiskPlace::Tree { root, path } => root.join(path),
+            DiskPlace::File { path, .. } => path.clone(),
+        }
     }
 }
 
@@ -128,15 +161,48 @@ impl App {
     /// it; each save of it then fails, saying why, and its edits stay until quitting discards
     /// them (D043).
     pub(super) fn record_on_disk(&mut self, key: &FileKey, loaded: &mut Loaded) {
-        let Some(root) = self.root.as_ref().filter(|_| !self.staged) else {
+        let Some(place) = self.disk_place(key) else {
             return;
         };
-        let record = Disk::read(root, &loaded.path).map(|(disk, decoded)| {
+        let read = match &place {
+            // Under `--no-index` a file with nothing at its place is created by saving (S059 AC18).
+            DiskPlace::File {
+                path,
+                missing: true,
+            } => Ok(Disk::absent(path)),
+            _ => Disk::read(&place),
+        };
+        let record = read.map(|(disk, decoded)| {
             loaded.right = decoded.text;
             loaded.right_read_only = decoded.read_only;
             disk
         });
         self.disks.insert(key.clone(), record);
+    }
+
+    /// Where the right side of the row `key` is read from and saved to: the working tree and the
+    /// row's path, or under `--no-index` the file saving writes, a followed link's target (D048).
+    /// `None` when there is nothing to record: under `--staged`, without a working tree, or for a
+    /// read-only `--no-index` side (D006).
+    fn disk_place(&self, key: &FileKey) -> Option<DiskPlace> {
+        if self.staged {
+            return None;
+        }
+        match &self.no_index {
+            Some(no_index) => no_index
+                .with_file(&key.path, |file| {
+                    let path = file.editable_path?.to_path_buf();
+                    Some(DiskPlace::File {
+                        path,
+                        missing: file.missing,
+                    })
+                })
+                .flatten(),
+            None => self.root.clone().map(|root| DiskPlace::Tree {
+                root,
+                path: key.path.clone(),
+            }),
+        }
     }
 
     /// The check of a file when it is shown: a file without unsaved edits that changed on disk is
@@ -416,11 +482,11 @@ impl App {
     /// goes back to the text last read or saved. Either way the status line then says
     /// `reloaded <path>` (D018, D063).
     fn reload_from_disk(&mut self, key: &FileKey) {
-        let Some(root) = self.root.clone() else {
+        let Some(place) = self.disk_place(key) else {
             return;
         };
         let path = key.path.as_path();
-        match Disk::read(&root, path) {
+        match Disk::read(&place) {
             Ok((disk, decoded)) => {
                 self.disks.insert(key.clone(), Ok(disk));
                 if let Some(view) = self.files.get_mut(key) {
@@ -429,7 +495,7 @@ impl App {
                 self.buffers_replaced(key);
                 self.copy_reloaded(key);
             }
-            Err(reason) if root.join(path).exists() => {
+            Err(reason) if place.full().exists() => {
                 let text = format!("cannot read {}: {reason}", path.display());
                 self.status.show(Message::Error(text));
                 return;

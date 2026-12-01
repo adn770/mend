@@ -12,24 +12,30 @@ mod cli;
 mod ui;
 
 use std::io::{self, IsTerminal};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crossterm::event;
 use mend_core::config::{Config, config_path};
 use mend_core::git::{GitRunner, discover_repository, list_changes, list_unmerged, resolve_base};
-use mend_core::review::{RecoveredFile, RecoveryStore, ReviewModel, ReviewSides, recovery_root};
+use mend_core::review::{
+    NoIndexError, NoIndexReview, RecoveredFile, RecoveryStore, ReviewModel, ReviewSides,
+    load_no_index, recovery_root,
+};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
 use app::Ending;
 use app::clipboard::{ArboardClipboard, Clipboard, StdoutTerminal};
-use app::loader::GitLoader;
+use app::loader::{GitLoader, NoIndexPaths};
 use app::shutdown::{SharedSession, end_shared, set_cursor_shape};
-use app::startup::{env_from, look, relist_fn, review_entries, side_request};
-use app::state::{App, Look, RecoveryCopies, Setup, SideNames};
+use app::startup::{
+    env_from, look, no_index_review_state, no_index_store, relist_fn, review_entries, side_request,
+    temp_folder,
+};
+use app::state::{App, Look, NoIndexRun, RecoveryCopies, Setup, SideNames};
 use app::terminal::CrosstermTerminal;
-use cli::{Exit, Mode, Parsed, StartUp, check_startup};
+use cli::{Exit, LeftSide, Mode, Parsed, ReviewState, StartUp, check_startup};
 use ui::colors::{Env, check_themes};
 
 /// How long the loop waits for a terminal event before it looks again for arrived contents.
@@ -66,6 +72,30 @@ struct Prepared {
     config: Config,
     config_path: PathBuf,
     env: Env,
+    review: Review,
+}
+
+/// What the run compares.
+enum Review {
+    /// The changes of a repository.
+    Git(Box<GitReview>),
+    /// Two files or two directories, outside git (D048).
+    NoIndex(Box<NoIndexSession>),
+}
+
+/// A `--no-index` review of two files or two directories, read without git (D048).
+struct NoIndexSession {
+    review: NoIndexReview,
+    /// The paths as given, which a refresh reads again (S059 AC15).
+    paths: NoIndexPaths,
+    /// The store named from the right side's path, unless the state folder is unknown (D044).
+    recovery: Option<RecoveryStore>,
+    /// The copies found in the store, from which the model's `!` rows are made.
+    recovered: Vec<RecoveredFile>,
+}
+
+/// A review of a repository's changes, read through git.
+struct GitReview {
     model: ReviewModel,
     loader: GitLoader,
     sides: SideNames,
@@ -98,22 +128,86 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     // Unknown theme names are configuration errors, found before the terminal is asked anything.
     check_themes(&config, &config_path).map_err(|error| Exit::usage(&error.to_string()))?;
 
-    let Mode::Review {
-        left,
-        right,
-        untracked,
-        paths,
-    } = &options.mode
-    else {
-        // The `--no-index` review is S059's.
-        return Err(Exit::runtime("--no-index is not supported yet"));
+    let review = match &options.mode {
+        Mode::Review {
+            left,
+            right,
+            untracked,
+            paths,
+        } => Review::Git(Box::new(prepare_git(left, *right, *untracked, paths)?)),
+        Mode::NoIndex { old, new } => Review::NoIndex(Box::new(prepare_no_index(old, new)?)),
     };
+    Ok(Prepared {
+        config,
+        config_path,
+        env,
+        review,
+    })
+}
+
+/// The `--no-index` review of `old` against `new`, which runs no git (D048, D061): a path that
+/// cannot be read is a runtime error, a file against a directory a usage error. The recovery
+/// store is named from the right side's path (S059 AC16, AC17; D044).
+fn prepare_no_index(old: &Path, new: &Path) -> Result<NoIndexSession, Exit> {
+    let paths = NoIndexPaths {
+        old: old.to_path_buf(),
+        new: new.to_path_buf(),
+        temp: temp_folder(std::env::var_os("TMPDIR")),
+    };
+    let review =
+        load_no_index(&paths.old, &paths.new, &paths.temp).map_err(|error| match error {
+            NoIndexError::Read { .. } => Exit::runtime(&error.to_string()),
+            NoIndexError::FileAgainstDirectory { .. } => Exit::usage(&error.to_string()),
+        })?;
+    // A store that cannot be named or listed offers nothing; the review goes on without it.
+    let recovery = recovery_root(
+        std::env::var_os("XDG_STATE_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    )
+    .zip(std::env::current_dir().ok())
+    .map(|(state_root, cwd)| no_index_store(&state_root, &cwd, new));
+    let recovered = recovery
+        .as_ref()
+        .and_then(|store| store.list().ok())
+        .map(|listing| listing.copies)
+        .unwrap_or_default();
+    // Recovered copies keep a review without differences open (S059 AC18).
+    check_terminal(no_index_review_state(&review, !recovered.is_empty()))?;
+    Ok(NoIndexSession {
+        review,
+        paths,
+        recovery,
+        recovered,
+    })
+}
+
+/// The last start-up checks once the review is known: an empty review, then the terminal.
+fn check_terminal(state: ReviewState) -> Result<(), Exit> {
+    match check_startup(StartUp {
+        options: Ok(()),
+        config: Ok(()),
+        review: Ok(state),
+        stdin_is_terminal: io::stdin().is_terminal(),
+        stdout_is_terminal: io::stdout().is_terminal(),
+    }) {
+        Some(exit) => Err(exit),
+        None => Ok(()),
+    }
+}
+
+/// The review of the repository's changes, read through git.
+fn prepare_git(
+    left: &LeftSide,
+    right: cli::RightSide,
+    untracked: bool,
+    paths: &[PathBuf],
+) -> Result<GitReview, Exit> {
     let runtime = |error: &dyn std::fmt::Display| Exit::runtime(&error.to_string());
     let cwd = std::env::current_dir().map_err(|e| runtime(&e))?;
     let root = discover_repository(&cwd).map_err(|e| runtime(&e))?;
     // Paths on the command line are relative to the current directory, as for `git diff`.
     let runner = GitRunner::new(&cwd);
-    let request = side_request(left, *right);
+    let request = side_request(left, right);
     let base = resolve_base(&runner, request.base, request.merge_base).map_err(|e| runtime(&e))?;
     let staged = request.staged;
     let list = list_changes(&runner, &base.id, staged, paths).map_err(|e| runtime(&e))?;
@@ -130,16 +224,8 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
         .and_then(|store| store.list().ok())
         .map(|listing| listing.copies)
         .unwrap_or_default();
-    let (entries, state) = review_entries(list, *untracked, !recovered.is_empty());
-    if let Some(exit) = check_startup(StartUp {
-        options: Ok(()),
-        config: Ok(()),
-        review: Ok(state),
-        stdin_is_terminal: io::stdin().is_terminal(),
-        stdout_is_terminal: io::stdout().is_terminal(),
-    }) {
-        return Err(exit);
-    }
+    let (entries, state) = review_entries(list, untracked, !recovered.is_empty());
+    check_terminal(state)?;
 
     let mut model = ReviewModel::new();
     let recovered_paths: Vec<PathBuf> = recovered.iter().map(|copy| copy.path.clone()).collect();
@@ -154,13 +240,10 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
             base: base.id,
             staged,
         },
-        relist_fn(runner, &request, *untracked, paths.clone()),
+        relist_fn(runner, &request, untracked, paths.to_vec()),
     )
     .map_err(|e| runtime(&e))?;
-    Ok(Prepared {
-        config,
-        config_path,
-        env,
+    Ok(GitReview {
         model,
         loader,
         sides,
@@ -176,12 +259,7 @@ fn show(prepared: Prepared) -> i32 {
         config,
         config_path,
         env,
-        model,
-        loader,
-        sides,
-        right,
-        recovery,
-        recovered,
+        review,
     } = prepared;
     // The session starts before the application exists; the application publishes its copies
     // into the same place the session's hook writes them from.
@@ -190,16 +268,20 @@ fn show(prepared: Prepared) -> i32 {
         Ok(started) => started,
         Err(error) => return report(&Exit::runtime(&error.to_string())),
     };
+    let sides = match &review {
+        Review::Git(git) => git.sides.clone(),
+        // A `--no-index` pane is titled by its path, never by a side name (D063).
+        Review::NoIndex(_) => SideNames {
+            left: String::new(),
+            right: String::new(),
+        },
+    };
     let outcome = look(&config, &config_path, &env, &capabilities, sides)
         .map_err(|error| Exit::usage(&error.to_string()))
         .and_then(|look| {
             let parts = LoopParts {
-                model,
-                loader,
+                review,
                 look,
-                right,
-                recovery,
-                recovered,
                 copies,
                 kitty: capabilities.kitty_keyboard,
             };
@@ -215,19 +297,73 @@ fn show(prepared: Prepared) -> i32 {
 
 /// What the event loop builds the application from.
 struct LoopParts {
-    model: ReviewModel,
-    loader: GitLoader,
+    /// What is compared.
+    review: Review,
     look: Look,
-    /// Whether both panes are read-only (D006) and where files are checked and saved (S051).
-    right: RightSide,
-    /// Where the recovery copies go and come from (D044).
-    recovery: Option<RecoveryStore>,
-    /// The copies a previous run left, offered as `!` entries.
-    recovered: Vec<RecoveredFile>,
     /// Where the application publishes the copies the session's hook writes (S052).
     copies: RecoveryCopies,
     /// Whether the kitty keyboard protocol is active, which binds `ctrl+i` (D055).
     kitty: bool,
+}
+
+/// The application over `review` at terminal `size`: a repository's review knows whether both
+/// panes are read-only (D006), where files are checked and saved (S051) and its recovery copies
+/// (D044); a `--no-index` review knows its own paths (D048).
+fn application(
+    config: &Config,
+    review: Review,
+    size: (u16, u16),
+    look: Look,
+    copies: RecoveryCopies,
+) -> App {
+    let git = *match review {
+        Review::Git(git) => git,
+        Review::NoIndex(session) => {
+            return no_index_application(config, *session, size, look, copies);
+        }
+    };
+    let mut app = App::new(Setup {
+        config: config.clone(),
+        model: git.model,
+        loader: Box::new(git.loader),
+        size,
+        look,
+    });
+    app.set_staged(git.right.staged);
+    app.set_root(git.right.root);
+    if let Some(store) = git.recovery {
+        app.set_recovery(store, git.recovered, copies);
+    }
+    app
+}
+
+/// The application over the `--no-index` `session` at terminal `size`, with its recovery copies
+/// (S059 AC15, AC16).
+fn no_index_application(
+    config: &Config,
+    session: NoIndexSession,
+    size: (u16, u16),
+    look: Look,
+    copies: RecoveryCopies,
+) -> App {
+    let NoIndexSession {
+        review,
+        paths,
+        recovery,
+        recovered,
+    } = session;
+    let mut app = App::for_no_index_run(NoIndexRun {
+        config: config.clone(),
+        review,
+        paths,
+        recovered: recovered.iter().map(|copy| copy.path.clone()).collect(),
+        size,
+        look,
+    });
+    if let Some(store) = recovery {
+        app.set_recovery(store, recovered, copies);
+    }
+    app
 }
 
 /// The event loop: takes arrived contents, draws, and hands every terminal event to the
@@ -239,34 +375,19 @@ fn run_loop(
     session: &SharedSession<CrosstermTerminal<io::Stdout>>,
 ) -> io::Result<i32> {
     let LoopParts {
-        model,
-        loader,
+        review,
         look,
-        right,
-        recovery,
-        recovered,
         copies,
         kitty,
     } = parts;
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let size = terminal.size()?;
-    let mut app = App::new(Setup {
-        config: config.clone(),
-        model,
-        loader: Box::new(loader),
-        size: (size.width, size.height),
-        look,
-    });
-    app.set_staged(right.staged);
+    let mut app = application(config, review, (size.width, size.height), look, copies);
     app.set_kitty(kitty);
-    app.set_root(right.root);
     app.set_clipboard(Clipboard::new(
         Box::new(ArboardClipboard::new()),
         Box::new(StdoutTerminal),
     ));
-    if let Some(store) = recovery {
-        app.set_recovery(store, recovered, copies);
-    }
     loop {
         app.poll();
         if let Some(code) = app.exit_code() {

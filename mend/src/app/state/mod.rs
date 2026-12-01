@@ -15,6 +15,7 @@ mod mouse;
 mod no_index;
 mod recovery;
 mod refresh;
+mod rereads;
 mod restore;
 mod save;
 mod scroll;
@@ -50,10 +51,11 @@ use crate::ui::status::{Message, StatusState};
 use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
-#[allow(unused_imports)]
+use no_index::NoIndex;
 pub use no_index::NoIndexRun;
 use recovery::Recovery;
 pub use recovery::RecoveryCopies;
+use rereads::Rereads;
 use save::{Disk, DiskPrompts};
 use search::FindBar;
 
@@ -221,9 +223,10 @@ pub struct App {
     /// The files whose reading has been started, so each is read once (D034). A recovery row is
     /// not read by the loader: its left side is the copy and its right side the file on disk.
     requested: HashSet<PathBuf>,
-    /// The kept files whose left side moved, so that their next reading replaces only that side
-    /// (D047); any other reading of a kept file is ignored (D017).
-    left_rereads: HashSet<PathBuf>,
+    /// The kept files whose next reading replaces a side: the left one once it moved (D047), the
+    /// right one once it changed in the loader, a read-only side of a `--no-index` review (S059
+    /// AC15); any other reading of a kept file is ignored (D017).
+    rereads: Rereads,
     /// The files whose reading ended without text, and what shows instead (D021, D034).
     placeholders: HashMap<FileKey, Placeholder>,
     status: StatusState,
@@ -276,11 +279,19 @@ pub struct App {
     sidebar_scroll: Option<usize>,
     /// The press on a pane's text a drag selects from (D037).
     drag: Option<mouse::DragStart>,
+    /// The paths of a `--no-index` review; `None` in a review of a repository (D048).
+    no_index: Option<NoIndex>,
 }
 
 impl App {
     /// The application at start: the first file opened with the right pane focused (D061).
     pub fn new(setup: Setup) -> App {
+        App::start(setup, true, None)
+    }
+
+    /// The application at start over `setup`, with a sidebar when `sidebar` (D009, D048), and
+    /// the paths of a `--no-index` review when `no_index` is given.
+    fn start(setup: Setup, sidebar: bool, no_index: Option<NoIndex>) -> App {
         let Setup {
             config,
             model,
@@ -300,12 +311,12 @@ impl App {
             model,
             loader,
             size,
-            sidebar: SidebarState::new(size.0, true),
+            sidebar: SidebarState::new(size.0, sidebar),
             focus: Focus::RightPane,
             open: None,
             files: HashMap::new(),
             requested: HashSet::new(),
-            left_rereads: HashSet::new(),
+            rereads: Rereads::default(),
             placeholders: HashMap::new(),
             status: StatusState::new(),
             quit_prompt: false,
@@ -334,6 +345,7 @@ impl App {
             mouse: config.mouse,
             sidebar_scroll: None,
             drag: None,
+            no_index,
         };
         app.model.select_first();
         app.open_selected();
@@ -403,8 +415,21 @@ impl App {
             if let Some(view) = self.files.get_mut(&key) {
                 // A kept right buffer is never replaced (D017); the left side is, once it moved
                 // (D047), unless it shows a version of an unmerged file, which no base changes.
-                if self.left_rereads.remove(&loaded.path) && view.conflict.is_none() {
+                let sides = self.rereads.take(&loaded.path);
+                let left = sides.left && view.conflict.is_none();
+                // A right side the loader holds changed since it was read (S059 AC15).
+                let right = sides.right;
+                if right {
+                    view.reload_right(
+                        &loaded.right,
+                        loaded.right_read_only,
+                        self.clipboard.as_ref(),
+                    );
+                }
+                if left {
                     view.reload_left(loaded.left, self.clipboard.as_ref());
+                }
+                if left || right {
                     self.buffers_replaced(&key);
                 }
                 continue;
@@ -412,7 +437,7 @@ impl App {
             self.insert_view(key, loaded);
         }
         for unshown in self.loader.unshown() {
-            self.left_rereads.remove(&unshown.path);
+            self.rereads.forget_left(&unshown.path);
             let key = FileKey::review(unshown.path);
             self.placeholders.insert(key, unshown.placeholder);
         }

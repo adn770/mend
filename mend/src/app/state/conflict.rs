@@ -187,7 +187,7 @@ impl App {
                 view.forget_conflict();
             }
             if !key.recovered {
-                self.left_rereads.insert(key.path.clone());
+                self.rereads.left(key.path.clone());
                 self.requested.remove(&key.path);
             }
         }

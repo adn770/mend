@@ -22,7 +22,6 @@ use crate::ui::summary::{Notice, Summary};
 
 mod no_index;
 
-#[allow(unused_imports)]
 pub use no_index::{NoIndexEntries, NoIndexLoader, NoIndexPaths};
 
 /// The text of both sides of a file once read.
@@ -137,16 +136,18 @@ pub struct Refreshed {
     pub listing: Relisted,
     /// The left side moved, so the files already read have another left text.
     pub base_moved: bool,
-    /// The sides held by the loader, as a `--no-index` review's are; `None` for a git review.
+    /// The sides held by the loader, as a `--no-index` review's are; `None` for a git review,
+    /// whose right side is checked on disk instead (D018).
     pub held: Option<HeldRefresh>,
 }
 
-/// What a refresh read again of a review whose both sides the loader holds (S059 AC15; D048).
+/// What a refresh read again of a review whose both sides the loader holds rather than reads from
+/// git or the working tree: a `--no-index` review (S059 AC15; D048).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldRefresh {
     /// The review's entries as read now.
     pub entries: NoIndexEntries,
-    /// The files whose right side changed.
+    /// The files whose right side changed: they are read again when shown.
     pub right_changed: Vec<PathBuf>,
 }
 

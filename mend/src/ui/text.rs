@@ -30,3 +30,25 @@ pub(crate) fn tail_within(text: &str, room: usize) -> &str {
     }
     text[start..].trim_start_matches(|c| char_width(c) == 0)
 }
+
+/// `path` within `room` columns: whole if it fits; else its first component, `…` and its file
+/// name; else `…` and the end of the file name that fits (D010, D063).
+pub(crate) fn shorten(path: &str, room: usize) -> String {
+    if text_width(path) <= room {
+        return path.to_string();
+    }
+    let name = path.rsplit('/').next().unwrap_or(path);
+    if let Some((first, rest)) = path.split_once('/')
+        && rest.contains('/')
+    {
+        let middle = format!("{first}/{ELLIPSIS}/{name}");
+        if text_width(&middle) <= room {
+            return middle;
+        }
+    }
+    if room == 0 {
+        return String::new();
+    }
+    let tail = tail_within(name, room.saturating_sub(text_width(ELLIPSIS)));
+    format!("{ELLIPSIS}{tail}")
+}
