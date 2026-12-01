@@ -471,10 +471,12 @@ impl FileView {
 
 impl App {
     /// Whether the pane on `side` may be edited: only the right one, not under `--staged`
-    /// (D006), and only for a file that is valid UTF-8 with one line-ending style (D043).
+    /// (D006), not the empty pane of a deleted file (D041), and only for a file that is valid
+    /// UTF-8 with one line-ending style (D043).
     pub(super) fn editable(&self, side: Side) -> bool {
         side == Side::Right
             && !self.staged
+            && !self.open_deleted()
             && self
                 .open_file()
                 .is_some_and(|view| view.right_read_only.is_none())

@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use mend_core::git::{
-    ChangedFile, ConflictLabels, ConflictSide, GitError, GitRunner, ResolvedBase, UnmergedFile,
-    conflict_labels, read_conflict_version,
+    ChangedFile, ConflictLabels, ConflictSide, GitError, GitRunner, ResolvedBase, RestoreError,
+    UnmergedFile, conflict_labels, read_conflict_version, restore_deleted,
 };
 use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, ReviewSides, decode};
 
@@ -105,9 +105,9 @@ pub trait Loader {
 
     /// Restores the deleted file at `path` to the working tree from the review's left side with
     /// `git restore --source=<base> --worktree -- <path>`; the error is git's message (S057;
-    /// D041, D063).
+    /// D041, D063). A loader that cannot reach git says so.
     fn restore(&mut self, _path: &Path) -> Result<(), String> {
-        todo!("S057")
+        Err(NO_RESTORE.to_string())
     }
 }
 
@@ -135,6 +135,12 @@ pub struct Refreshed {
 
 /// What a loader that cannot list the review again answers to a refresh.
 const NO_REFRESH: &str = "cannot refresh this review";
+
+/// What a loader that cannot reach git answers to a restore.
+const NO_RESTORE: &str = "cannot restore files in this review";
+
+/// What a restore of a path the review does not list answers.
+const NOT_LISTED: &str = "no such file in this review";
 
 /// How a refresh lists the review again: resolves the left side and lists the files (S053).
 pub type RelistFn = Box<dyn FnMut() -> Result<Relisted, GitError>>;
@@ -220,9 +226,11 @@ struct Conflicts {
     versions: HashMap<PathBuf, ConflictVersions>,
 }
 
-/// What a [`GitLoader`] refreshes through.
+/// What a [`GitLoader`] refreshes and restores through.
 struct Relister {
     relist: RelistFn,
+    /// Runs git in the repository root, for restoring a deleted file (S057).
+    runner: GitRunner,
     /// The sides the worker reads each file with.
     sides: Arc<Mutex<ReviewSides>>,
 }
@@ -296,6 +304,7 @@ impl GitLoader {
             versions: HashMap::new(),
         }));
         let worker_conflicts = Arc::clone(&conflicts);
+        let restorer = runner.clone();
         let mut loader = GitLoader::spawn_sharing(
             entries,
             Box::new(move |change| {
@@ -312,7 +321,11 @@ impl GitLoader {
             }),
             conflicts,
         )?;
-        loader.relister = Some(Relister { relist, sides });
+        loader.relister = Some(Relister {
+            relist,
+            runner: restorer,
+            sides,
+        });
         Ok(loader)
     }
 }
@@ -445,6 +458,29 @@ impl Loader for GitLoader {
             listing,
             base_moved,
         })
+    }
+
+    fn restore(&mut self, path: &Path) -> Result<(), String> {
+        let Some(relister) = self.relister.as_ref() else {
+            return Err(NO_RESTORE.to_string());
+        };
+        let Some(entry) = self.entries.get(path) else {
+            return Err(NOT_LISTED.to_string());
+        };
+        let sides = lock(&relister.sides).clone();
+        // The listing may be older than the disk: a file made again at the path since is no
+        // longer deleted, and git would overwrite it (D041). `--staged` keeps its own refusal.
+        if !sides.staged && sides.root.join(path).symlink_metadata().is_ok() {
+            return Err(RestoreError::NotDeleted.to_string());
+        }
+        restore_deleted(
+            &relister.runner,
+            &sides.root,
+            &sides.base,
+            sides.staged,
+            entry,
+        )
+        .map_err(|error| error.to_string())
     }
 }
 
