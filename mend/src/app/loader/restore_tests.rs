@@ -273,3 +273,71 @@ fn ac6_a_path_the_review_does_not_list_is_not_restored() {
     assert!(!repo.root().join("other.txt").exists());
     assert!(!repo.root().join("f.txt").exists(), "f.txt is left alone");
 }
+
+/// A repository where `<dir>/x.txt` is committed, then deleted with its folders.
+fn deleted_under(dir: &str) -> Repo {
+    let repo = Repo::new();
+    fs::create_dir_all(repo.root().join(dir)).expect("create the folders");
+    let file = format!("{dir}/x.txt");
+    repo.write(&file, "x\n");
+    repo.git(&["add", &file]);
+    repo.git(&["commit", "-q", "-m", "add x.txt"]);
+    let top = dir.split('/').next().expect("a folder");
+    fs::remove_dir_all(repo.root().join(top)).expect("delete the folders");
+    repo
+}
+
+#[test]
+fn ac10_a_folder_now_a_file_is_named_and_left_alone() {
+    let repo = deleted_under("sub");
+    let mut loader = loader(&repo, &head_request());
+    assert_eq!(listed(&mut loader), [deleted("sub/x.txt")]);
+    // The user makes a file where the folder was, after the listing.
+    repo.write("sub", "mine\n");
+
+    let error = loader
+        .restore(Path::new("sub/x.txt"))
+        .expect_err("sub is not a folder");
+
+    assert_eq!(error, "sub is not a folder");
+    assert_eq!(worktree_text(&repo, "sub"), "mine\n", "sub is untouched");
+    assert_eq!(listed(&mut loader), [deleted("sub/x.txt")]);
+}
+
+#[test]
+fn ac10_a_symlink_to_a_folder_is_not_followed() {
+    let repo = deleted_under("sub");
+    let mut loader = loader(&repo, &head_request());
+    let elsewhere = repo.root().join("elsewhere");
+    fs::create_dir(&elsewhere).expect("create elsewhere");
+    std::os::unix::fs::symlink("elsewhere", repo.root().join("sub")).expect("link sub");
+
+    let error = loader
+        .restore(Path::new("sub/x.txt"))
+        .expect_err("sub is a symlink, not a folder");
+
+    assert_eq!(error, "sub is not a folder");
+    let link = fs::symlink_metadata(repo.root().join("sub")).expect("sub is still there");
+    assert!(link.file_type().is_symlink(), "sub is still the link");
+    assert!(
+        !elsewhere.join("x.txt").exists(),
+        "nothing written through it"
+    );
+    assert_eq!(listed(&mut loader), [deleted("sub/x.txt")]);
+}
+
+#[test]
+fn ac10_the_first_part_that_is_not_a_folder_is_named_from_the_root() {
+    let repo = deleted_under("a/b/c");
+    let mut loader = loader(&repo, &head_request());
+    fs::create_dir(repo.root().join("a")).expect("create a");
+    repo.write("a/b", "mine\n");
+
+    let error = loader
+        .restore(Path::new("a/b/c/x.txt"))
+        .expect_err("a/b is not a folder");
+
+    assert_eq!(error, "a/b is not a folder");
+    assert_eq!(worktree_text(&repo, "a/b"), "mine\n", "a/b is untouched");
+    assert_eq!(listed(&mut loader), [deleted("a/b/c/x.txt")]);
+}
