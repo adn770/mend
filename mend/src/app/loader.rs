@@ -12,8 +12,11 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
-use mend_core::git::{ChangedFile, GitError, GitRunner, ResolvedBase, UnmergedFile};
-use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, ReviewSides};
+use mend_core::git::{
+    ChangedFile, ConflictLabels, ConflictSide, GitError, GitRunner, ResolvedBase, UnmergedFile,
+    conflict_labels, read_conflict_version,
+};
+use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, ReviewSides, decode};
 
 use crate::ui::summary::{Notice, Summary};
 
@@ -29,6 +32,23 @@ pub struct Loaded {
     /// Why the right side cannot be edited: it is not valid UTF-8 or mixes line endings (D043,
     /// S047). `None` when it may be edited.
     pub right_read_only: Option<ReadOnlyReason>,
+}
+
+/// The three versions of an unmerged file and the titles that name them (S056; D042, D063).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConflictVersions {
+    /// Ours (stage 2), in working-tree form; `None` when the current side deleted the file.
+    pub ours: Option<String>,
+    /// Theirs (stage 3); `None` when the other side deleted the file.
+    pub theirs: Option<String>,
+    /// The common ancestor (stage 1); `None` when the sides added the file independently.
+    pub ancestor: Option<String>,
+    /// The versions that exist but git failed to read, with git's message; their text is
+    /// `None` (D063).
+    pub unreadable: Vec<(ConflictSide, String)>,
+    /// The titles of the versions for the operation in progress; the plain side names when git
+    /// failed to read them (D063).
+    pub labels: ConflictLabels,
 }
 
 /// What the comparison area shows instead of the panes for a file that has no text to compare
@@ -65,6 +85,14 @@ pub trait Loader {
     /// right after [`Loader::finished`].
     fn unshown(&mut self) -> Vec<Unshown> {
         Vec::new()
+    }
+
+    /// The versions of the unmerged file at `path`, whose [`Loaded`] has arrived; `None` for a file
+    /// that is not unmerged, or when its conflict is not shown (`--staged`). For an unmerged file
+    /// the application takes the left pane's text from these versions, not from
+    /// [`Loaded::left`] (S056; D042).
+    fn conflict_versions(&mut self, _path: &Path) -> Option<ConflictVersions> {
+        None
     }
 
     /// Reads the review again for a refresh: resolves the left side afresh and lists the changed
@@ -171,6 +199,18 @@ pub struct GitLoader {
     /// How a refresh lists the review again, and the sides the worker reads with, whose left
     /// side it moves; `None` for a loader that cannot refresh.
     relister: Option<Relister>,
+    /// The unmerged files and the versions the worker has read of them (S056).
+    conflicts: Arc<Mutex<Conflicts>>,
+}
+
+/// What a [`GitLoader`] knows of the unmerged files, shared with its worker (S056; D042).
+#[derive(Default)]
+struct Conflicts {
+    /// The unmerged files by path.
+    unmerged: HashMap<PathBuf, UnmergedFile>,
+    /// The versions read of each unmerged file, stored before its text is sent, so they are
+    /// there when the text arrives.
+    versions: HashMap<PathBuf, ConflictVersions>,
 }
 
 /// What a [`GitLoader`] refreshes through.
@@ -181,8 +221,20 @@ struct Relister {
 }
 
 impl GitLoader {
-    /// A loader for the review's `entries`, each read by `load` on one worker thread.
-    pub fn spawn(entries: Vec<ChangedFile>, mut load: LoadFn) -> io::Result<GitLoader> {
+    /// A loader for the review's `entries`, each read by `load` on one worker thread, which knows
+    /// of no unmerged file; the tests give their own `load`.
+    #[cfg(test)]
+    pub fn spawn(entries: Vec<ChangedFile>, load: LoadFn) -> io::Result<GitLoader> {
+        GitLoader::spawn_sharing(entries, load, Arc::default())
+    }
+
+    /// A loader for the review's `entries`, each read by `load` on one worker thread, which
+    /// shares `conflicts` with the loader.
+    fn spawn_sharing(
+        entries: Vec<ChangedFile>,
+        mut load: LoadFn,
+        conflicts: Arc<Mutex<Conflicts>>,
+    ) -> io::Result<GitLoader> {
         let (requests, inbox) = mpsc::channel::<ChangedFile>();
         let (outbox, outcomes) = mpsc::channel::<Outcome>();
         let worker = thread::Builder::new()
@@ -206,34 +258,96 @@ impl GitLoader {
             worker: Some(worker),
             unshown: Vec::new(),
             relister: None,
+            conflicts,
         })
+    }
+
+    /// Whether the right side is the index (`--staged`), where an unmerged file is only
+    /// summarised (D042).
+    fn staged(&self) -> bool {
+        self.relister
+            .as_ref()
+            .is_some_and(|relister| lock(&relister.sides).staged)
     }
 
     /// A loader reading the review's `entries` from git with `runner`, which works in the
     /// repository root, and from the working tree of `sides`; a refresh lists the review again
-    /// with `relist` and reads later files against the left side it resolves (D047).
+    /// with `relist` and reads later files against the left side it resolves (D047). The
+    /// `unmerged` files have their versions read and, under `--staged`, are summarised (S056;
+    /// D042).
     pub fn for_review(
         entries: Vec<ChangedFile>,
+        unmerged: Vec<UnmergedFile>,
         runner: GitRunner,
         sides: ReviewSides,
         relist: RelistFn,
     ) -> io::Result<GitLoader> {
         let sides = Arc::new(Mutex::new(sides));
         let worker_sides = Arc::clone(&sides);
-        let mut loader = GitLoader::spawn(
+        let conflicts = Arc::new(Mutex::new(Conflicts {
+            unmerged: by_path(unmerged),
+            versions: HashMap::new(),
+        }));
+        let worker_conflicts = Arc::clone(&conflicts);
+        let mut loader = GitLoader::spawn_sharing(
             entries,
             Box::new(move |change| {
                 let sides = lock(&worker_sides).clone();
-                mend_core::review::load_entry(&runner, &sides, change)
+                let content = mend_core::review::load_entry(&runner, &sides, change)?;
+                let unmerged = lock(&worker_conflicts).unmerged.get(&change.path).cloned();
+                if let Some(file) = unmerged.filter(|file| !file.is_submodule()) {
+                    let versions = read_versions(&runner, &file);
+                    lock(&worker_conflicts)
+                        .versions
+                        .insert(change.path.clone(), versions);
+                }
+                Ok(content)
             }),
+            conflicts,
         )?;
         loader.relister = Some(Relister { relist, sides });
         Ok(loader)
     }
 }
 
+/// The files of `unmerged` by path.
+fn by_path(unmerged: Vec<UnmergedFile>) -> HashMap<PathBuf, UnmergedFile> {
+    unmerged
+        .into_iter()
+        .map(|file| (file.path.clone(), file))
+        .collect()
+}
+
+/// Reads the versions of the unmerged `file` in working-tree form, with the labels of the
+/// operation in progress; what git fails to read does not fail the file (D042, D063).
+fn read_versions(runner: &GitRunner, file: &UnmergedFile) -> ConflictVersions {
+    let _ = (runner, file);
+    todo!("S056")
+}
+
+/// The versions of an unmerged file whose `existing` sides are each read by `read`, with the
+/// labels `labels` reads. A version `read` fails on is unreadable, keeping git's message, and
+/// labels that fail to read are the plain `ours`, `theirs` and `ancestor`; neither fails the
+/// file (D063).
+fn versions_from(
+    existing: &[ConflictSide],
+    mut read: impl FnMut(ConflictSide) -> Result<String, GitError>,
+    labels: impl FnOnce() -> Result<ConflictLabels, GitError>,
+) -> ConflictVersions {
+    let _ = (existing, &mut read, labels);
+    todo!("S056")
+}
+
 impl Loader for GitLoader {
     fn start(&mut self, path: &Path) {
+        // Under `--staged` an unmerged file is not among the entries: it is only summarised.
+        if self.staged() && lock(&self.conflicts).unmerged.contains_key(path) {
+            self.unshown.push(Unshown {
+                path: path.to_path_buf(),
+                placeholder: Placeholder::Summary(Summary::Unmerged),
+            });
+            return;
+        }
         if let Some(entry) = self.entries.get(path) {
             // A send fails only once the worker has ended; `finished` then reports why.
             let _ = self.requests.send(entry.clone());
@@ -262,6 +376,11 @@ impl Loader for GitLoader {
         std::mem::take(&mut self.unshown)
     }
 
+    fn conflict_versions(&mut self, path: &Path) -> Option<ConflictVersions> {
+        let _ = path;
+        todo!("S056")
+    }
+
     fn relist(&mut self) -> Result<Refreshed, String> {
         let Some(relister) = self.relister.as_mut() else {
             return Err(NO_REFRESH.to_string());
@@ -278,6 +397,13 @@ impl Loader for GitLoader {
             .iter()
             .map(|entry| (entry.path.clone(), entry.clone()))
             .collect();
+        let mut conflicts = lock(&self.conflicts);
+        conflicts.unmerged = by_path(listing.unmerged.clone());
+        // A file resolved since is no longer a conflict; one still unmerged keeps its versions
+        // until it is read again.
+        let Conflicts { unmerged, versions } = &mut *conflicts;
+        versions.retain(|path, _| unmerged.contains_key(path));
+        drop(conflicts);
         Ok(Refreshed {
             listing,
             base_moved,
@@ -285,10 +411,10 @@ impl Loader for GitLoader {
     }
 }
 
-/// The sides behind `sides`; a worker that panicked holding them left them whole, since it only
-/// clones them.
-fn lock(sides: &Mutex<ReviewSides>) -> MutexGuard<'_, ReviewSides> {
-    sides.lock().unwrap_or_else(PoisonError::into_inner)
+/// The value behind `mutex`; a worker that panicked holding it left it whole, since it only
+/// clones from it or inserts one entry into it.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl GitLoader {
@@ -312,6 +438,8 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
         .unwrap_or("(no message)")
 }
 
+#[cfg(test)]
+mod conflict_tests;
 #[cfg(test)]
 mod relist_tests;
 #[cfg(test)]

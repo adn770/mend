@@ -62,6 +62,7 @@ fn topic_loader(repo: &Repo) -> GitLoader {
     let listing = reread_review(&repo.runner(), &request, false, &[]).expect("a listing");
     GitLoader::for_review(
         listing.entries,
+        listing.unmerged,
         repo.runner(),
         ReviewSides {
             root: repo.root().to_path_buf(),

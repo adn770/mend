@@ -4,6 +4,7 @@
 //! screen.
 
 mod change;
+mod conflict;
 mod draw;
 mod edit;
 mod file;
@@ -54,6 +55,8 @@ use search::FindBar;
 
 #[cfg(test)]
 mod change_tests;
+#[cfg(test)]
+mod conflict_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use crossterm::event;
 use mend_core::config::{Config, config_path};
-use mend_core::git::{GitRunner, discover_repository, list_changes, resolve_base};
+use mend_core::git::{GitRunner, discover_repository, list_changes, list_unmerged, resolve_base};
 use mend_core::review::{RecoveredFile, RecoveryStore, ReviewModel, ReviewSides, recovery_root};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -117,6 +117,8 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
     let base = resolve_base(&runner, request.base, request.merge_base).map_err(|e| runtime(&e))?;
     let staged = request.staged;
     let list = list_changes(&runner, &base.id, staged, paths).map_err(|e| runtime(&e))?;
+    // Unmerged files are listed first and resolved in the working tree (D042).
+    let unmerged = list_unmerged(&runner, paths).map_err(|e| runtime(&e))?;
     let recovery = recovery_root(
         std::env::var_os("XDG_STATE_HOME").as_deref(),
         std::env::var_os("HOME").as_deref(),
@@ -141,10 +143,11 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
 
     let mut model = ReviewModel::new();
     let recovered_paths: Vec<PathBuf> = recovered.iter().map(|copy| copy.path.clone()).collect();
-    model.refresh(&entries, &[], &recovered_paths, &[]);
+    model.refresh(&entries, &unmerged, &recovered_paths, &[]);
     let sides = SideNames::new(&base.title, staged);
     let loader = GitLoader::for_review(
         entries,
+        unmerged,
         GitRunner::new(&root),
         ReviewSides {
             root: root.clone(),
