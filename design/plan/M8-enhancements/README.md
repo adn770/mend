@@ -12,6 +12,6 @@ the core is built ([D063]).
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S062](S062.md) | Configurable undo limits, with a total size cap | S061 | todo |
+| [S062](S062.md) | Configurable undo limits, with a total size cap | S061 | done |
 
 [D063]: ../../decisions/D063.md
