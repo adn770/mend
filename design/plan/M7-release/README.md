@@ -12,4 +12,4 @@ mend is verified in real terminals and documented.
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S061](S061.md) | Documentation and final acceptance in real terminals | all | todo |
+| [S061](S061.md) | Documentation and final acceptance in real terminals | all | done |
