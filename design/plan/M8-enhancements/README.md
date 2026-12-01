@@ -13,5 +13,6 @@ the core is built ([D063]).
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S062](S062.md) | Configurable undo limits, with a total size cap | S061 | done |
+| [S066](S066.md) | Band styles: smooth wedges and improved blocks | S062 | todo |
 
 [D063]: ../../decisions/D063.md

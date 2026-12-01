@@ -46,7 +46,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D010](D010.md) | The file list is flat | Accepted |
 | [D011](D011.md) | File status marks are git's one-letter codes, coloured | Accepted |
 | [D012](D012.md) | Sidebar visible at start, hidden automatically on narrow terminals | Accepted |
-| [D013](D013.md) | Empty side of a change: underline plus gutter band | Accepted |
+| [D013](D013.md) | Empty side of a change: underline plus gutter band | Accepted, amended by D069 |
 | [D014](D014.md) | Status area: pane titles and one bottom status line | Accepted |
 | [D015](D015.md) | The left pane takes focus, read-only | Accepted |
 | [D016](D016.md) | Review keys follow vimdiff and Meld conventions | Superseded by D036 |
@@ -68,7 +68,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D032](D032.md) | Testing in three layers, with screen snapshots | Accepted |
 | [D033](D033.md) | edtui fork scope, revised after prototyping | Accepted |
 | [D034](D034.md) | git command usage, revised after prototyping | Accepted, amended by D064 |
-| [D035](D035.md) | Gutter width is configurable, adaptive by default | Accepted |
+| [D035](D035.md) | Gutter width is configurable, adaptive by default | Accepted, amended by D069 |
 | [D036](D036.md) | Review keys revised for laptop keyboards | Accepted |
 | [D037](D037.md) | Basic mouse support | Accepted |
 | [D038](D038.md) | Mode changes, symlinks and submodules | Accepted |
@@ -96,9 +96,10 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D060](D060.md) | tmux is supported, with a documented setup | Accepted |
 | [D061](D061.md) | Start-up state, line numbers, status-line layout, details | Accepted |
 | [D062](D062.md) | Implementation process: fork workflow, TDD pipeline, commits | Accepted |
-| [D063](D063.md) | Details settled while writing the implementation stories | Accepted |
+| [D063](D063.md) | Details settled while writing the implementation stories | Accepted, amended by D069 |
 | [D064](D064.md) | Changed files are listed with `git diff-index`, which never writes the index | Accepted |
 | [D065](D065.md) | Signals are caught with `signal-hook` | Accepted |
 | [D066](D066.md) | terminfo is read with the `terminfo` crate | Accepted |
 | [D067](D067.md) | Dates are shown in local time with the `jiff` crate | Accepted |
 | [D068](D068.md) | OSC 52 text is base64-encoded with the `base64` crate | Accepted |
+| [D069](D069.md) | Band style: smooth wedges by default, improved blocks as a fallback | Accepted |

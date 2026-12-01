@@ -87,6 +87,12 @@ When a change has lines on only one side, the band narrows to a single row on th
 the row just above the gap, which is underlined in the change's colour across the whole pane. At
 the very start of a file the band alone marks the gap ([D013]).
 
+Band edges follow an S curve, so a band leaves and meets each pane level, and each gutter cell
+shows the character and two colours that best match the band's shape in it. The `band_style`
+setting, or `--band-style` for one run, chooses the characters: `smooth`, the default, uses the
+sextants and smooth diagonal wedges of Unicode 13; `blocks` uses half blocks only, for terminals
+without them. With colour off both draw shaded half blocks ([D069]).
+
 Each pane's top border names what it shows: the left pane its revision and path
 (`HEAD:src/a.rs`), the right pane `working tree` or `index`, followed by `●` while there are
 unsaved edits. One status line at the bottom shows the vim editing mode when the vim keymap is in
@@ -431,6 +437,7 @@ uses the terminal's terminfo entry ([D031]).
 | `theme` | unset |
 | `underline_color` | `"auto"` |
 | `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 ([D035]) |
+| `band_style` | `"smooth"` (sextants and wedges), or `"blocks"` ([D069]) |
 | `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins ([D053]) |
 | `indent` | `"auto"`, detected per file (`spaces`, `tabs`, [D057]) |
 | `indent_width` | `2` |
@@ -525,6 +532,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D066] | terminfo is read with the `terminfo` crate |
 | [D067] | Dates are shown in local time with the `jiff` crate |
 | [D068] | OSC 52 text is base64-encoded with the `base64` crate |
+| [D069] | Band style: smooth wedges by default, improved blocks as a fallback |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -594,4 +602,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D066]: decisions/D066.md
 [D067]: decisions/D067.md
 [D068]: decisions/D068.md
+[D069]: decisions/D069.md
 [edtui]: https://github.com/preiter93/edtui
