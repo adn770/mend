@@ -44,7 +44,8 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
         &unsaved,
         &app.styles,
         app.focus == Focus::Sidebar,
-    );
+    )
+    .scrolled(app.sidebar_scroll);
     let entry = app.open.as_ref().and_then(|open| {
         app.model
             .rows()

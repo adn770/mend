@@ -463,9 +463,30 @@ impl FileView {
     }
 
     /// Drops the meld selection of the pane on `side`.
-    fn clear_selection(&mut self, side: Side) {
+    pub(super) fn clear_selection(&mut self, side: Side) {
         *self.anchors.side_mut(side) = None;
         self.pane_mut(side).selection = None;
+    }
+
+    /// Makes the selection a mouse drag gave the pane on `side` through edtui the meld
+    /// selection, between carets around the characters it covers, the pane staying modeless
+    /// (D037, D054).
+    pub(super) fn adopt_drag_selection(&mut self, side: Side) {
+        let state = self.pane_mut(side);
+        state.mode = EditorMode::Insert;
+        let Some(selection) = state.selection.clone() else {
+            return;
+        };
+        let after =
+            |at: Index2| Index2::new(at.row, (at.col + 1).min(row_len(&state.lines, at.row)));
+        let (anchor, caret) = if selection.start <= selection.end {
+            (selection.start, after(selection.end))
+        } else {
+            (after(selection.start), selection.end)
+        };
+        state.cursor = caret;
+        *self.anchors.side_mut(side) = Some(anchor);
+        self.show_selection(side);
     }
 }
 
@@ -480,6 +501,14 @@ impl App {
             && self
                 .open_file()
                 .is_some_and(|view| view.right_read_only.is_none())
+    }
+
+    /// The focus of the pane on `side`, the inverse of [`App::focused_side`].
+    pub(super) fn pane_focus(side: Side) -> Focus {
+        match side {
+            Side::Left => Focus::LeftPane,
+            Side::Right => Focus::RightPane,
+        }
     }
 
     /// The pane that has the focus, `None` while the sidebar has it.

@@ -121,10 +121,20 @@ fn editor_view(state: &mut EditorState, tab_width: usize) -> EditorView<'_, '_> 
 /// line-number column of `diff`'s two files (D061).
 pub fn text_area(area: Rect, diff: &LineDiff) -> Rect {
     let inner = Block::bordered().inner(area);
-    let number_width = to_u16(number_column_width(diff)).min(inner.width);
+    let numbers = number_area(area, diff);
     Rect {
-        x: inner.x + number_width,
-        width: inner.width - number_width,
+        x: numbers.right(),
+        width: inner.width - numbers.width,
+        ..inner
+    }
+}
+
+/// The area of a pane's line-number column in a pane drawn over `area`: inside its border, left
+/// of [`text_area`], as wide as [`number_column_width`] of `diff` allows (D061, D063).
+pub fn number_area(area: Rect, diff: &LineDiff) -> Rect {
+    let inner = Block::bordered().inner(area);
+    Rect {
+        width: to_u16(number_column_width(diff)).min(inner.width),
         ..inner
     }
 }

@@ -11,6 +11,7 @@ mod file;
 mod filter;
 mod hints;
 mod indent;
+mod mouse;
 mod recovery;
 mod refresh;
 mod restore;
@@ -22,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind, MouseButton, MouseEventKind};
+use crossterm::event::{Event, KeyEvent as CtKeyEvent, KeyEventKind};
 use edtui::{EditorMode, SyntaxHighlighter};
 use mend_core::config::{Config, GutterWidth, KeymapName};
 use mend_core::keymap::{
@@ -44,9 +45,7 @@ use crate::ui::colors::{Background, Depth, Styles};
 use crate::ui::input::key_event;
 use crate::ui::pane::highlighter;
 use crate::ui::screen::{Placement, ScreenLayout, SidebarState};
-use crate::ui::sidebar;
 use crate::ui::status::{Message, StatusState};
-use crate::ui::summary::is_too_small;
 use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
@@ -265,6 +264,13 @@ pub struct App {
     recovery: Recovery,
     /// The clipboard both panes of every file share, once installed (D049).
     clipboard: Option<Clipboard>,
+    /// Mouse events are handled; `false` with `mouse = false` (D037).
+    mouse: bool,
+    /// The first row of the sidebar's list since the wheel scrolled it, until the next keyboard
+    /// move of the selection (D063).
+    sidebar_scroll: Option<usize>,
+    /// The press on a pane's text a drag selects from (D037).
+    drag: Option<mouse::DragStart>,
 }
 
 impl App {
@@ -320,6 +326,9 @@ impl App {
             disk_prompts: DiskPrompts::default(),
             recovery: Recovery::new(),
             clipboard: None,
+            mouse: config.mouse,
+            sidebar_scroll: None,
+            drag: None,
         };
         app.model.select_first();
         app.open_selected();
@@ -333,9 +342,7 @@ impl App {
             // mend inserts a terminal paste itself; edtui would also overwrite its clipboard
             // (D033, D049).
             Event::Paste(text) => self.terminal_paste(&text),
-            Event::Mouse(mouse) if mouse.kind == MouseEventKind::Down(MouseButton::Left) => {
-                self.click(mouse.column, mouse.row)
-            }
+            Event::Mouse(mouse) => self.mouse(mouse),
             Event::Resize(width, height) => {
                 self.size = (width, height);
                 self.sidebar.resize(width);
@@ -552,7 +559,12 @@ impl App {
         // An information message lasts until the next key press (D050).
         self.status.key_pressed(key);
         self.editing.begin_key();
+        let selected = self.selected_key();
         self.key_event(event);
+        // A keyboard move of the selection brings it back into view (D063).
+        if self.selected_key() != selected {
+            self.sidebar_scroll = None;
+        }
         self.note_edits();
     }
 
@@ -777,6 +789,8 @@ impl App {
     /// Shows or hides the sidebar as S044 defines (D012).
     fn toggle_sidebar(&mut self) {
         self.sidebar.toggle();
+        // Showing the sidebar again opens it with the selection in view (D063).
+        self.sidebar_scroll = None;
         self.keep_focus_visible();
     }
 
@@ -823,6 +837,8 @@ impl App {
         };
         // The find bar searched the file shown until now (D055).
         self.close_find();
+        // A drag selects from a press on the text shown until now (D037).
+        self.drag = None;
         self.matcher.interrupt(Interrupt::FileSwitch);
         self.set_focus(Focus::RightPane);
         let text_rows = self.text_rows();
@@ -861,27 +877,6 @@ impl App {
             || self.go_to_line_prompt.is_some()
             || self.find_bar.is_some()
             || self.filter_input
-    }
-
-    /// A left click: on a row of the sidebar it opens that file (D012). While a prompt or an input
-    /// line is open ([`App::input_open`]), a click changes nothing.
-    fn click(&mut self, column: u16, row: u16) {
-        self.matcher.interrupt(Interrupt::MouseClick);
-        if self.input_open() {
-            return;
-        }
-        if is_too_small(self.size.0, self.size.1) {
-            // Only the notice is drawn: there is no row to click (D051).
-            return;
-        }
-        let Some(sidebar_area) = self.layout().sidebar else {
-            return;
-        };
-        if let Some(index) = sidebar::row_at(&self.model, sidebar_area, column, row)
-            && self.model.select_row(index)
-        {
-            self.open_from_sidebar();
-        }
     }
 }
 

@@ -29,6 +29,59 @@ impl Linked {
     }
 }
 
+/// Both cursors, left and right, as the last sideways wheel step left them, possibly out of view:
+/// while the driving pane's cursor stays there, drawing keeps the shared offset the wheel set
+/// (D063, Q235).
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct WheelHold(Option<(Index2, Index2)>);
+
+impl WheelHold {
+    /// Holds the offset a sideways wheel step just set, the cursors standing at `left` and
+    /// `right`.
+    fn arm(&mut self, left: Index2, right: Index2) {
+        self.0 = Some((left, right));
+    }
+
+    /// Keeps holding an offset after the wheel moved the cursors to `left` and `right` without a
+    /// key: the wheel is not a key (D063, Q235).
+    fn follow(&mut self, left: Index2, right: Index2) {
+        if self.0.is_some() {
+            self.arm(left, right);
+        }
+    }
+
+    /// Stops holding the offset, as when the buffers or the place in them change.
+    pub(super) fn release(&mut self) {
+        self.0 = None;
+    }
+
+    /// Whether the offset is still held with the cursor of the pane on `side` at `cursor`; a
+    /// cursor that moved since releases it, so that the view comes back to it.
+    fn holds(&mut self, side: Side, cursor: Index2) -> bool {
+        let held = self.0.is_some_and(|(left, right)| {
+            cursor
+                == match side {
+                    Side::Left => left,
+                    Side::Right => right,
+                }
+        });
+        if !held {
+            self.release();
+        }
+        held
+    }
+}
+
+/// Where the longest line of each buffer ends, in screen columns, measured at the buffers'
+/// revisions, so that sideways wheel steps do not measure every line again (D063).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct LongestLines {
+    /// The left and right buffers' revisions when measured.
+    revisions: (u64, u64),
+    /// The left and right buffers' longest line ends.
+    ends: (usize, usize),
+}
+
 /// The pane opposite `side`.
 fn other(side: Side) -> Side {
     match side {
@@ -143,6 +196,67 @@ impl FileView {
         state.cursor.row = row;
     }
 
+    /// Lets edtui settle the `driving` pane's offsets around its cursor in its `text` area, except
+    /// for the shared horizontal offset a sideways wheel step left while that cursor has not moved
+    /// since (D063, Q235).
+    fn settle_driving(&mut self, driving: Side, text: Rect, tab_width: usize) {
+        let cursor = self.pane(driving).cursor;
+        let held = self
+            .wheel_hold
+            .holds(driving, cursor)
+            .then(|| self.pane(driving).viewport_offset().0);
+        let state = self.pane_mut(driving);
+        settle(state, text, tab_width);
+        if let Some(x) = held {
+            state.set_viewport_offset(x, state.viewport_offset().1);
+        }
+    }
+
+    /// Scrolls both panes sideways by `delta` columns from the offset of the pane on `side`,
+    /// stopping at column 0 and where the longest line of either text ends at the right edge of
+    /// its pane, `widths` the left and right text columns. Each cursor is moved into the columns
+    /// shown, so that edtui keeps the shared offset (D039, D063).
+    fn scroll_sideways(&mut self, side: Side, delta: isize, widths: (usize, usize)) {
+        let ends = self.longest_line_ends();
+        let last = ends
+            .0
+            .saturating_sub(widths.0)
+            .max(ends.1.saturating_sub(widths.1));
+        let (x, _) = self.pane(side).viewport_offset();
+        let offset = if delta < 0 {
+            x.saturating_add_signed(delta)
+        } else if x < last {
+            x.saturating_add_signed(delta).min(last)
+        } else {
+            x
+        };
+        for (state, width) in [(&mut self.left, widths.0), (&mut self.right, widths.1)] {
+            state.set_viewport_offset(offset, state.viewport_offset().1);
+            keep_column_in_view(state, offset, width);
+        }
+        self.linked = Some(Linked {
+            left: self.left.viewport_offset(),
+            right: self.right.viewport_offset(),
+        });
+        // Past the end of a cursor's line no column of it is in view: the wheel's offset holds
+        // until that cursor moves (D063, Q235).
+        self.wheel_hold.arm(self.left.cursor, self.right.cursor);
+    }
+
+    /// Where the longest line of the left and of the right buffer ends, in screen columns,
+    /// measured again only once a buffer's revision has changed.
+    fn longest_line_ends(&mut self) -> (usize, usize) {
+        let revisions = (self.left.revision(), self.right.revision());
+        match self.longest {
+            Some(longest) if longest.revisions == revisions => longest.ends,
+            _ => {
+                let ends = (longest_line_end(&self.left), longest_line_end(&self.right));
+                self.longest = Some(LongestLines { revisions, ends });
+                ends
+            }
+        }
+    }
+
     /// Moves the cursor of the pane on `side` to the start of line `number`, counted from 1: 0
     /// goes to line 1 and a number beyond the end to the last line (D063).
     fn go_to_line(&mut self, side: Side, number: usize) {
@@ -165,6 +279,18 @@ fn keep_column_in_view(state: &mut EditorState, x: usize, width: usize) {
     if !(x..x.saturating_add(width)).contains(&start) {
         state.cursor.col = state.char_at_column(row, x).unwrap_or(x);
     }
+}
+
+/// Where the longest line of `state` ends, in screen columns with tabs expanded; 0 without text
+/// (D063).
+fn longest_line_end(state: &EditorState) -> usize {
+    (0..state.lines.len())
+        .filter_map(|row| {
+            let length = state.lines.len_col(row)?;
+            state.display_cell(row, length).map(|(end, _)| end)
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// How far a key scrolls: a page is the view's height minus one line (D061, D063).
@@ -200,7 +326,7 @@ impl App {
         };
         let text = text_area(driving_area, &view.diff);
         let other_width = usize::from(text_area(other_area, &view.diff).width);
-        settle(view.pane_mut(driving), text, tab_width);
+        view.settle_driving(driving, text, tab_width);
         view.link(driving, rows, other_width);
     }
 
@@ -239,6 +365,30 @@ impl App {
         let side = self.driving_side();
         if let Some(view) = self.open_file_mut() {
             view.scroll_by(side, delta, rows);
+        }
+    }
+
+    /// One wheel step over the pane on `side`, `delta` lines: that pane scrolls and drives the
+    /// other one, whichever pane has the focus (D037, D045, D061).
+    pub(super) fn wheel_pane(&mut self, side: Side, delta: isize) {
+        let rows = self.text_rows();
+        let (_, other_area) = self.pane_areas(side);
+        if let Some(view) = self.open_file_mut() {
+            let other_width = usize::from(text_area(other_area, &view.diff).width);
+            view.scroll_by(side, delta, rows);
+            view.link(side, rows, other_width);
+            view.wheel_hold.follow(view.left.cursor, view.right.cursor);
+        }
+    }
+
+    /// One sideways wheel step over the pane on `side`, `delta` columns: both panes scroll by
+    /// the same offset (D037, D039, D063).
+    pub(super) fn wheel_pane_sideways(&mut self, side: Side, delta: isize) {
+        let layout = self.layout();
+        if let Some(view) = self.open_file_mut() {
+            let left = usize::from(text_area(layout.left, &view.diff).width);
+            let right = usize::from(text_area(layout.right, &view.diff).width);
+            view.scroll_sideways(side, delta, (left, right));
         }
     }
 

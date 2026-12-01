@@ -17,6 +17,8 @@ pub struct Sidebar<'a> {
     unsaved: &'a [PathBuf],
     styles: &'a Styles,
     focused: bool,
+    /// The first row the wheel scrolled the list to, if it did (D063).
+    scroll: Option<usize>,
 }
 
 impl<'a> Sidebar<'a> {
@@ -33,7 +35,14 @@ impl<'a> Sidebar<'a> {
             unsaved,
             styles,
             focused,
+            scroll: None,
         }
+    }
+
+    /// The sidebar with its list scrolled to `scroll`, the first row the wheel scrolled it to;
+    /// `None` keeps the selection in view (D063).
+    pub fn scrolled(self, scroll: Option<usize>) -> Self {
+        Sidebar { scroll, ..self }
     }
 }
 
@@ -57,7 +66,7 @@ impl Widget for Sidebar<'_> {
 
         let rows = self.model.rows();
         let selected = selected_index(self.model, &rows);
-        let first = first_shown(rows.len(), usize::from(inner.height), selected);
+        let first = first_drawn(rows.len(), usize::from(inner.height), selected, self.scroll);
         let shown = rows.iter().enumerate().skip(first);
         for (y, (index, entry)) in (inner.y..inner.bottom()).zip(shown) {
             let row = Rect::new(inner.x, y, inner.width, 1);
@@ -120,20 +129,38 @@ impl Sidebar<'_> {
 }
 
 /// The index among the model's rows of the file drawn at `column`, `row` of the screen, for a
-/// sidebar drawn in `area`; `None` on the border or below the last file.
-pub fn row_at(model: &ReviewModel, area: Rect, column: u16, row: u16) -> Option<usize> {
+/// sidebar drawn in `area` with its list scrolled to `scroll` (see [`Sidebar::scrolled`]); `None`
+/// on the border or below the last file.
+pub fn row_at(
+    model: &ReviewModel,
+    area: Rect,
+    scroll: Option<usize>,
+    column: u16,
+    row: u16,
+) -> Option<usize> {
     let inner = Block::bordered().inner(area);
     if !inner.contains(Position::new(column, row)) {
         return None;
     }
+    let index = first_row(model, area, scroll) + usize::from(row - inner.y);
+    (index < model.rows().len()).then_some(index)
+}
+
+/// The index of the first row drawn in a sidebar drawn in `area` with its list scrolled to
+/// `scroll` (see [`Sidebar::scrolled`]).
+pub fn first_row(model: &ReviewModel, area: Rect, scroll: Option<usize>) -> usize {
+    let height = usize::from(Block::bordered().inner(area).height);
     let rows = model.rows();
-    let first = first_shown(
-        rows.len(),
-        usize::from(inner.height),
-        selected_index(model, &rows),
-    );
-    let index = first + usize::from(row - inner.y);
-    (index < rows.len()).then_some(index)
+    first_drawn(rows.len(), height, selected_index(model, &rows), scroll)
+}
+
+/// The index of the first of `len` rows drawn `height` high: `scroll` when the wheel set it,
+/// else the one that keeps the selection in view; never past the list's end (D063).
+fn first_drawn(len: usize, height: usize, selected: Option<usize>, scroll: Option<usize>) -> usize {
+    match scroll {
+        Some(scroll) => scroll.min(len.saturating_sub(height)),
+        None => first_shown(len, height, selected),
+    }
 }
 
 /// The index of the selected row among `rows`, the model's rows.

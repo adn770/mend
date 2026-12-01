@@ -18,7 +18,7 @@ use mend_core::review::{
 use super::Loaded;
 use super::conflict::ConflictView;
 use super::edit::{Anchors, clamp_column};
-use super::scroll::Linked;
+use super::scroll::{Linked, LongestLines, WheelHold};
 use crate::app::clipboard::Clipboard;
 
 /// A file's two buffers and their comparison. It is kept for the whole session, so the right
@@ -53,6 +53,11 @@ pub(super) struct FileView {
     /// Both panes' offsets after the other pane last followed the driving one; `None` until
     /// the panes are first linked (S049).
     pub(super) linked: Option<Linked>,
+    /// The shared horizontal offset a sideways wheel step holds past a cursor (D063, Q235).
+    pub(super) wheel_hold: WheelHold,
+    /// Where each buffer's longest line ends, measured for sideways wheel steps (D063); `None`
+    /// until first measured and after a buffer is replaced.
+    pub(super) longest: Option<LongestLines>,
     /// The indentation editing follows, detected when the file opened (D057, D063).
     pub(super) indent: Indent,
     /// The right buffer is an unmerged file, whose conflict blocks are found (D042, D061).
@@ -98,6 +103,8 @@ impl FileView {
             anchors: Anchors::default(),
             highlighter,
             linked: None,
+            wheel_hold: WheelHold::default(),
+            longest: None,
             indent,
             markers: false,
             blocks: Vec::new(),
@@ -227,6 +234,9 @@ impl FileView {
         self.rediff_due = None;
         self.anchors = Anchors::default();
         self.linked = None;
+        self.wheel_hold.release();
+        // A new buffer may start again at an earlier revision.
+        self.longest = None;
         self.rediff();
     }
 
@@ -258,6 +268,7 @@ impl FileView {
         self.right.set_viewport_offset(0, offset);
         // The left pane follows the new place, whatever offset it was given before (D045).
         self.linked = None;
+        self.wheel_hold.release();
     }
 
     /// `next-change` (`forward`) or `previous-change` in the pane on `side`, `rows` high: its
