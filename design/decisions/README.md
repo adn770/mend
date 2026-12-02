@@ -103,4 +103,5 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D067](D067.md) | Dates are shown in local time with the `jiff` crate | Accepted |
 | [D068](D068.md) | OSC 52 text is base64-encoded with the `base64` crate | Accepted |
 | [D069](D069.md) | Band style: smooth wedges by default, improved blocks as a fallback | Accepted |
-| [D070](D070.md) | Keys overlay by topic, in columns, with Mac key symbols | Accepted |
+| [D070](D070.md) | Keys overlay by topic, in columns, with Mac key symbols | Accepted, amended by D071 |
+| [D071](D071.md) | Keys a MacBook types with fn | Accepted |

@@ -106,7 +106,8 @@ once, under a topic, with all its keys on one line, including the user's overrid
 flow into as many columns as the screen holds. Information messages last until the next key
 press; errors stay until Esc ([D050]). Keys on screen are written with the Mac's symbols (`⌥⇧↓`,
 `⌃D`) where the keyboard is a Mac's, and in the configuration notation otherwise
-(`key_symbols`, [D070]).
+(`key_symbols`, [D070]); Home, End, Page Up, Page Down and Delete are written as a MacBook types
+them, `fn←` `fn→` `fn↑` `fn↓` `fn⌫` ([D071]).
 
 Focus moves among three regions in screen order, sidebar → left pane → right pane, wrapping
 around and skipping the sidebar while it is hidden ([D046]). The cursor can enter the left pane
@@ -538,6 +539,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D068] | OSC 52 text is base64-encoded with the `base64` crate |
 | [D069] | Band style: smooth wedges by default, improved blocks as a fallback |
 | [D070] | Keys overlay by topic, in columns, with Mac key symbols |
+| [D071] | Keys a MacBook types with fn |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -609,4 +611,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D068]: decisions/D068.md
 [D069]: decisions/D069.md
 [D070]: decisions/D070.md
+[D071]: decisions/D071.md
 [edtui]: https://github.com/preiter93/edtui
