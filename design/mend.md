@@ -101,9 +101,12 @@ short key hints ([D014]).
 
 The right end of the status line always shows how to quit and how to list the keys
 (`ctrl+q quit · ctrl+p keys`, or `:q quit · ? keys` in the vim keymap), preceded by hints for
-the current context when there is room. The keys overlay lists every binding of the active
-keymap by context, including the user's overrides. Information messages last until the next key
-press; errors stay until Esc ([D050]).
+the current context when there is room. The keys overlay lists every action of the active keymap
+once, under a topic, with all its keys on one line, including the user's overrides; the topics
+flow into as many columns as the screen holds. Information messages last until the next key
+press; errors stay until Esc ([D050]). Keys on screen are written with the Mac's symbols (`⌥⇧↓`,
+`⌃D`) where the keyboard is a Mac's, and in the configuration notation otherwise
+(`key_symbols`, [D070]).
 
 Focus moves among three regions in screen order, sidebar → left pane → right pane, wrapping
 around and skipping the sidebar while it is hidden ([D046]). The cursor can enter the left pane
@@ -438,6 +441,7 @@ uses the terminal's terminfo entry ([D031]).
 | `underline_color` | `"auto"` |
 | `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 ([D035]) |
 | `band_style` | `"smooth"` (sextants and wedges), or `"blocks"` ([D069]) |
+| `key_symbols` | `"auto"` (Mac symbols on a Mac), `"mac"` or `"plain"` ([D070]) |
 | `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins ([D053]) |
 | `indent` | `"auto"`, detected per file (`spaces`, `tabs`, [D057]) |
 | `indent_width` | `2` |
@@ -533,6 +537,7 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D067] | Dates are shown in local time with the `jiff` crate |
 | [D068] | OSC 52 text is base64-encoded with the `base64` crate |
 | [D069] | Band style: smooth wedges by default, improved blocks as a fallback |
+| [D070] | Keys overlay by topic, in columns, with Mac key symbols |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -603,4 +608,5 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D067]: decisions/D067.md
 [D068]: decisions/D068.md
 [D069]: decisions/D069.md
+[D070]: decisions/D070.md
 [edtui]: https://github.com/preiter93/edtui

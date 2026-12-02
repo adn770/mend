@@ -83,7 +83,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D047](D047.md) | `--merge-base` compares against the merge-base, as in git | Accepted |
 | [D048](D048.md) | `--no-index` compares two files or two directories, for difftool | Accepted |
 | [D049](D049.md) | One shared clipboard, copied to the system and through OSC 52 | Accepted, amended by D068 |
-| [D050](D050.md) | Help overlay, quit and help hints, message lifetime | Accepted |
+| [D050](D050.md) | Help overlay, quit and help hints, message lifetime | Accepted, amended by D070 |
 | [D051](D051.md) | Command line, exit codes and start-up errors | Accepted |
 | [D052](D052.md) | Limits for long lines and large files | Accepted |
 | [D053](D053.md) | Colour depth, `NO_COLOR` and change markers | Accepted |
@@ -96,10 +96,11 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D060](D060.md) | tmux is supported, with a documented setup | Accepted |
 | [D061](D061.md) | Start-up state, line numbers, status-line layout, details | Accepted |
 | [D062](D062.md) | Implementation process: fork workflow, TDD pipeline, commits | Accepted |
-| [D063](D063.md) | Details settled while writing the implementation stories | Accepted, amended by D069 |
+| [D063](D063.md) | Details settled while writing the implementation stories | Accepted, amended by D069, D070 |
 | [D064](D064.md) | Changed files are listed with `git diff-index`, which never writes the index | Accepted |
 | [D065](D065.md) | Signals are caught with `signal-hook` | Accepted |
 | [D066](D066.md) | terminfo is read with the `terminfo` crate | Accepted |
 | [D067](D067.md) | Dates are shown in local time with the `jiff` crate | Accepted |
 | [D068](D068.md) | OSC 52 text is base64-encoded with the `base64` crate | Accepted |
 | [D069](D069.md) | Band style: smooth wedges by default, improved blocks as a fallback | Accepted |
+| [D070](D070.md) | Keys overlay by topic, in columns, with Mac key symbols | Accepted |
