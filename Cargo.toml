@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["mend-core", "mend"]
+members = ["mend-core", "mend", "mend-e2e"]
 
 [workspace.dependencies]
 edtui = { path = "../edtui" }

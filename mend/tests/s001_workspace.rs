@@ -27,7 +27,7 @@ fn tree_packages(package: &str) -> Vec<String> {
 }
 
 #[test]
-fn ac1_workspace_has_exactly_two_members_and_builds() {
+fn ac1_workspace_has_exactly_its_three_members_and_builds() {
     let meta = metadata();
     let member_ids: Vec<&str> = meta
         .get("workspace_members")
@@ -45,8 +45,9 @@ fn ac1_workspace_has_exactly_two_members_and_builds() {
         .map(|p| field(p, "name"))
         .collect();
     members.sort_unstable();
-    assert_eq!(member_ids.len(), 2, "members: {member_ids:?}");
-    assert_eq!(members, ["mend", "mend-core"]);
+    assert_eq!(member_ids.len(), 3, "members: {member_ids:?}");
+    // S071 (D072) adds the end-to-end harness as the third member.
+    assert_eq!(members, ["mend", "mend-core", "mend-e2e"]);
 
     let has_kind = |name: &str, kind: &str| {
         targets(package(&meta, name))

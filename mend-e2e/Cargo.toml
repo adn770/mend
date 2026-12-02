@@ -1,0 +1,11 @@
+[package]
+name = "mend-e2e"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+portable-pty = "0.9"
+alacritty_terminal = "=0.26.0"
+mend-core = { path = "../mend-core" }
