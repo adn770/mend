@@ -36,6 +36,10 @@ pub use profile::{Options, Term};
 pub use screen::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
 pub use snapshot::{Snapshot, SnapshotError};
 
+// For `snapshot!`, which asserts with insta in the calling test.
+#[doc(hidden)]
+pub use insta;
+
 /// What a pane shows while its file loads (D034).
 const LOADING: &str = "loading…";
 
@@ -132,6 +136,7 @@ pub struct Mend {
     args: Vec<String>,
     env: BTreeMap<String, String>,
     timeout: Duration,
+    profile: String,
 }
 
 impl Mend {
@@ -183,12 +188,13 @@ impl Mend {
             args,
             env,
             timeout: Mend::TIMEOUT,
+            profile: term.name().to_string(),
         }
     }
 
     /// The name of the terminal profile mend runs as.
-    pub fn profile(&self) -> String {
-        todo!("S073")
+    pub fn profile(&self) -> &str {
+        &self.profile
     }
 
     /// Test support: the fixture's repository folder, where mend runs.

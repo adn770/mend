@@ -137,6 +137,11 @@ impl Snapshot {
         self.cells.get(at).copied()
     }
 
+    /// The cursor the header gives.
+    pub(crate) fn cursor(&self) -> Cursor {
+        self.cursor
+    }
+
     /// The snapshot's text.
     fn write(&self) -> Result<String, SnapshotError> {
         write(
