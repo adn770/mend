@@ -1,233 +1,40 @@
 //! The end-to-end driver (S071, D072, D073): runs the real `mend` binary in a pseudo-terminal
 //! played by a named terminal profile, and reads its screen as a grid of cells.
+//!
+//! The harness panics, as an assertion does, when it cannot do what a test asks: the fixture
+//! cannot be made, mend cannot start, or a wait times out.
+//!
+//! Besides the calls the story names, a few items marked *test support* exist so that the
+//! harness's own tests can check what it does: the run's folders, the bytes it sent, a shorter
+//! timeout, and starting with arguments and a configuration file.
+
+mod folders;
+mod grid;
+mod keys;
+mod profile;
+mod screen;
+mod session;
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-/// A named terminal profile (D072): its environment, its answers to mend's queries and its
-/// size.
-#[derive(Clone, Debug)]
-pub struct Term;
+use alacritty_terminal::term::TermMode;
+use alacritty_terminal::term::test::TermSize;
+use mend_core::keymap::KeySequence;
+use portable_pty::PtySize;
 
-impl Term {
-    /// iTerm2: dark, truecolor, kitty keys; the default profile.
-    pub fn iterm2() -> Term {
-        todo!("S071")
-    }
-    /// iTerm2 with a light background.
-    pub fn iterm2_light() -> Term {
-        todo!("S071")
-    }
-    /// Apple's Terminal: 256 colours, no kitty keys.
-    pub fn apple_terminal() -> Term {
-        todo!("S071")
-    }
-    /// A Linux shell over SSH from iTerm2.
-    pub fn ssh_linux() -> Term {
-        todo!("S071")
-    }
-    /// tmux: no background answer, no kitty keys.
-    pub fn tmux() -> Term {
-        todo!("S071")
-    }
-    /// kitty.
-    pub fn kitty() -> Term {
-        todo!("S071")
-    }
-    /// A basic 16-colour `xterm`.
-    pub fn basic16() -> Term {
-        todo!("S071")
-    }
-    /// A terminal run with `NO_COLOR=1`.
-    pub fn mono() -> Term {
-        todo!("S071")
-    }
-    /// The eight profiles, in the order of D072's table.
-    pub fn all() -> Vec<Term> {
-        todo!("S071")
-    }
-    /// The profile's name as D072 writes it (`iterm2`, `apple_terminal`, ...).
-    pub fn name(&self) -> &str {
-        todo!("S071")
-    }
-    /// The same profile at another size, in columns and rows.
-    pub fn size(self, columns: u16, rows: u16) -> Term {
-        let _ = (columns, rows);
-        todo!("S071")
-    }
-    /// The size in columns and rows.
-    pub fn dimensions(&self) -> (u16, u16) {
-        todo!("S071")
-    }
-    /// The value of one of the profile's variables: `TERM`, `COLORTERM`, `TERM_PROGRAM`,
-    /// `LC_TERMINAL` or `NO_COLOR`; `None` when the profile leaves it unset.
-    pub fn var(&self, name: &str) -> Option<String> {
-        let _ = name;
-        todo!("S071")
-    }
-    /// The colour the profile answers to the background query, as red, green, blue.
-    pub fn background_answer(&self) -> Option<(u8, u8, u8)> {
-        todo!("S071")
-    }
-    /// Whether the profile answers the kitty keyboard query.
-    pub fn kitty_keys(&self) -> bool {
-        todo!("S071")
-    }
-    /// The terminfo entry the profile's `TERM` names.
-    pub fn terminfo_entry(&self) -> String {
-        todo!("S071")
-    }
-    /// The same profile naming another terminfo entry; makes a profile whose entry the machine
-    /// lacks.
-    pub fn with_terminfo_entry(self, entry: &str) -> Term {
-        let _ = entry;
-        todo!("S071")
-    }
-    /// Why a test using this profile is skipped on this machine: the message names the profile
-    /// and the missing terminfo entry; `None` when the machine has the entry.
-    pub fn skip_reason(&self) -> Option<String> {
-        todo!("S071")
-    }
-}
+use folders::Folders;
+use session::{Session, Watch, lock};
 
-/// What a test gives `Mend::start_with` besides the fixture and the profile.
-#[derive(Clone, Debug, Default)]
-pub struct Options;
+pub use profile::{Options, Term};
+pub use screen::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
 
-impl Options {
-    /// No arguments and no configuration file.
-    pub fn new() -> Options {
-        todo!("S071")
-    }
-    /// Adds an argument for mend, after the harness's own `--clipboard terminal`.
-    pub fn arg(self, argument: &str) -> Options {
-        let _ = argument;
-        todo!("S071")
-    }
-    /// The text of the configuration file mend finds in its configuration folder.
-    pub fn config(self, text: &str) -> Options {
-        let _ = text;
-        todo!("S071")
-    }
-}
-
-/// A colour of a cell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Color {
-    /// The terminal's own colour.
-    Default,
-    /// One of the 256 palette entries.
-    Indexed(u8),
-    /// A truecolor value.
-    Rgb(u8, u8, u8),
-}
-
-/// The attributes of a cell.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Attrs {
-    /// Bold.
-    pub bold: bool,
-    /// Dim.
-    pub dim: bool,
-    /// Italic.
-    pub italic: bool,
-    /// Underlined, in any style.
-    pub underline: bool,
-    /// Foreground and background swapped.
-    pub reverse: bool,
-    /// Struck through.
-    pub strikethrough: bool,
-}
-
-/// One cell of the screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cell {
-    /// The character; a space for an empty cell and for the continuation of a wide character.
-    pub ch: char,
-    /// The second cell of a wide character.
-    pub wide_continuation: bool,
-    /// The foreground.
-    pub fg: Color,
-    /// The background.
-    pub bg: Color,
-    /// The attributes.
-    pub attrs: Attrs,
-}
-
-/// The shape of the cursor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CursorShape {
-    /// A filled block.
-    Block,
-    /// An underline.
-    Underline,
-    /// A vertical bar.
-    Bar,
-}
-
-/// The cursor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cursor {
-    /// The column, from 0.
-    pub col: u16,
-    /// The row, from 0.
-    pub row: u16,
-    /// Its shape.
-    pub shape: CursorShape,
-    /// Whether it is shown.
-    pub visible: bool,
-}
-
-/// The terminal's modes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Modes {
-    /// The alternate screen is active.
-    pub alt_screen: bool,
-    /// The kitty keyboard flags at the top of the stack; 0 when none are pushed.
-    pub kitty_flags: u8,
-    /// Any mouse reporting mode is on.
-    pub mouse_reporting: bool,
-    /// Bracketed paste is on.
-    pub bracketed_paste: bool,
-}
-
-/// A copy of the screen at one moment.
-#[derive(Clone, Debug)]
-pub struct Screen;
-
-impl Screen {
-    /// Columns and rows.
-    pub fn size(&self) -> (u16, u16) {
-        todo!("S071")
-    }
-    /// The cell at `col`, `row`, both from 0; `None` outside the screen.
-    pub fn cell(&self, col: u16, row: u16) -> Option<Cell> {
-        let _ = (col, row);
-        todo!("S071")
-    }
-    /// Every cell, row by row.
-    pub fn cells(&self) -> &[Cell] {
-        todo!("S071")
-    }
-    /// One row as text: wide characters once, trailing spaces removed.
-    pub fn row_text(&self, row: u16) -> String {
-        let _ = row;
-        todo!("S071")
-    }
-    /// All rows as text, joined with a newline.
-    pub fn text(&self) -> String {
-        todo!("S071")
-    }
-    /// The cursor.
-    pub fn cursor(&self) -> Cursor {
-        todo!("S071")
-    }
-    /// The terminal's modes.
-    pub fn modes(&self) -> Modes {
-        todo!("S071")
-    }
-}
+/// What a pane shows while its file loads (D034).
+const LOADING: &str = "loading…";
 
 /// A mouse button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -258,11 +65,11 @@ pub enum MouseKind {
 /// Modifier keys held during a mouse event, as SGR mouse reports encode them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MouseModifiers {
-    /// Shift is held.
+    /// Shift is held (adds 4 to the button code).
     pub shift: bool,
-    /// Alt is held.
+    /// Alt, also called meta, is held (adds 8).
     pub alt: bool,
-    /// Control is held.
+    /// Control is held (adds 16).
     pub ctrl: bool,
 }
 
@@ -288,6 +95,11 @@ impl MouseModifiers {
         ctrl: true,
         ..Self::NONE
     };
+
+    /// What SGR adds to the button code for these modifiers.
+    fn code(self) -> u32 {
+        4 * u32::from(self.shift) + 8 * u32::from(self.alt) + 16 * u32::from(self.ctrl)
+    }
 }
 
 /// A signal `Mend::signal` sends.
@@ -311,7 +123,13 @@ pub struct Exit {
 }
 
 /// A running `mend` in its pseudo-terminal.
-pub struct Mend;
+pub struct Mend {
+    session: Session,
+    folders: Folders,
+    args: Vec<String>,
+    env: BTreeMap<String, String>,
+    timeout: Duration,
+}
 
 impl Mend {
     /// How long a wait lasts before it fails: 10 s.
@@ -323,128 +141,371 @@ impl Mend {
     /// it as `term` and returns once the first screen is drawn. `None`, after a message on
     /// standard error, when the machine lacks the profile's terminfo entry (the test is skipped).
     pub fn start(fixture: &str, term: Term) -> Option<Mend> {
-        let _ = (fixture, term);
-        todo!("S071")
+        Mend::start_with(fixture, term, Options::new())
     }
-    /// As [`Mend::start`], with the test's arguments and configuration file.
+    /// Test support: as [`Mend::start`], with the test's arguments and configuration file.
     pub fn start_with(fixture: &str, term: Term, options: Options) -> Option<Mend> {
-        let _ = (fixture, term, options);
-        todo!("S071")
+        if let Some(reason) = term.skip_reason() {
+            // Straight to standard error: libtest captures `eprintln!` and shows it only for a
+            // failed test, and a skipped test passes.
+            let _ = writeln!(std::io::stderr(), "{reason}");
+            return None;
+        }
+        let binary = folders::mend_binary();
+        let folders = Folders::create();
+        folders::make_fixture(fixture, &folders.repo);
+        if let Some(text) = &options.config {
+            folders::write_config(&folders, text);
+        }
+        let env = folders::environment(&folders, &term);
+        let mut args = vec!["--clipboard".to_string(), "terminal".to_string()];
+        args.extend(options.args.iter().cloned());
+        let mend = Mend::launch(&binary, folders, &term, args, env);
+        mend.wait_until("the first screen", first_screen_drawn);
+        Some(mend)
     }
-    /// The fixture's repository folder, where mend runs.
+
+    /// Starts `program` in `folders` as `term`, without waiting for anything.
+    fn launch(
+        program: &Path,
+        folders: Folders,
+        term: &Term,
+        args: Vec<String>,
+        env: BTreeMap<String, String>,
+    ) -> Mend {
+        let session = session::spawn(program, &folders, term, &args, &env);
+        Mend {
+            session,
+            folders,
+            args,
+            env,
+            timeout: Mend::TIMEOUT,
+        }
+    }
+
+    /// Test support: the fixture's repository folder, where mend runs.
     pub fn repo(&self) -> &Path {
-        todo!("S071")
+        &self.folders.repo
     }
-    /// The test's `HOME`.
+    /// Test support: the run's `HOME`.
     pub fn home(&self) -> &Path {
-        todo!("S071")
+        &self.folders.home
     }
-    /// The test's `XDG_CONFIG_HOME`.
+    /// Test support: the run's `XDG_CONFIG_HOME`.
     pub fn config_home(&self) -> &Path {
-        todo!("S071")
+        &self.folders.config_home
     }
-    /// The test's `XDG_STATE_HOME`.
+    /// Test support: the run's `XDG_STATE_HOME`.
     pub fn state_home(&self) -> &Path {
-        todo!("S071")
+        &self.folders.state_home
     }
-    /// The test's `TMPDIR`.
+    /// Test support: the run's `TMPDIR`.
     pub fn tmpdir(&self) -> &Path {
-        todo!("S071")
+        &self.folders.tmpdir
     }
-    /// The arguments mend was started with.
+    /// Test support: the arguments mend was started with.
     pub fn args(&self) -> &[String] {
-        todo!("S071")
+        &self.args
     }
-    /// The whole environment mend was started with.
+    /// Test support: the whole environment the harness gave mend.
     pub fn env(&self) -> &BTreeMap<String, String> {
-        todo!("S071")
+        &self.env
     }
-    /// Every byte the harness has written to mend so far: replies to its queries and input.
+    /// Test support: every byte the harness has written to mend so far, replies to its queries
+    /// and input.
     pub fn sent(&self) -> Vec<u8> {
-        todo!("S071")
+        lock(&self.session.shared.state).sent.clone()
     }
     /// Test support: mend's process id.
     pub fn pid(&self) -> Option<u32> {
-        todo!("S071")
+        self.session.pid
     }
-    /// Sets how long a wait lasts before it fails; for tests of the failure.
+    /// Test support: sets how long a wait lasts before it fails.
     pub fn set_timeout(&mut self, timeout: Duration) {
-        let _ = timeout;
-        todo!("S071")
+        self.timeout = timeout;
     }
     /// Presses a key or a sequence in the notation of S031.
     pub fn press(&mut self, keys: &str) {
-        let _ = keys;
-        todo!("S071")
+        let sequence = KeySequence::parse(keys).unwrap_or_else(|e| panic!("press({keys:?}): {e}"));
+        let encoding = keys::Encoding::of(*lock(&self.session.shared.state).emulator.mode());
+        let bytes: Vec<u8> = sequence
+            .events()
+            .iter()
+            .flat_map(|key| keys::encode(key, encoding))
+            .collect();
+        self.input(bytes);
     }
     /// Types text as typed.
     pub fn type_text(&mut self, text: &str) {
-        let _ = text;
-        todo!("S071")
+        self.input(text.as_bytes().to_vec());
     }
     /// Pastes text as a bracketed paste.
     pub fn paste(&mut self, text: &str) {
-        let _ = text;
-        todo!("S071")
+        let mode = *lock(&self.session.shared.state).emulator.mode();
+        // A terminal brackets a paste only when the program asked it to.
+        let bytes = if mode.contains(TermMode::BRACKETED_PASTE) {
+            format!("\x1b[200~{text}\x1b[201~")
+        } else {
+            text.to_string()
+        };
+        self.input(bytes.into_bytes());
     }
     /// Sends a mouse event at `col`, `row`, both from 0, as SGR reports.
     pub fn mouse(&mut self, kind: MouseKind, col: u16, row: u16) {
-        let _ = (kind, col, row);
-        todo!("S071")
+        self.mouse_with(kind, MouseModifiers::NONE, col, row);
     }
-    /// Sends a mouse event with modifier keys held.
+    /// Sends a mouse event with modifier keys held; as [`Mend::mouse`] otherwise.
     pub fn mouse_with(&mut self, kind: MouseKind, modifiers: MouseModifiers, col: u16, row: u16) {
-        let _ = (kind, modifiers, col, row);
-        todo!("S071")
+        let button = |b: MouseButton| match b {
+            MouseButton::Left => 0,
+            MouseButton::Middle => 1,
+            MouseButton::Right => 2,
+        };
+        let (code, last) = match kind {
+            MouseKind::Down(b) => (button(b), 'M'),
+            MouseKind::Up(b) => (button(b), 'm'),
+            MouseKind::Drag(b) => (32 + button(b), 'M'),
+            MouseKind::ScrollUp => (64, 'M'),
+            MouseKind::ScrollDown => (65, 'M'),
+        };
+        let report = format!(
+            "\x1b[<{};{};{}{last}",
+            code + modifiers.code(),
+            u32::from(col) + 1,
+            u32::from(row) + 1
+        );
+        self.input(report.into_bytes());
     }
     /// Resizes the pseudo-terminal.
     pub fn resize(&mut self, columns: u16, rows: u16) {
-        let _ = (columns, rows);
-        todo!("S071")
+        lock(&self.session.shared.state)
+            .emulator
+            .resize(TermSize::new(usize::from(columns), usize::from(rows)));
+        let size = PtySize {
+            rows,
+            cols: columns,
+            pixel_width: 0,
+            pixel_height: 0,
+        };
+        if let Err(e) = self.session.master.resize(size) {
+            panic!("cannot resize the pseudo-terminal: {e}");
+        }
     }
     /// Sends a signal to mend.
     pub fn signal(&mut self, signal: Signal) {
-        let _ = signal;
-        todo!("S071")
+        if let Err(e) = self.kill(signal) {
+            panic!("cannot send {signal:?} to mend: {e}");
+        }
     }
     /// Waits until the screen shows `text` and mend has written nothing for [`Mend::QUIET`].
     pub fn wait_for_text(&mut self, text: &str) {
-        let _ = text;
-        todo!("S071")
+        self.wait_until(&format!("the text {text:?}"), |screen| {
+            screen.text().contains(text)
+        });
     }
     /// Waits until the screen no longer shows `text`, then for the quiet.
     pub fn wait_for_gone(&mut self, text: &str) {
-        let _ = text;
-        todo!("S071")
+        self.wait_until(&format!("the text {text:?} to go"), |screen| {
+            !screen.text().contains(text)
+        });
     }
-    /// Waits until `predicate` holds on the screen, then for the quiet.
+    /// Waits until `predicate` holds on the screen, then for the quiet. A timeout names the
+    /// predicate by where it is written (its closure's path, holding the test's name).
     pub fn wait_for<F: Fn(&Screen) -> bool>(&mut self, predicate: F) {
-        let _ = predicate;
-        todo!("S071")
+        let condition = format!("the predicate {}", std::any::type_name::<F>());
+        self.wait_until(&condition, predicate);
     }
-    /// Waits until mend has written nothing for [`Mend::QUIET`].
+    /// Test support: waits until mend has written nothing for [`Mend::QUIET`].
     pub fn settle(&mut self) {
-        todo!("S071")
+        self.wait_until("the quiet", |_| true);
     }
     /// The screen as it is now.
     pub fn screen(&self) -> Screen {
-        todo!("S071")
+        grid::snapshot(&lock(&self.session.shared.state).emulator)
     }
     /// The texts mend sent through OSC 52, decoded, in order.
     pub fn clipboard(&self) -> Vec<String> {
-        todo!("S071")
+        lock(&self.session.shared.state).clipboard.clone()
     }
     /// Presses mend's quit key and waits for it to exit.
     pub fn quit(&mut self) -> Exit {
-        todo!("S071")
+        self.press("ctrl+q");
+        self.wait_exit()
     }
-    /// Waits for mend to exit by itself.
+    /// Test support: waits for mend to exit by itself.
     pub fn wait_exit(&mut self) -> Exit {
-        todo!("S071")
+        let deadline = Instant::now() + self.timeout;
+        let ended = self.session.shared.watch(|state, now| {
+            if let (Some(code), true) = (state.exit_code, state.eof) {
+                Watch::Done(Ok(code))
+            } else if now >= deadline {
+                Watch::Done(Err(grid::snapshot(&state.emulator).text()))
+            } else {
+                Watch::Until(deadline)
+            }
+        });
+        match ended {
+            Ok(code) => Exit {
+                code,
+                stderr: self.folders.stderr(),
+            },
+            Err(screen) => panic!(
+                "timed out after {:?} waiting for mend to exit\n--- screen ---\n{screen}",
+                self.timeout
+            ),
+        }
+    }
+
+    /// Writes input to mend and waits until it is written, while the reader thread keeps
+    /// draining mend's output; mend no longer reading it is a failure of the test.
+    fn input(&mut self, bytes: Vec<u8>) {
+        let shared = &self.session.shared;
+        let ticket = lock(&shared.state).enqueue(bytes, true);
+        let deadline = Instant::now() + self.timeout;
+        let failure = shared.watch(|state, now| match &state.failed_input {
+            Some((failed, e)) if *failed == ticket => Watch::Done(Some(e.clone())),
+            _ if state.written >= ticket => Watch::Done(None),
+            _ if now >= deadline => {
+                Watch::Done(Some(format!("still writing after {:?}", self.timeout)))
+            }
+            _ => Watch::Until(deadline),
+        });
+        if let Some(e) = failure {
+            panic!("cannot write to mend: {e}");
+        }
+    }
+
+    /// Sends `signal` with the `kill` command: portable-pty can only kill a child, not send it
+    /// any other signal, and no story names a crate (`libc`, `nix`) that would.
+    /// The state's lock is held throughout, so that mend's exit cannot be recorded meanwhile and
+    /// a process id the system has since given to another process is never signalled.
+    fn kill(&self, signal: Signal) -> std::io::Result<()> {
+        let name = match signal {
+            Signal::Terminate => "TERM",
+            Signal::Hangup => "HUP",
+            Signal::Interrupt => "INT",
+        };
+        let state = lock(&self.session.shared.state);
+        if state.exit_code.is_some() {
+            return Err(std::io::Error::other("mend has exited"));
+        }
+        let pid = self
+            .session
+            .pid
+            .ok_or_else(|| std::io::Error::other("mend has no process id"))?;
+        let status = std::process::Command::new("kill")
+            .args(["-s", name, &pid.to_string()])
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("kill exited with {status}")))
+        }
+    }
+
+    /// Waits until `holds` is true of the screen and mend has been quiet for [`Mend::QUIET`]
+    /// (AC7): woken by mend's output, never sleeping for a fixed time.
+    fn wait_until(&self, condition: &str, holds: impl Fn(&Screen) -> bool) {
+        let deadline = Instant::now() + self.timeout;
+        let failed = self.session.shared.watch(|state, now| {
+            let screen = grid::snapshot(&state.emulator);
+            let seen = Seen {
+                held: holds(&screen),
+                ended: state.eof,
+                pending: state.pending(),
+                last_activity: state.last_output.max(state.last_input),
+            };
+            match quiet_step(&seen, now, deadline) {
+                Watch::Done(Ok(())) => Watch::Done(None),
+                Watch::Done(Err(why)) => Watch::Done(Some((why, screen.text()))),
+                Watch::Until(until) => Watch::Until(until),
+            }
+        });
+        if let Some((why, screen)) = failed {
+            let why = match why {
+                WaitFailure::Ended => "mend ended while waiting".to_string(),
+                WaitFailure::TimedOut => format!("timed out after {:?}", self.timeout),
+            };
+            panic!(
+                "{why} for {condition}\n--- screen ---\n{screen}\n--- standard error ---\n{}",
+                self.folders.stderr()
+            );
+        }
     }
 }
 
+/// What a wait sees of the screen and of mend at one moment.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    /// The condition holds on the screen.
+    held: bool,
+    /// mend's output has ended.
+    ended: bool,
+    /// Input the test gave is not written to mend yet.
+    pending: bool,
+    /// When mend last wrote, or the harness last wrote to mend.
+    last_activity: Instant,
+}
+
+/// Why a wait failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WaitFailure {
+    /// mend's output ended without the condition holding.
+    Ended,
+    /// The deadline passed.
+    TimedOut,
+}
+
+/// What a wait does next (AC7): it returns once the condition holds and nothing has gone either
+/// way for [`Mend::QUIET`], looks again when the quiet would be reached, and fails at the
+/// deadline or when mend's output has ended without the condition.
+fn quiet_step(seen: &Seen, now: Instant, deadline: Instant) -> Watch<Result<(), WaitFailure>> {
+    let quiet_from = seen.last_activity + Mend::QUIET;
+    if seen.held && !seen.pending && (now >= quiet_from || seen.ended) {
+        return Watch::Done(Ok(()));
+    }
+    if seen.ended && !seen.held {
+        return Watch::Done(Err(WaitFailure::Ended));
+    }
+    if now >= deadline {
+        return Watch::Done(Err(WaitFailure::TimedOut));
+    }
+    Watch::Until(if seen.held && !seen.pending {
+        quiet_from.min(deadline)
+    } else {
+        deadline
+    })
+}
+
+/// Whether mend's first screen is drawn: the alternate screen holds its status line and no pane
+/// shows the `loading…` that stands in for a file still loading (D034).
+fn first_screen_drawn(screen: &Screen) -> bool {
+    let last = screen.size().1.saturating_sub(1);
+    screen.modes().alt_screen
+        && !screen.row_text(last).is_empty()
+        && !screen.text().contains(LOADING)
+}
+
 impl Drop for Mend {
-    /// Waits for mend to exit, killing it after the timeout.
-    fn drop(&mut self) {}
+    /// Waits for mend to exit, killing it after the timeout, and ends the writer thread.
+    fn drop(&mut self) {
+        let shared = &self.session.shared;
+        let running = lock(&shared.state).exit_code.is_none();
+        // The end of a test closes the terminal mend runs in.
+        if running && self.kill(Signal::Hangup).is_ok() {
+            let deadline = Instant::now() + self.timeout;
+            shared.watch(|state, now| {
+                if state.exit_code.is_some() || now >= deadline {
+                    Watch::Done(())
+                } else {
+                    Watch::Until(deadline)
+                }
+            });
+        }
+        if lock(&shared.state).exit_code.is_none() {
+            let _ = self.session.killer.kill();
+        }
+        // The run's folders go when `self.folders` drops, after this.
+        lock(&shared.state).close_outbox();
+    }
 }

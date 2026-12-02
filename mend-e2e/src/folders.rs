@@ -1,0 +1,180 @@
+//! The folders and files of one run: the fixture, the run's own home and configuration, and
+//! the environment mend gets (AC2, AC3).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::profile::Term;
+
+/// The folders of one run, all inside a fresh temporary folder removed when the run ends.
+pub(crate) struct Folders {
+    pub(crate) root: PathBuf,
+    pub(crate) repo: PathBuf,
+    pub(crate) home: PathBuf,
+    pub(crate) config_home: PathBuf,
+    pub(crate) state_home: PathBuf,
+    pub(crate) tmpdir: PathBuf,
+    pub(crate) stderr: PathBuf,
+}
+
+impl Folders {
+    pub(crate) fn create() -> Folders {
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let name = format!(
+            "mend-e2e-{}-{}-{nanos}",
+            std::process::id(),
+            RUNS.fetch_add(1, Ordering::Relaxed)
+        );
+        let root = std::env::temp_dir().join(name);
+        let made = std::fs::create_dir_all(&root).and_then(|()| root.canonicalize());
+        let root = made.unwrap_or_else(|e| panic!("cannot make {}: {e}", root.display()));
+        let folders = Folders {
+            repo: root.join("repo"),
+            home: root.join("home"),
+            config_home: root.join("config"),
+            state_home: root.join("state"),
+            tmpdir: root.join("tmp"),
+            stderr: root.join("stderr"),
+            root,
+        };
+        for dir in [
+            &folders.home,
+            &folders.config_home,
+            &folders.state_home,
+            &folders.tmpdir,
+        ] {
+            if let Err(e) = std::fs::create_dir(dir) {
+                panic!("cannot make {}: {e}", dir.display());
+            }
+        }
+        folders
+    }
+
+    /// What mend wrote to standard error so far.
+    pub(crate) fn stderr(&self) -> String {
+        std::fs::read_to_string(&self.stderr).unwrap_or_default()
+    }
+}
+
+impl Drop for Folders {
+    /// Removes the run's folder, also when the run never started (a fixture that failed).
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// The `mend` binary built from the workspace, beside the test executable's `deps` folder;
+/// refused when a source of mend changed after it was built, as happens when
+/// `cargo test -p mend-e2e` runs without `cargo build -p mend`.
+pub(crate) fn mend_binary() -> PathBuf {
+    let exe = std::env::current_exe().unwrap_or_else(|e| panic!("no test executable: {e}"));
+    let mut dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+    if dir.ends_with("deps") {
+        dir.pop();
+    }
+    let binary = dir.join(format!("mend{}", std::env::consts::EXE_SUFFIX));
+    if !binary.is_file() {
+        panic!(
+            "{} is missing: build it with `cargo build -p mend`",
+            binary.display()
+        );
+    }
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let sources = [
+        "Cargo.lock",
+        "mend/Cargo.toml",
+        "mend/src",
+        "mend-core/Cargo.toml",
+        "mend-core/src",
+        "../edtui/Cargo.toml",
+        "../edtui/src",
+    ]
+    .map(|source| workspace.join(source));
+    if let Some(source) = stale_source(&binary, &sources) {
+        panic!(
+            "{} is older than {}: build it with `cargo build -p mend`",
+            binary.display(),
+            source.display()
+        );
+    }
+    binary
+}
+
+/// The first file under `sources` (files or folders, walked through) changed after `binary`
+/// was built: the binary is stale, as it is when `cargo test -p mend-e2e` runs without building
+/// mend.
+pub(crate) fn stale_source(binary: &Path, sources: &[PathBuf]) -> Option<PathBuf> {
+    let built = std::fs::metadata(binary).and_then(|m| m.modified()).ok()?;
+    sources.iter().find_map(|source| newer_file(source, built))
+}
+
+/// The first file at or under `path` changed after `time`; a path that cannot be read counts as
+/// unchanged.
+fn newer_file(path: &Path, time: SystemTime) -> Option<PathBuf> {
+    let meta = std::fs::metadata(path).ok()?;
+    if meta.is_dir() {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(path)
+            .ok()?
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .collect();
+        entries.sort();
+        entries.iter().find_map(|entry| newer_file(entry, time))
+    } else {
+        let modified = meta.modified().ok()?;
+        (modified > time).then(|| path.to_path_buf())
+    }
+}
+
+/// Makes `fixture` in `repo` with `scripts/fixtures/make.py`.
+pub(crate) fn make_fixture(fixture: &str, repo: &Path) {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/fixtures/make.py");
+    let output = std::process::Command::new("python3")
+        .arg(&script)
+        .arg(fixture)
+        .arg(repo)
+        .output()
+        .unwrap_or_else(|e| panic!("cannot run {}: {e}", script.display()));
+    if !output.status.success() {
+        panic!(
+            "make.py {fixture} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+/// Writes the test's configuration file where mend looks for it (D028).
+pub(crate) fn write_config(folders: &Folders, text: &str) {
+    let path = mend_core::config::config_path(Some(folders.config_home.as_os_str()), &folders.home);
+    let written = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&path, text));
+    if let Err(e) = written {
+        panic!("cannot write {}: {e}", path.display());
+    }
+}
+
+/// mend's whole environment (AC3): the run's own folders, `TZ`, `PATH` and the profile's
+/// variables.
+pub(crate) fn environment(folders: &Folders, term: &Term) -> BTreeMap<String, String> {
+    let path_of = |p: &Path| p.to_string_lossy().into_owned();
+    let mut env = BTreeMap::from([
+        ("HOME".to_string(), path_of(&folders.home)),
+        ("XDG_CONFIG_HOME".to_string(), path_of(&folders.config_home)),
+        ("XDG_STATE_HOME".to_string(), path_of(&folders.state_home)),
+        ("TMPDIR".to_string(), path_of(&folders.tmpdir)),
+        ("TZ".to_string(), "UTC".to_string()),
+    ]);
+    if let Ok(path) = std::env::var("PATH") {
+        env.insert("PATH".to_string(), path);
+    }
+    for (name, value) in term.vars() {
+        env.insert((*name).to_string(), value.clone());
+    }
+    env
+}

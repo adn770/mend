@@ -1,0 +1,256 @@
+//! The harness's own tests where mend cannot show what the harness does: the environment a
+//! program really gets, a large input against a program that echoes it, the choice of key
+//! encoding, the decisions of a wait, and the run's folders.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant, SystemTime};
+
+use alacritty_terminal::Term as Emulator;
+use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::term::Config as EmulatorConfig;
+use alacritty_terminal::term::test::TermSize;
+use alacritty_terminal::vte::ansi::Processor;
+use mend_core::keymap::{KeyCode, KeyEvent, Modifiers};
+
+use super::*;
+
+/// A run's folders with an empty `repo`, where a program other than mend starts.
+fn folders_with_repo() -> Folders {
+    let folders = Folders::create();
+    std::fs::create_dir(&folders.repo).unwrap();
+    folders
+}
+
+/// Starts `program` through the harness's own start-up, as mend would start as `term`.
+fn launch(program: &str, term: &Term) -> (Mend, BTreeMap<String, String>) {
+    let folders = folders_with_repo();
+    let env = folders::environment(&folders, term);
+    let run = Mend::launch(Path::new(program), folders, term, Vec::new(), env.clone());
+    (run, env)
+}
+
+#[test]
+fn ac3_the_process_gets_exactly_the_harness_environment() {
+    // Wide enough that no variable wraps onto a second row.
+    let term = Term::iterm2().size(4000, 60);
+    let (mut probe, env) = launch("/usr/bin/env", &term);
+    let exit = probe.wait_exit();
+    assert_eq!(exit.code, 0, "{}", exit.stderr);
+    let text = probe.screen().text();
+    let got: BTreeMap<String, String> = text
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    assert_eq!(got, env, "{text}");
+    assert_eq!(got["HOME"], probe.home().to_str().unwrap());
+    assert_eq!(
+        got["XDG_CONFIG_HOME"],
+        probe.config_home().to_str().unwrap()
+    );
+    assert_eq!(got["XDG_STATE_HOME"], probe.state_home().to_str().unwrap());
+    assert_eq!(got["TMPDIR"], probe.tmpdir().to_str().unwrap());
+    assert_eq!(got["TZ"], "UTC");
+    assert_eq!(got["TERM"], "xterm-256color");
+}
+
+#[test]
+fn ac3_the_test_environment_does_not_reach_the_process() {
+    // cargo sets this variable for every test it runs.
+    assert!(std::env::var_os("CARGO_PKG_NAME").is_some());
+    let term = Term::iterm2().size(4000, 60);
+    let (mut probe, _) = launch("/usr/bin/env", &term);
+    probe.wait_exit();
+    let text = probe.screen().text();
+    assert!(!text.contains("CARGO_PKG_NAME="), "{text}");
+    assert!(!text.contains("SHELL="), "{text}");
+}
+
+#[test]
+fn ac6_a_large_input_is_written_while_the_output_keeps_draining() {
+    // `cat` echoes what it reads, so its output fills the pseudo-terminal while the input is
+    // still being written: the harness must keep reading meanwhile.
+    let (mut cat, _) = launch("/bin/cat", &Term::iterm2().size(80, 24));
+    let (done, finished) = mpsc::channel();
+    std::thread::spawn(move || {
+        cat.type_text(&"a line the program echoes back\n".repeat(8192));
+        let _ = done.send(());
+    });
+    assert!(
+        finished.recv_timeout(Duration::from_secs(30)).is_ok(),
+        "writing the input blocked"
+    );
+}
+
+fn ctrl(c: char) -> KeyEvent {
+    let modifiers = Modifiers {
+        ctrl: true,
+        ..Modifiers::default()
+    };
+    KeyEvent::new(KeyCode::Char(c), modifiers)
+}
+
+#[test]
+fn ac6_keys_go_back_to_the_legacy_encoding_once_the_kitty_flags_are_popped() {
+    let config = EmulatorConfig {
+        kitty_keyboard: true,
+        ..EmulatorConfig::default()
+    };
+    let mut emulator = Emulator::new(config, &TermSize::new(80, 24), VoidListener);
+    let mut parser: Processor = Processor::new();
+    let encode = |emulator: &Emulator<VoidListener>| {
+        keys::encode(&ctrl('i'), keys::Encoding::of(*emulator.mode()))
+    };
+    assert_eq!(encode(&emulator), b"\t");
+    parser.advance(&mut emulator, b"\x1b[>1u");
+    assert_eq!(encode(&emulator), b"\x1b[105;5u");
+    parser.advance(&mut emulator, b"\x1b[<u");
+    assert_eq!(encode(&emulator), b"\t");
+}
+
+#[test]
+#[should_panic(expected = "F13")]
+fn ac6_a_function_key_beyond_f12_is_refused() {
+    let key = KeyEvent::new(KeyCode::F(13), Modifiers::default());
+    let legacy = keys::Encoding {
+        kitty: false,
+        app_cursor: false,
+    };
+    keys::encode(&key, legacy);
+}
+
+#[test]
+#[should_panic(expected = "F0")]
+fn ac6_function_key_zero_is_refused() {
+    let key = KeyEvent::new(KeyCode::F(0), Modifiers::default());
+    let legacy = keys::Encoding {
+        kitty: false,
+        app_cursor: false,
+    };
+    keys::encode(&key, legacy);
+}
+
+fn seen(held: bool, last_activity: Instant) -> Seen {
+    Seen {
+        held,
+        ended: false,
+        pending: false,
+        last_activity,
+    }
+}
+
+fn ms(n: u64) -> Duration {
+    Duration::from_millis(n)
+}
+
+#[test]
+fn ac7_a_wait_does_not_return_while_output_keeps_coming_in_short_gaps() {
+    let start = Instant::now();
+    let deadline = start + Mend::TIMEOUT;
+    // Output every 30 ms: each look, 20 ms after the last output, waits for the quiet.
+    for burst in 0..5 {
+        let last = start + ms(30 * burst);
+        match quiet_step(&seen(true, last), last + ms(20), deadline) {
+            Watch::Until(until) => assert_eq!(until, last + Mend::QUIET),
+            Watch::Done(result) => panic!("returned mid-burst {burst}: {result:?}"),
+        }
+    }
+    let last = start + ms(120);
+    assert!(matches!(
+        quiet_step(&seen(true, last), last + Mend::QUIET, deadline),
+        Watch::Done(Ok(()))
+    ));
+}
+
+#[test]
+fn ac7_a_wait_does_not_return_while_input_is_still_being_written() {
+    let start = Instant::now();
+    let deadline = start + Mend::TIMEOUT;
+    let pending = Seen {
+        pending: true,
+        ..seen(true, start)
+    };
+    match quiet_step(&pending, start + ms(500), deadline) {
+        Watch::Until(until) => assert_eq!(until, deadline),
+        Watch::Done(result) => panic!("returned with input pending: {result:?}"),
+    }
+}
+
+#[test]
+fn ac7_a_wait_whose_condition_does_not_hold_looks_again_until_the_deadline() {
+    let start = Instant::now();
+    let deadline = start + Mend::TIMEOUT;
+    match quiet_step(&seen(false, start), start + ms(500), deadline) {
+        Watch::Until(until) => assert_eq!(until, deadline),
+        Watch::Done(result) => panic!("{result:?}"),
+    }
+    assert!(matches!(
+        quiet_step(&seen(false, start), deadline, deadline),
+        Watch::Done(Err(WaitFailure::TimedOut))
+    ));
+}
+
+#[test]
+fn ac7_a_wait_fails_at_once_when_the_output_ends_without_the_condition() {
+    let start = Instant::now();
+    let ended = Seen {
+        ended: true,
+        ..seen(false, start)
+    };
+    assert!(matches!(
+        quiet_step(&ended, start, start + Mend::TIMEOUT),
+        Watch::Done(Err(WaitFailure::Ended))
+    ));
+}
+
+#[test]
+fn ac2_the_runs_folder_is_removed_even_when_the_run_never_starts() {
+    let folders = Folders::create();
+    let root = folders.root.clone();
+    assert!(root.is_dir());
+    drop(folders);
+    assert!(!root.exists(), "{root:?} is left behind");
+}
+
+/// Sets the modification time of `path` to `age` before now.
+fn age(path: &Path, age: Duration) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(SystemTime::now() - age).unwrap();
+}
+
+/// A scratch folder with a `mend` binary and a `src/main.rs` source.
+fn binary_and_source() -> (Folders, PathBuf, PathBuf) {
+    let folders = Folders::create();
+    let binary = folders.root.join("mend");
+    let src = folders.root.join("src");
+    std::fs::write(&binary, b"binary").unwrap();
+    std::fs::create_dir(&src).unwrap();
+    std::fs::write(src.join("main.rs"), b"fn main() {}").unwrap();
+    (folders, binary, src)
+}
+
+#[test]
+fn ac2_a_binary_older_than_a_source_is_stale() {
+    let (_folders, binary, src) = binary_and_source();
+    age(&binary, Duration::from_secs(60));
+    assert_eq!(stale(&binary, &src), Some(src.join("main.rs")));
+}
+
+#[test]
+fn ac2_a_binary_newer_than_its_sources_is_not_stale() {
+    let (_folders, binary, src) = binary_and_source();
+    age(&src.join("main.rs"), Duration::from_secs(60));
+    assert_eq!(stale(&binary, &src), None);
+}
+
+#[test]
+fn ac2_a_missing_source_folder_makes_nothing_stale() {
+    let (folders, binary, _) = binary_and_source();
+    assert_eq!(stale(&binary, &folders.root.join("nowhere")), None);
+}
+
+fn stale(binary: &Path, source: &Path) -> Option<PathBuf> {
+    folders::stale_source(binary, &[source.to_path_buf()])
+}
