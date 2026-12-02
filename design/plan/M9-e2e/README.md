@@ -21,7 +21,7 @@ areas of mend change.
 | [S071](S071.md) | The end-to-end driver and its fake terminals | S070 | done |
 | [S072](S072.md) | Screen snapshots with a style grid and a legend | S071 | done |
 | [S073](S073.md) | The PNG gallery, with cached IosevkaTerm fonts | S072 | done |
-| [S074](S074.md) | End-to-end tests in the development process | S073 | todo |
+| [S074](S074.md) | End-to-end tests in the development process | S073 | done |
 | [S075](S075.md) | The end-to-end smoke suite | S074 | todo |
 
 [D072]: ../../decisions/D072.md
