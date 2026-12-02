@@ -5,6 +5,7 @@ use std::fmt;
 mod command_line;
 mod editor;
 mod matcher;
+mod notation;
 mod table;
 
 pub use command_line::{
@@ -13,6 +14,7 @@ pub use command_line::{
 pub use matcher::{Focus, Interrupt, Matcher, MatcherState, Output, Situation, VimMode};
 
 pub use editor::vim_editing_commands;
+pub use notation::KeyNotation;
 
 pub use table::{
     Action, ActionParseError, Binding, Command, Context, ContextListing, Keymap, KeymapError,

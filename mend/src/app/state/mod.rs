@@ -30,7 +30,7 @@ use edtui::{EditorMode, SyntaxHighlighter};
 use mend_core::config::{BandStyle, Config, GutterWidth, KeymapName};
 use mend_core::keymap::{
     Action, CommandLine, CommandLineOutput, Context, ContextListing, Focus, Interrupt, KeyCode,
-    KeyEvent, Keymap, Matcher, Modifiers, Output, Situation, VimMode,
+    KeyEvent, KeyNotation, Keymap, Matcher, Modifiers, Output, Situation, VimMode,
 };
 use mend_core::review::{
     EntryStatus, IndentSetting, IndentSettings, LONG_LINE_CHARS, ReviewEntry, ReviewModel,
@@ -152,6 +152,20 @@ pub struct Look {
     pub depth: Depth,
     /// The `two-face` name of the syntax theme.
     pub syntax_theme: String,
+    /// What `key_symbols = "auto"` reads of the system to choose how keys are written (D070).
+    pub keyboard: KeyboardHost,
+}
+
+/// The system as D070's `auto` sees it, filled from the process at start-up so the choice of
+/// key notation stays testable; the default shows none of the signs of a Mac.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeyboardHost {
+    /// mend runs on macOS.
+    pub macos: bool,
+    /// `TERM_PROGRAM`, `None` when unset.
+    pub term_program: Option<String>,
+    /// `LC_TERMINAL`, `None` when unset.
+    pub lc_terminal: Option<String>,
 }
 
 impl Default for Look {
@@ -162,6 +176,7 @@ impl Default for Look {
             styles: Styles::new(Depth::None, Background::Dark, false),
             depth: Depth::None,
             syntax_theme: String::new(),
+            keyboard: KeyboardHost::default(),
         }
     }
 }
@@ -324,6 +339,8 @@ impl App {
         let keymap = Keymap::with_overrides(config.keymap, &config.key_overrides)
             .unwrap_or_else(|_| Keymap::defaults(config.keymap));
         let hint_listing = hints::listing(&keymap, config.keymap);
+        // S067 resolves the notation from `look.keyboard`; until then keys stay plain.
+        let _ = &look.keyboard;
         let quit_and_keys = hints::quit_and_keys(&hint_listing);
         let mut app = App {
             keymap: config.keymap,
@@ -850,7 +867,12 @@ impl App {
             Action::Refresh => self.refresh(),
             Action::RestoreFile => self.restore_file(),
             Action::ShowKeys => {
-                self.keys_overlay = Some(KeysOverlay::new(&self.tables, self.keymap, self.kitty));
+                self.keys_overlay = Some(KeysOverlay::new(
+                    &self.tables,
+                    self.keymap,
+                    self.kitty,
+                    KeyNotation::Plain,
+                ));
             }
             _ => {}
         }

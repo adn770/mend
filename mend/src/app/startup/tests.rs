@@ -95,6 +95,32 @@ fn ac1_env_reads_each_colour_variable() {
     assert_eq!(env.vte_version.as_deref(), Some("<VTE_VERSION>"));
 }
 
+#[test]
+fn ac10_env_reads_lc_terminal() {
+    let env = env_from(|name| Some(format!("<{name}>")));
+    assert_eq!(env.lc_terminal.as_deref(), Some("<LC_TERMINAL>"));
+}
+
+#[test]
+fn ac10_the_look_carries_what_auto_reads_of_the_system() {
+    let env = Env {
+        term_program: Some("iTerm.app".to_string()),
+        lc_terminal: Some("iTerm2".to_string()),
+        ..Env::default()
+    };
+    let got = look(
+        &Config::default(),
+        Path::new("c.toml"),
+        &env,
+        &Capabilities::default(),
+        names(),
+    )
+    .expect("valid themes");
+    assert_eq!(got.keyboard.term_program.as_deref(), Some("iTerm.app"));
+    assert_eq!(got.keyboard.lc_terminal.as_deref(), Some("iTerm2"));
+    assert_eq!(got.keyboard.macos, cfg!(target_os = "macos"));
+}
+
 fn names() -> SideNames {
     SideNames::new("HEAD", false)
 }

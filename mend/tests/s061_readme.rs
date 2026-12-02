@@ -325,7 +325,7 @@ fn ac15_key_tables_show_example_notation() {
 }
 
 /// The settings of `design/mend.md` §9, as the configuration file names them.
-const SETTINGS: [&str; 12] = [
+const SETTINGS: [&str; 13] = [
     "keymap",
     "theme_dark",
     "theme_light",
@@ -333,6 +333,7 @@ const SETTINGS: [&str; 12] = [
     "underline_color",
     "gutter_width",
     "band_style",
+    "key_symbols",
     "color",
     "indent",
     "indent_width",
@@ -692,6 +693,47 @@ fn ac10_readme_default_of_band_style_is_the_code_default() {
         .expect("the settings table has a row for `band_style`");
     assert!(is_code_default(
         "band_style",
+        &default_value(&row[1]),
+        &defaults
+    ));
+}
+
+/// AC12 (D070): the settings table lists `key_symbols` with its default `"auto"` and names the
+/// other two values, `mac` and `plain`.
+#[test]
+fn ac12_readme_lists_key_symbols_with_its_default() {
+    let settings = table_with_header(readme(), &["Setting", "Default"]);
+    let row = settings
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s == "key_symbols"))
+        .expect("the settings table has a row for `key_symbols`");
+    assert_eq!(
+        default_value(&row[1]),
+        "\"auto\"",
+        "its default: `{}`",
+        row[1]
+    );
+    assert!(
+        row[1..]
+            .iter()
+            .any(|cell| cell.contains("mac") && cell.contains("plain")),
+        "the row names the other values, `mac` and `plain`: {row:?}"
+    );
+}
+
+/// AC12 (D070): the `key_symbols` default the README gives is the default of the code.
+#[test]
+fn ac12_readme_default_of_key_symbols_is_the_code_default() {
+    let table = table_with_header(readme(), &["Setting", "Default"]);
+    let defaults = defaults_from(None).expect("the defaults");
+    let row = table
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s == "key_symbols"))
+        .expect("the settings table has a row for `key_symbols`");
+    assert!(is_code_default(
+        "key_symbols",
         &default_value(&row[1]),
         &defaults
     ));

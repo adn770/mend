@@ -64,6 +64,17 @@ pub enum BandStyle {
 pub const BAND_STYLES: [(&str, BandStyle); 2] =
     [("smooth", BandStyle::Smooth), ("blocks", BandStyle::Blocks)];
 
+/// The `key_symbols` setting (D070): how keys are written on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeySymbols {
+    /// Mac symbols on a Mac keyboard, the configuration notation elsewhere; the default.
+    Auto,
+    /// Always the Mac symbols (`⌃`, `⌥`, `⇧`).
+    Mac,
+    /// Always the notation of the configuration file (D031).
+    Plain,
+}
+
 /// The `color` setting (D053).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorSetting {
@@ -133,6 +144,8 @@ pub struct Config {
     pub gutter_width: GutterWidth,
     /// `band_style`.
     pub band_style: BandStyle,
+    /// `key_symbols`.
+    pub key_symbols: KeySymbols,
     /// `color`.
     pub color: ColorSetting,
     /// `indent`.
@@ -199,6 +212,7 @@ impl Default for Config {
             underline_color: UnderlineColor::Auto,
             gutter_width: GutterWidth::Auto,
             band_style: BandStyle::Smooth,
+            key_symbols: KeySymbols::Auto,
             color: ColorSetting::Auto,
             indent: IndentSetting::Auto,
             indent_width: 2,

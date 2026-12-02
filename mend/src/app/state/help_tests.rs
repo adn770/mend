@@ -19,7 +19,7 @@ use crossterm::event::{
     Event, KeyCode as CtKey, KeyEvent as CtKeyEvent, KeyModifiers, MouseButton, MouseEvent,
     MouseEventKind,
 };
-use mend_core::config::{Config, KeyOverride, KeySection, KeymapName};
+use mend_core::config::{Config, KeyOverride, KeySection, KeySymbols, KeymapName};
 use mend_core::git::{
     ChangeStatus, ChangedFile, ConflictLabels, ConflictVersion, ResolvedBase, UnmergedFile,
 };
@@ -29,7 +29,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
 use super::recovery::RecoveryCopies;
-use super::{App, Look, Setup, SideNames};
+use super::{App, KeyboardHost, Look, Setup, SideNames};
 use crate::app::loader::{ConflictVersions, Loaded, Loader, Refreshed, Relisted};
 
 const WIDTH: u16 = 120;
@@ -214,6 +214,8 @@ struct Build {
     copies: Vec<&'static str>,
     height: u16,
     restore_failure: Option<String>,
+    /// What `key_symbols = "auto"` sees of the system: none of D070's signs of a Mac.
+    keyboard: KeyboardHost,
 }
 
 impl Build {
@@ -221,6 +223,8 @@ impl Build {
         Build {
             config: Config {
                 keymap,
+                // Fixed: `auto` would follow the terminal running the tests (D070).
+                key_symbols: KeySymbols::Plain,
                 ..Config::default()
             },
             entries: vec![entry(ChangeStatus::Modified, "a.rs")],
@@ -228,6 +232,7 @@ impl Build {
             copies: Vec::new(),
             height: HEIGHT,
             restore_failure: None,
+            keyboard: KeyboardHost::default(),
         }
     }
 
@@ -300,6 +305,7 @@ impl Build {
             size: (WIDTH, self.height),
             look: Look {
                 sides: SideNames::new("HEAD", false),
+                keyboard: self.keyboard,
                 ..Look::default()
             },
         });
@@ -1265,5 +1271,174 @@ fn ac10_unsaved_edits_show_the_quit_prompt_whose_answers_act() {
         }
         fx.keys("d");
         assert_eq!(fx.app.exit_code(), Some(0), "{keymap:?}");
+    }
+}
+
+// ---- S067 AC11: the hints and the overlay in the chosen notation (D070) ----
+
+/// A review in the keymap `keymap` that writes its keys with the Mac symbols.
+fn mac_fx(keymap: KeymapName) -> Fx {
+    let mut build = Build::new(keymap);
+    build.config.key_symbols = KeySymbols::Mac;
+    build.build()
+}
+
+#[test]
+fn ac11_the_status_line_hints_use_mac_symbols() {
+    let mut fx = mac_fx(KeymapName::Meld);
+    let status = fx.status();
+    assert!(
+        status.ends_with("\u{2303}Q quit \u{b7} \u{2303}P keys"),
+        "{status:?}"
+    );
+    assert!(!status.contains("ctrl"), "{status:?}");
+}
+
+#[test]
+fn ac11_the_context_hints_use_mac_symbols() {
+    let mut fx = mac_fx(KeymapName::Meld);
+    assert_eq!(fx.app.focus(), Focus::RightPane);
+    let status = fx.status();
+    assert!(
+        status.ends_with(
+            "\u{2325}\u{2193} next \u{b7} \u{2325}\u{21e7}\u{2192} take \u{b7} \u{2303}Q quit \u{b7} \u{2303}P keys"
+        ),
+        "{status:?}"
+    );
+    fx.app.set_focus(Focus::LeftPane);
+    let status = fx.status();
+    assert!(
+        status.ends_with(
+            "\u{2325}\u{2193} next \u{b7} \u{2325}\u{2192} put \u{b7} \u{2303}Q quit \u{b7} \u{2303}P keys"
+        ),
+        "{status:?}"
+    );
+}
+
+#[test]
+fn ac11_vim_hints_without_modifiers_keep_their_text() {
+    let mut fx = mac_fx(KeymapName::Vim);
+    let status = fx.status();
+    assert!(status.ends_with(":q quit \u{b7} ? keys"), "{status:?}");
+}
+
+#[test]
+fn ac11_the_plain_setting_keeps_the_configuration_notation() {
+    let mut fx = Build::new(KeymapName::Meld).build();
+    let status = fx.status();
+    assert!(
+        status.ends_with("ctrl+q quit \u{b7} ctrl+p keys"),
+        "{status:?}"
+    );
+}
+
+/// Whether a screen line holds `keys`, then at least two blanks, then `label`: the label's place
+/// depends on the widest keys of the overlay's column (S067 AC5), so the gap is not fixed.
+fn has_entry(screen: &str, keys: &str, label: &str) -> bool {
+    screen.lines().any(|line| {
+        line.match_indices(keys).any(|(at, _)| {
+            let after = &line[at + keys.len()..];
+            let rest = after.trim_start_matches(' ');
+            after.len() - rest.len() >= 2 && rest.starts_with(label)
+        })
+    })
+}
+
+#[test]
+fn ac11_the_overlay_opened_in_the_app_uses_mac_symbols_and_a_mac_footer() {
+    let mut fx = mac_fx(KeymapName::Meld);
+    fx.keys("ctrl+p");
+    assert!(fx.overlay_open());
+    let screen = fx.screen().join("\n");
+    assert!(
+        has_entry(&screen, "\u{2325}\u{2193}, \u{2303}D", "next change"),
+        "{screen}"
+    );
+    assert!(
+        screen.contains("\u{238b} or \u{2303}P to close"),
+        "{screen}"
+    );
+    assert!(!screen.contains("alt+down"), "{screen}");
+}
+
+#[test]
+fn ac9_the_overlay_opened_in_the_app_keeps_the_plain_notation_when_asked() {
+    let mut fx = Build::new(KeymapName::Meld).build();
+    fx.keys("ctrl+p");
+    let screen = fx.screen().join("\n");
+    assert!(
+        has_entry(&screen, "alt+down, ctrl+d", "next change"),
+        "{screen}"
+    );
+    assert!(screen.contains("esc or ctrl+p to close"), "{screen}");
+}
+
+/// A meld review on the default `key_symbols = "auto"` over `keyboard`.
+fn auto_fx(keyboard: KeyboardHost) -> Fx {
+    let mut build = Build::new(KeymapName::Meld);
+    build.config.key_symbols = KeySymbols::Auto;
+    build.keyboard = keyboard;
+    build.build()
+}
+
+#[test]
+fn ac10_the_app_resolves_auto_from_the_system_it_is_given() {
+    let mac_signs = [
+        KeyboardHost {
+            macos: true,
+            ..KeyboardHost::default()
+        },
+        KeyboardHost {
+            term_program: Some("iTerm.app".to_string()),
+            ..KeyboardHost::default()
+        },
+        KeyboardHost {
+            term_program: Some("Apple_Terminal".to_string()),
+            ..KeyboardHost::default()
+        },
+        KeyboardHost {
+            lc_terminal: Some("iTerm2".to_string()),
+            ..KeyboardHost::default()
+        },
+    ];
+    for keyboard in mac_signs {
+        let mut fx = auto_fx(keyboard.clone());
+        let status = fx.status();
+        assert!(
+            status.ends_with("\u{2303}Q quit \u{b7} \u{2303}P keys"),
+            "{keyboard:?}: {status:?}"
+        );
+        fx.keys("ctrl+p");
+        let screen = fx.screen().join("\n");
+        assert!(
+            has_entry(&screen, "\u{2325}\u{2193}, \u{2303}D", "next change"),
+            "{keyboard:?}: {screen}"
+        );
+    }
+}
+
+#[test]
+fn ac10_the_app_resolves_auto_to_plain_without_a_sign_of_a_mac() {
+    let others = [
+        KeyboardHost::default(),
+        KeyboardHost {
+            term_program: Some("WezTerm".to_string()),
+            lc_terminal: Some("other".to_string()),
+            ..KeyboardHost::default()
+        },
+    ];
+    for keyboard in others {
+        let mut fx = auto_fx(keyboard.clone());
+        let status = fx.status();
+        assert!(
+            status.ends_with("ctrl+q quit \u{b7} ctrl+p keys"),
+            "{keyboard:?}: {status:?}"
+        );
+        fx.keys("ctrl+p");
+        let screen = fx.screen().join("\n");
+        assert!(
+            has_entry(&screen, "alt+down, ctrl+d", "next change"),
+            "{keyboard:?}: {screen}"
+        );
     }
 }

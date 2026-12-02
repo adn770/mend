@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use mend_core::config::{BandStyle, Config, KeyOverride, KeySection, KeymapName};
+use mend_core::config::{BandStyle, Config, KeyOverride, KeySection, KeySymbols, KeymapName};
 use mend_core::git::{ChangeStatus, ChangedFile};
 use mend_core::keymap::KeySequence;
 use mend_core::review::ReviewModel;
@@ -261,7 +261,12 @@ fn status(app: &mut App) -> String {
 
 #[test]
 fn ac8_meld_hints_name_the_default_keys() {
-    let mut app = app_with(Config::default(), rust_file(), Look::default());
+    // The notation is fixed: `auto` would follow the terminal running the tests (D070).
+    let config = Config {
+        key_symbols: KeySymbols::Plain,
+        ..Config::default()
+    };
+    let mut app = app_with(config, rust_file(), Look::default());
     let status = status(&mut app);
     assert!(
         status.ends_with("ctrl+q quit \u{b7} ctrl+p keys"),
@@ -273,6 +278,7 @@ fn ac8_meld_hints_name_the_default_keys() {
 fn ac8_vim_hints_name_the_quit_command_and_the_keys_key() {
     let config = Config {
         keymap: KeymapName::Vim,
+        key_symbols: KeySymbols::Plain,
         ..Config::default()
     };
     let mut app = app_with(config, rust_file(), Look::default());
@@ -295,6 +301,7 @@ fn ac8_hints_follow_the_configured_keys() {
             binding("ctrl+p", "none", 3),
             binding("f1", "show-keys", 4),
         ],
+        key_symbols: KeySymbols::Plain,
         ..Config::default()
     };
     let mut app = app_with(config, rust_file(), Look::default());

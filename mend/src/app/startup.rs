@@ -14,7 +14,7 @@ use mend_core::review::{EntryStatus, NoIndexEntry, NoIndexReview, RecoveryStore}
 
 use super::Capabilities;
 use super::loader::{RelistFn, Relisted};
-use super::state::{Look, SideNames};
+use super::state::{KeyboardHost, Look, SideNames};
 use crate::cli::{LeftSide, ReviewState, RightSide};
 use crate::ui::colors::{Background, Env, Inputs, Rgb, ThemeError, resolve};
 
@@ -175,6 +175,7 @@ pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
         colorfgbg: var("COLORFGBG"),
         tmux: var("TMUX"),
         vte_version: var("VTE_VERSION"),
+        lc_terminal: None,
     }
 }
 
@@ -205,6 +206,7 @@ pub fn look(
         styles: resolved.styles,
         depth: resolved.depth,
         syntax_theme: resolved.syntax_theme,
+        keyboard: KeyboardHost::default(),
     })
 }
 

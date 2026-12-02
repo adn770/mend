@@ -88,6 +88,8 @@ pub struct Env {
     pub tmux: Option<String>,
     /// `VTE_VERSION`.
     pub vte_version: Option<String>,
+    /// `LC_TERMINAL`, which iTerm2 sets and SSH usually forwards (D070).
+    pub lc_terminal: Option<String>,
 }
 
 /// The terminfo capabilities for coloured underlines, read by S045.

@@ -2,7 +2,7 @@
 
 use crossterm::event::{KeyCode as CtKey, KeyEvent, KeyEventKind, MouseEventKind};
 use mend_core::config::{KeySection, KeymapName};
-use mend_core::keymap::{self, Action, Context, KeySequence, Keymap};
+use mend_core::keymap::{self, Action, Context, KeyNotation, KeySequence, Keymap};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -76,8 +76,15 @@ pub struct KeysOverlay {
 
 impl KeysOverlay {
     /// An overlay over `keymap`, the active keymap `name` with its overrides applied. Bindings
-    /// that need the kitty protocol are listed only when `kitty` is true.
-    pub fn new(keymap: &Keymap, name: KeymapName, kitty: bool) -> KeysOverlay {
+    /// that need the kitty protocol are listed only when `kitty` is true. Keys are written in
+    /// `notation` (D070).
+    pub fn new(
+        keymap: &Keymap,
+        name: KeymapName,
+        kitty: bool,
+        notation: KeyNotation,
+    ) -> KeysOverlay {
+        let _ = notation;
         let section = match name {
             KeymapName::Meld => KeySection::Meld,
             KeymapName::Vim => KeySection::VimNormal,
