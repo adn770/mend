@@ -74,6 +74,12 @@ its tests.
 - Snapshot tests (`insta`) are written in the red phase with the expected screen described in
   the test or the story; a snapshot is accepted (`cargo insta accept`) only after you have read
   it and checked it against the story. Never accept snapshots blindly.
+- A story that changes what mend shows or how it reacts to keys, the mouse or the terminal adds or
+  updates **end-to-end tests** in `mend-e2e` (D072): the real binary in a pseudo-terminal, on a
+  fixture from `scripts/fixtures/`, under a terminal profile. Their screen snapshots go through
+  `snapshot!(mend, "step")` and are accepted only after being read, as above. A criterion is
+  **(manual)** only for what the harness cannot see: the owner's real terminal settings, a real
+  keyboard, a person's judgement of how something looks.
 
 ## 4. The pipeline and its roles
 
@@ -120,7 +126,14 @@ cargo test --workspace                                  # mend
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo test --all-features                               # the edtui fork, in ../edtui
+.venv/bin/pytest scripts                                # the fixture and font scripts
+python3 scripts/fixtures/make.py --list                 # the fixture repositories
+MEND_E2E_GALLERY=1 cargo test -p mend-e2e               # end-to-end suites, with pictures
 ```
+
+The end-to-end suites need `python3` and `git`. With `MEND_E2E_GALLERY=1` they also draw every
+snapshot into `target/e2e-gallery/index.html`, fetching the fonts once with
+`python3 scripts/gallery_fonts.py ensure`.
 
 ## 6. Commits
 

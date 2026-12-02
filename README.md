@@ -263,6 +263,25 @@ keymap = "meld"
   `ctrl+g`. When the terminal does not answer the background colour query, the `theme` setting
   decides, then the `COLORFGBG` variable, and otherwise mend assumes a dark background.
 
+## Development
+
+mend is built test first; [`AGENTS.md`](AGENTS.md) holds the rules and the commands. Besides
+Rust, the tests need `python3` (3.10 or later) and `git`: the end-to-end suites in `mend-e2e` run
+the real binary in a pseudo-terminal on git repositories made by the scripts in
+`scripts/fixtures/`.
+
+To try mend by hand on one of those repositories, from the repository root:
+
+```sh
+python3 scripts/fixtures/make.py --list           # the scenarios
+python3 scripts/fixtures/make.py conflict /tmp/c  # a repository with an unmerged merge
+cargo build -p mend
+(cd /tmp/c && "$OLDPWD/target/debug/mend")
+```
+
+`MEND_E2E_GALLERY=1 cargo test -p mend-e2e` also draws the suites' screens as pictures in
+`target/e2e-gallery/index.html`.
+
 ## Layout
 
 - [`design/`](design/README.md): the design document and its decision records.
