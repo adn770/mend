@@ -3,16 +3,22 @@
 
 use mend_e2e::{Color, Mend, Screen, Term};
 
-/// Starts mend on the `modified` fixture as `term`, or ends the calling test (a skip) when the
-/// machine lacks the profile's terminfo entry.
+/// Starts mend on the `modified` fixture, or on the fixture given first, as `term`, or ends the
+/// calling test (a skip, noted on standard error by `Mend::start`) when the machine lacks the
+/// profile's terminfo entry.
+#[allow(unused_macros)]
 macro_rules! start {
     ($term:expr) => {
-        match mend_e2e::Mend::start("modified", $term) {
+        start!("modified", $term)
+    };
+    ($fixture:expr, $term:expr) => {
+        match mend_e2e::Mend::start($fixture, $term) {
             Some(mend) => mend,
             None => return,
         }
     };
 }
+#[allow(unused_imports)]
 pub(crate) use start;
 
 /// The bytes of a kitty keyboard reply, `CSI ? <flags> u`, found in `bytes`.
@@ -115,3 +121,78 @@ pub fn panic_message(body: impl FnOnce()) -> String {
 pub type Started = Mend;
 /// The profile type, re-exported for the macro's callers.
 pub type Profile = Term;
+
+/// Builders for synthetic screens (S072): the snapshot format is checked on grids whose every
+/// cell the test chose.
+pub mod build {
+    use mend_e2e::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
+
+    /// A cell with the default colours and no attribute.
+    pub fn plain(ch: char) -> Cell {
+        painted(ch, Color::Default, Color::Default, Attrs::default())
+    }
+
+    /// A cell of the given look.
+    pub fn painted(ch: char, fg: Color, bg: Color, attrs: Attrs) -> Cell {
+        Cell {
+            ch,
+            wide_continuation: false,
+            fg,
+            bg,
+            attrs,
+        }
+    }
+
+    /// The second cell of a wide character.
+    pub fn continuation() -> Cell {
+        Cell {
+            wide_continuation: true,
+            ..plain(' ')
+        }
+    }
+
+    /// The cursor most tests use: a visible block at the origin.
+    pub fn origin() -> Cursor {
+        Cursor {
+            col: 0,
+            row: 0,
+            shape: CursorShape::Block,
+            visible: true,
+        }
+    }
+
+    /// No mode set.
+    pub fn no_modes() -> Modes {
+        Modes {
+            alt_screen: false,
+            kitty_flags: 0,
+            mouse_reporting: false,
+            bracketed_paste: false,
+        }
+    }
+
+    /// A screen `columns` wide made of `cells` row by row; `cells` fills whole rows.
+    pub fn screen(columns: u16, cells: Vec<Cell>) -> Screen {
+        with(columns, cells, origin(), no_modes())
+    }
+
+    /// As [`screen`], with the cursor and the modes given.
+    pub fn with(columns: u16, cells: Vec<Cell>, cursor: Cursor, modes: Modes) -> Screen {
+        assert!(columns > 0, "a screen has at least one column");
+        assert_eq!(
+            cells.len() % usize::from(columns),
+            0,
+            "the cells do not fill whole rows of {columns}"
+        );
+        let rows = (cells.len() / usize::from(columns)) as u16;
+        Screen::new(columns, rows, cells, cursor, modes)
+    }
+
+    /// A screen of plain cells from `rows` of text, each as wide as the first (narrow characters
+    /// only).
+    pub fn text_screen(rows: &[&str]) -> Screen {
+        let columns = rows[0].chars().count() as u16;
+        let cells = rows.iter().flat_map(|row| row.chars().map(plain)).collect();
+        screen(columns, cells)
+    }
+}

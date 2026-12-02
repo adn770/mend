@@ -14,6 +14,7 @@ mod keys;
 mod profile;
 mod screen;
 mod session;
+mod snapshot;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +33,7 @@ use session::{Session, Watch, lock};
 
 pub use profile::{Options, Term};
 pub use screen::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
+pub use snapshot::{Snapshot, SnapshotError};
 
 /// What a pane shows while its file loads (D034).
 const LOADING: &str = "loading…";

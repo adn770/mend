@@ -93,13 +93,7 @@ pub struct Screen {
 
 impl Screen {
     /// A screen of `columns` × `rows` holding `cells` row by row.
-    pub(crate) fn new(
-        columns: u16,
-        rows: u16,
-        cells: Vec<Cell>,
-        cursor: Cursor,
-        modes: Modes,
-    ) -> Screen {
+    pub fn new(columns: u16, rows: u16, cells: Vec<Cell>, cursor: Cursor, modes: Modes) -> Screen {
         Screen {
             columns,
             rows,
@@ -139,6 +133,14 @@ impl Screen {
             .map(|row| self.row_text(row))
             .collect::<Vec<_>>()
             .join("\n")
+    }
+    /// The snapshot of the whole screen (S072 AC1).
+    pub fn styled(&self) -> String {
+        todo!("S072")
+    }
+    /// The snapshot of a rectangle of the screen (S072 AC5).
+    pub fn region(&self, _col: u16, _row: u16, _width: u16, _height: u16) -> String {
+        todo!("S072")
     }
     /// The cursor.
     pub fn cursor(&self) -> Cursor {
