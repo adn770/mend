@@ -25,6 +25,7 @@ use std::ops::{Deref, DerefMut};
 use super::*;
 use crate::app::clipboard::Clipboard;
 use crate::app::clipboard::tests::{FakeSystem, FakeTerminal, sequence};
+use mend_core::config::ClipboardMode;
 
 /// `old` and `ol` encoded for OSC 52.
 const OLD_B64: &str = "b2xk";
@@ -783,5 +784,68 @@ fn ac13_a_terminal_paste_with_cr_line_breaks_is_one_undo_step() {
             KeymapName::Vim => r.keys("esc u"),
         }
         assert_eq!(r.right_text(), RIGHT, "{keymap:?}");
+    }
+}
+
+// ---- S070: `clipboard = "terminal"` (D073) ----
+
+/// A rig whose clipboard is in `Terminal` mode, with a system clipboard holding `x` that must
+/// stay untouched (the factory is never to be called).
+fn terminal_rig(keymap: KeymapName) -> (Rig, std::rc::Rc<std::cell::RefCell<u32>>) {
+    let mut e = Edit::with(keymap, LEFT, RIGHT, Options::default()).clocked();
+    let system = FakeSystem::new(true);
+    system.0.borrow_mut().text = "x".to_string();
+    let terminal = FakeTerminal::default();
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(0));
+    let (made, counter) = (system.clone(), opened.clone());
+    let clipboard = Clipboard::for_mode(
+        ClipboardMode::Terminal,
+        move || {
+            *counter.borrow_mut() += 1;
+            Box::new(made)
+        },
+        Box::new(terminal.clone()),
+    );
+    e.app.set_clipboard(clipboard.clone());
+    let rig = Rig {
+        e,
+        keymap,
+        system,
+        terminal,
+        clipboard,
+    };
+    (rig, opened)
+}
+
+#[test]
+fn ac4_scenario_copy_then_paste_leaves_the_system_clipboard_alone() {
+    for keymap in BOTH {
+        let (mut r, opened) = terminal_rig(keymap);
+        r.copy_in_left();
+        assert_eq!(r.copied().0, copied_text(keymap), "{keymap:?}");
+        assert_eq!(r.sent(), sequence(copied_b64(keymap)), "{keymap:?}");
+        r.go_right();
+        r.paste_key();
+        assert_eq!(r.right_text(), pasted_right(keymap), "{keymap:?}");
+        assert_eq!(r.system_text(), "x", "{keymap:?}");
+        assert_eq!(r.system_sets(), 0, "{keymap:?}");
+        assert_eq!(*opened.borrow(), 0, "{keymap:?}");
+    }
+}
+
+#[test]
+fn ac5_a_terminal_paste_is_inserted_as_with_auto() {
+    for keymap in BOTH {
+        let (mut r, _opened) = terminal_rig(keymap);
+        if keymap == KeymapName::Vim {
+            r.keys("i");
+        }
+        r.paste("pasted\ntext ");
+        assert_eq!(
+            r.right_text(),
+            "pasted\ntext hello world\nsecond line here\nthird",
+            "{keymap:?}"
+        );
+        assert_eq!(r.system_sets(), 0, "{keymap:?}");
     }
 }

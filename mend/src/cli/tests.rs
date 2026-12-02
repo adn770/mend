@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mend_core::config::{BandStyle, Config, KeymapName};
+use mend_core::config::{BandStyle, ClipboardMode, Config, KeymapName};
 
 use super::*;
 
@@ -873,4 +873,115 @@ fn ac2_the_loaded_configuration_carries_the_keymap_option_too() {
     let vim = dir.file("vim.toml", "keymap = \"vim\"\n");
     let config = load_configuration(&run(&["--keymap", "meld"]), &vim).expect("valid file");
     assert_eq!(config.keymap, KeymapName::Meld);
+}
+
+// S070 AC2 (D028, D051, D073)
+
+#[test]
+fn ac2_clipboard_values_override_the_configured_mode() {
+    assert_eq!(
+        run(&["--clipboard", "auto"]).clipboard,
+        Some(ClipboardMode::Auto)
+    );
+    assert_eq!(
+        run(&["--clipboard", "terminal"]).clipboard,
+        Some(ClipboardMode::Terminal)
+    );
+    assert_eq!(run(&[]).clipboard, None);
+}
+
+#[test]
+fn ac2_the_clipboard_option_combines_with_the_others() {
+    let options = run(&["--keymap", "vim", "--clipboard", "terminal", "--staged"]);
+    assert_eq!(options.clipboard, Some(ClipboardMode::Terminal));
+    assert_eq!(options.keymap, Some(KeymapName::Vim));
+}
+
+#[test]
+fn ac2_effective_clipboard_prefers_the_option() {
+    let mut config = Config {
+        clipboard: ClipboardMode::Auto,
+        ..Config::default()
+    };
+    assert_eq!(effective_clipboard(&run(&[]), &config), ClipboardMode::Auto);
+    assert_eq!(
+        effective_clipboard(&run(&["--clipboard", "terminal"]), &config),
+        ClipboardMode::Terminal
+    );
+    config.clipboard = ClipboardMode::Terminal;
+    assert_eq!(
+        effective_clipboard(&run(&[]), &config),
+        ClipboardMode::Terminal
+    );
+    assert_eq!(
+        effective_clipboard(&run(&["--clipboard", "auto"]), &config),
+        ClipboardMode::Auto
+    );
+}
+
+#[test]
+fn ac2_other_clipboard_values_are_usage_errors() {
+    // The option exists: only its value is wrong below.
+    run(&["--clipboard", "terminal"]);
+    let exit = usage_error(&["--clipboard", "system"]);
+    assert!(
+        exit.line().contains("system"),
+        "{:?} names the value",
+        exit.line()
+    );
+    assert!(
+        !exit.line().contains("unexpected argument"),
+        "{:?} is about the value",
+        exit.line()
+    );
+    usage_error(&["--clipboard", ""]);
+    usage_error(&["--clipboard", "Auto"]);
+    usage_error(&["--clipboard", "TERMINAL"]);
+    usage_error(&["--clipboard"]);
+}
+
+#[test]
+fn ac2_the_clipboard_usage_error_for_a_value_with_a_line_end_stays_one_line() {
+    run(&["--clipboard", "auto"]);
+    usage_error(&["--clipboard", "ter\nminal"]);
+}
+
+#[test]
+fn ac2_help_lists_the_clipboard_option_with_its_two_values() {
+    for flag in ["--help", "-h"] {
+        let Ok(Parsed::Help(text)) = parse([flag]) else {
+            panic!("{flag} should print help");
+        };
+        let line = text
+            .lines()
+            .find(|line| line.contains("--clipboard"))
+            .unwrap_or_else(|| panic!("help for {flag} lists --clipboard:\n{text}"));
+        assert!(line.contains("--clipboard <"), "{line:?} shows a value");
+        assert!(
+            text.contains("[possible values: auto, terminal]"),
+            "help for {flag} lists both values:\n{text}"
+        );
+    }
+}
+
+#[test]
+fn ac2_the_loaded_configuration_carries_the_clipboard_option() {
+    let dir = ScratchDir::new("ac2-clipboard-loaded");
+    let auto = dir.file("auto.toml", "clipboard = \"auto\"\n");
+    let terminal = dir.file("terminal.toml", "clipboard = \"terminal\"\n");
+    let loaded = |args: &[&str], file: &Path| {
+        load_configuration(&run(args), file)
+            .expect("valid file")
+            .clipboard
+    };
+    assert_eq!(loaded(&[], &auto), ClipboardMode::Auto);
+    assert_eq!(loaded(&[], &terminal), ClipboardMode::Terminal);
+    assert_eq!(
+        loaded(&["--clipboard", "terminal"], &auto),
+        ClipboardMode::Terminal
+    );
+    assert_eq!(
+        loaded(&["--clipboard", "auto"], &terminal),
+        ClipboardMode::Auto
+    );
 }

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
-use mend_core::config::{BAND_STYLES, BandStyle, Config, KeymapName, load_config};
+use mend_core::config::{BAND_STYLES, BandStyle, ClipboardMode, Config, KeymapName, load_config};
 
 #[cfg(test)]
 mod tests;
@@ -64,6 +64,8 @@ pub struct Options {
     pub keymap: Option<KeymapName>,
     /// `--band-style`, overriding the configured band style (D069).
     pub band_style: Option<BandStyle>,
+    /// `--clipboard`, overriding the configured clipboard mode (D073).
+    pub clipboard: Option<ClipboardMode>,
     /// `--config`, the configuration file to read instead of the default one.
     pub config: Option<PathBuf>,
 }
@@ -302,6 +304,7 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
         mode,
         keymap,
         band_style,
+        clipboard: None,
         config,
     })
 }
@@ -346,6 +349,11 @@ pub fn effective_keymap(options: &Options, config: &Config) -> KeymapName {
 /// The band style of the run: `--band-style` when given, else the configured one (D069).
 pub fn effective_band_style(options: &Options, config: &Config) -> BandStyle {
     options.band_style.unwrap_or(config.band_style)
+}
+
+/// The clipboard mode of the run: `--clipboard` when given, else the configured one (D073).
+pub fn effective_clipboard(_options: &Options, _config: &Config) -> ClipboardMode {
+    todo!("S070")
 }
 
 /// What the review turned out to hold, once the repository and revisions were resolved.

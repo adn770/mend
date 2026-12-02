@@ -325,7 +325,7 @@ fn ac15_key_tables_show_example_notation() {
 }
 
 /// The settings of `design/mend.md` §9, as the configuration file names them.
-const SETTINGS: [&str; 13] = [
+const SETTINGS: [&str; 14] = [
     "keymap",
     "theme_dark",
     "theme_light",
@@ -333,6 +333,7 @@ const SETTINGS: [&str; 13] = [
     "underline_color",
     "gutter_width",
     "band_style",
+    "clipboard",
     "key_symbols",
     "color",
     "indent",
@@ -481,6 +482,7 @@ fn ac4_options_table_lists_every_option_and_help_shows_each() {
         "--no-index",
         "--keymap",
         "--band-style",
+        "--clipboard",
         "--config",
         "-h",
         "--help",

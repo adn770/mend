@@ -10,6 +10,7 @@ use std::rc::Rc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use edtui::clipboard::ClipboardTrait;
+use mend_core::config::{ClipboardMode, Config};
 
 /// The longest text, in bytes, copied to the terminal through OSC 52 (D049, D063).
 pub const OSC52_LIMIT: usize = 100_000;
@@ -60,6 +61,24 @@ impl Clipboard {
                 terminal,
             })),
         }
+    }
+
+    /// The clipboard of a run with the clipboard setting `mode` (D073).
+    pub fn for_mode(
+        _mode: ClipboardMode,
+        _open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
+        _terminal: Box<dyn TerminalOutput>,
+    ) -> Clipboard {
+        todo!("S070")
+    }
+
+    /// The clipboard of a run with the effective `config` (D073).
+    pub fn for_config(
+        _config: &Config,
+        _open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
+        _terminal: Box<dyn TerminalOutput>,
+    ) -> Clipboard {
+        todo!("S070")
     }
 
     /// The text of mend's register.

@@ -64,6 +64,22 @@ pub enum BandStyle {
 pub const BAND_STYLES: [(&str, BandStyle); 2] =
     [("smooth", BandStyle::Smooth), ("blocks", BandStyle::Blocks)];
 
+/// The `clipboard` setting (D073): whether copies reach the system clipboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    /// The system clipboard, mend's register and OSC 52 (D049); the default.
+    Auto,
+    /// Mend's register and OSC 52 only; the system clipboard is never reached.
+    Terminal,
+}
+
+/// The names of the clipboard modes (D073), as the `clipboard` setting and the `--clipboard`
+/// option spell them, in the order they are listed.
+pub const CLIPBOARD_MODES: [(&str, ClipboardMode); 2] = [
+    ("auto", ClipboardMode::Auto),
+    ("terminal", ClipboardMode::Terminal),
+];
+
 /// The `key_symbols` setting (D070): how keys are written on screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeySymbols {
@@ -151,6 +167,8 @@ pub struct Config {
     pub gutter_width: GutterWidth,
     /// `band_style`.
     pub band_style: BandStyle,
+    /// `clipboard`.
+    pub clipboard: ClipboardMode,
     /// `key_symbols`.
     pub key_symbols: KeySymbols,
     /// `color`.
@@ -219,6 +237,7 @@ impl Default for Config {
             underline_color: UnderlineColor::Auto,
             gutter_width: GutterWidth::Auto,
             band_style: BandStyle::Smooth,
+            clipboard: ClipboardMode::Auto,
             key_symbols: KeySymbols::Auto,
             color: ColorSetting::Auto,
             indent: IndentSetting::Auto,
