@@ -20,7 +20,7 @@ areas of mend change.
 | [S070](S070.md) | The clipboard setting, auto or terminal | S069 | done |
 | [S071](S071.md) | The end-to-end driver and its fake terminals | S070 | done |
 | [S072](S072.md) | Screen snapshots with a style grid and a legend | S071 | done |
-| [S073](S073.md) | The PNG gallery, with cached IosevkaTerm fonts | S072 | todo |
+| [S073](S073.md) | The PNG gallery, with cached IosevkaTerm fonts | S072 | done |
 | [S074](S074.md) | End-to-end tests in the development process | S073 | todo |
 | [S075](S075.md) | The end-to-end smoke suite | S074 | todo |
 
