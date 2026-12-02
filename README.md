@@ -56,6 +56,7 @@ paths do. Untracked files appear with `--untracked`.
 | `--no-index` | Compare two files or directories outside git |
 | `--keymap <keymap>` | Use the `vim` or `meld` keymap for this run |
 | `--band-style <style>` | Draw the gutter's bands `smooth` or as `blocks` for this run |
+| `--clipboard <mode>` | Copy through OSC 52 only (`terminal`) or also to the system (`auto`) |
 | `--config <path>` | Read this configuration file instead of the default one |
 | `-h`, `--help` | Print help |
 | `-V`, `--version` | Print version |
@@ -194,6 +195,7 @@ file and line. Command-line flags such as `--keymap` override the file for one r
 | `underline_color` | `"auto"` (`on`, `off`) |
 | `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 |
 | `band_style` | `"smooth"` (or `"blocks"`, half blocks only) |
+| `clipboard` | `"auto"`, system clipboard and OSC 52 (`terminal`, OSC 52 only) |
 | `key_symbols` | `"auto"`, Mac symbols on a Mac (`mac`, `plain`) |
 | `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins |
 | `indent` | `"auto"`, detected per file (`spaces`, `tabs`) |

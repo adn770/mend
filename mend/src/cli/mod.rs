@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
-use mend_core::config::{BAND_STYLES, BandStyle, ClipboardMode, Config, KeymapName, load_config};
+use mend_core::config::{
+    BAND_STYLES, BandStyle, CLIPBOARD_MODES, ClipboardMode, Config, KeymapName, load_config,
+};
 
 #[cfg(test)]
 mod tests;
@@ -210,6 +212,13 @@ fn command() -> Command {
                 .help("Override the configured band style"),
         )
         .arg(
+            Arg::new("clipboard")
+                .long("clipboard")
+                .value_name("mode")
+                .value_parser(CLIPBOARD_MODES.map(|(name, _)| name))
+                .help("Override the configured clipboard mode"),
+        )
+        .arg(
             Arg::new("config")
                 .long("config")
                 .value_name("path")
@@ -258,6 +267,13 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
             .find(|(known, _)| known == name)
             .map(|(_, style)| *style)
     });
+    // clap accepts only the names in `CLIPBOARD_MODES`, so the lookup always finds one.
+    let clipboard = matches.get_one::<String>("clipboard").and_then(|name| {
+        CLIPBOARD_MODES
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, mode)| *mode)
+    });
     let config = matches.get_one::<PathBuf>("config").cloned();
 
     let mode = if matches.get_flag("no-index") {
@@ -304,7 +320,7 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
         mode,
         keymap,
         band_style,
-        clipboard: None,
+        clipboard,
         config,
     })
 }
@@ -338,6 +354,7 @@ pub fn load_configuration(options: &Options, default_path: &Path) -> Result<Conf
         load_config(path, explicit).map_err(|error| Exit::usage(&error.to_string()))?;
     config.keymap = effective_keymap(options, &config);
     config.band_style = effective_band_style(options, &config);
+    config.clipboard = effective_clipboard(options, &config);
     Ok(config)
 }
 
@@ -352,8 +369,8 @@ pub fn effective_band_style(options: &Options, config: &Config) -> BandStyle {
 }
 
 /// The clipboard mode of the run: `--clipboard` when given, else the configured one (D073).
-pub fn effective_clipboard(_options: &Options, _config: &Config) -> ClipboardMode {
-    todo!("S070")
+pub fn effective_clipboard(options: &Options, config: &Config) -> ClipboardMode {
+    options.clipboard.unwrap_or(config.clipboard)
 }
 
 /// What the review turned out to hold, once the repository and revisions were resolved.

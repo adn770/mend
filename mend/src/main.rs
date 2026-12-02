@@ -383,8 +383,9 @@ fn run_loop(
     let size = terminal.size()?;
     let mut app = application(config, review, (size.width, size.height), look, copies);
     app.set_kitty(kitty);
-    app.set_clipboard(Clipboard::new(
-        Box::new(ArboardClipboard::new()),
+    app.set_clipboard(Clipboard::for_config(
+        config,
+        || Box::new(ArboardClipboard::new()),
         Box::new(StdoutTerminal),
     ));
     loop {

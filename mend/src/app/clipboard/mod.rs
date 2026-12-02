@@ -1,7 +1,8 @@
 //! The clipboard shared by both panes: copying stores the text in mend's register, sends it to the
 //! system clipboard and, for small texts, to the terminal through OSC 52; pasting inside mend
 //! reads the system clipboard, or the register when there is none (S054; D033, D049, D054, D056,
-//! D063). The system clipboard and the terminal are reached through traits that tests replace.
+//! D063). With `clipboard = "terminal"` no system clipboard is opened (S070; D073). The system
+//! clipboard and the terminal are reached through traits that tests replace.
 
 use std::cell::RefCell;
 use std::io::{self, Write};
@@ -63,22 +64,29 @@ impl Clipboard {
         }
     }
 
-    /// The clipboard of a run with the clipboard setting `mode` (D073).
+    /// The clipboard of a run with the clipboard setting `mode` (D073): with `Auto` it copies to
+    /// the system clipboard `open_system` makes; with `Terminal` it never calls `open_system`, so
+    /// no system clipboard is opened, written or read.
     pub fn for_mode(
-        _mode: ClipboardMode,
-        _open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
-        _terminal: Box<dyn TerminalOutput>,
+        mode: ClipboardMode,
+        open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
+        terminal: Box<dyn TerminalOutput>,
     ) -> Clipboard {
-        todo!("S070")
+        let system = match mode {
+            ClipboardMode::Auto => open_system(),
+            ClipboardMode::Terminal => Box::new(NoSystemClipboard),
+        };
+        Clipboard::new(system, terminal)
     }
 
-    /// The clipboard of a run with the effective `config` (D073).
+    /// The clipboard of a run with the effective `config` (its `clipboard` already holds the
+    /// `--clipboard` override): the only way `main` builds the clipboard (S070; D073).
     pub fn for_config(
-        _config: &Config,
-        _open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
-        _terminal: Box<dyn TerminalOutput>,
+        config: &Config,
+        open_system: impl FnOnce() -> Box<dyn SystemClipboard>,
+        terminal: Box<dyn TerminalOutput>,
     ) -> Clipboard {
-        todo!("S070")
+        Clipboard::for_mode(config.clipboard, open_system, terminal)
     }
 
     /// The text of mend's register.
@@ -140,6 +148,18 @@ impl SystemClipboard for ArboardClipboard {
             let _ = clipboard.set_text(text);
         }
     }
+}
+
+/// No system clipboard, for `clipboard = "terminal"` (D073): nothing is written, and paste
+/// falls back to mend's register.
+struct NoSystemClipboard;
+
+impl SystemClipboard for NoSystemClipboard {
+    fn get_text(&mut self) -> Option<String> {
+        None
+    }
+
+    fn set_text(&mut self, _text: &str) {}
 }
 
 /// The terminal mend runs in, reached through standard output.
