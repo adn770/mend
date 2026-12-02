@@ -224,6 +224,26 @@ keymap = "meld"
 - **iTerm2:** for copying from mend over SSH, enable Settings → General → Selection →
   "Applications in terminal may access clipboard". Option+arrow keys reach mend with Option at
   its default; if they do not in another terminal, set Option to send Esc+ (Meta).
+- **Home, End, Page Up, Page Down and forward Delete on a MacBook:** a MacBook types them with
+  `fn` and the arrows or Delete, written `fn←`, `fn→`, `fn↑`, `fn↓` and `fn⌫` with
+  `key_symbols = "mac"`; they work in iTerm2 as they are. To reach line and file starts and ends
+  with the Mac's own `⌘` arrows, add these under iTerm2's Profiles → Keys → Key Mappings, each as
+  "Send Escape Sequence":
+
+  | Press | Escape sequence | mend's move |
+  |---|---|---|
+  | `⌘←` | `[H` | line start |
+  | `⌘→` | `[F` | line end |
+  | `⌘↑` | `[1;5H` | file start |
+  | `⌘↓` | `[1;5F` | file end |
+  | `⇧⌘←` | `[1;2H` | select to line start |
+  | `⇧⌘→` | `[1;2F` | select to line end |
+  | `⇧⌘↑` | `[1;6H` | select to file start |
+  | `⇧⌘↓` | `[1;6F` | select to file end |
+
+  iTerm2's "Natural Text Editing" preset maps `⌘→` to `ctrl+e`, which is mend's previous change;
+  the mappings above replace it. In Apple's Terminal, Home and End scroll the terminal unless its
+  profile sends them to the program.
 - **Selecting terminal text** while mend uses the mouse: Option-drag in iTerm2, or Shift-drag in
   most other terminals; or set `mouse = false`.
 - **tmux:** add to `~/.tmux.conf`, so that focus changes and copying reach mend and your

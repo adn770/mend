@@ -56,7 +56,8 @@ impl KeyNotation {
     }
 }
 
-/// A key as Mac menus write it (D070): modifiers `⌃`, `⌥`, `⇧`, then the key.
+/// A key as Mac menus write it (D070): modifiers `⌃`, `⌥`, `⇧`, then the key. The keys a MacBook
+/// types with `fn` are written that way, after the modifiers (D071).
 fn mac_key(key: &KeyEvent) -> String {
     let m = key.modifiers;
     let mut text = String::new();
@@ -79,14 +80,14 @@ fn mac_key(key: &KeyEvent) -> String {
         KeyCode::Down => "↓",
         KeyCode::Left => "←",
         KeyCode::Right => "→",
-        KeyCode::PageUp => "⇞",
-        KeyCode::PageDown => "⇟",
-        KeyCode::Home => "↖",
-        KeyCode::End => "↘",
+        KeyCode::PageUp => "fn↑",
+        KeyCode::PageDown => "fn↓",
+        KeyCode::Home => "fn←",
+        KeyCode::End => "fn→",
         KeyCode::Esc => "⎋",
         KeyCode::Enter => "↩",
         KeyCode::Backspace => "⌫",
-        KeyCode::Delete => "⌦",
+        KeyCode::Delete => "fn⌫",
         KeyCode::Tab => "⇥",
     };
     text + name
