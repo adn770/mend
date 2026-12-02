@@ -263,7 +263,9 @@ Both panes share one clipboard. Copying stores the text in mend's register and s
 system clipboard when there is one and, up to 100 KB, to the terminal through OSC 52, which
 reaches the user's own clipboard over SSH. Pasting inside mend reads the system clipboard, or
 mend's register without one. A terminal paste is inserted into the focused pane if it is
-editable, without changing the clipboard ([D049]).
+editable, without changing the clipboard ([D049]). With `clipboard = "terminal"` or `--clipboard
+terminal`, mend leaves the system clipboard alone: copies go to the register and through OSC 52,
+and paste reads the register ([D073]).
 
 Files keep their form: mend records each file's line-ending style (LF or CRLF), final newline
 and UTF-8 byte-order mark when reading it, and writes them back unchanged. An unchanged buffer is
@@ -456,7 +458,8 @@ The action names are listed in [§6 Actions](#actions).
 
 mend is developed test first by AI agents following `AGENTS.md`, story by story from the milestones
 of `design/plan/`: tests first (red), implementation (green), review, corrections, and two commits,
-the failing tests and then the implementation ([D062]). It is tested in three layers ([D032]):
+the failing tests and then the implementation ([D062]). It is tested in four layers ([D032],
+[D072]):
 
 1. **Unit tests** in `mend-core`: diff, changes, changed words, sync-point mapping, band geometry,
    keymaps and configuration.
@@ -464,6 +467,10 @@ the failing tests and then the implementation ([D062]). It is tested in three la
    real `git`, isolated from the user's git configuration.
 3. **Screen tests** in `mend`: screens rendered with ratatui's `TestBackend` and compared with
    text snapshots using `insta`, reviewed with `cargo insta review`.
+4. **End-to-end tests** in `mend-e2e`: the real binary in a pseudo-terminal, as a named terminal
+   profile would run it, on git repositories made by the scripts in `scripts/fixtures/`, compared
+   with snapshots of characters and colours, and drawn as pictures for review on request
+   ([D072]).
 
 ## Decisions
 
@@ -540,6 +547,8 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 | [D069] | Band style: smooth wedges by default, improved blocks as a fallback |
 | [D070] | Keys overlay by topic, in columns, with Mac key symbols |
 | [D071] | Keys a MacBook types with fn |
+| [D072] | End-to-end tests drive the real binary in a pseudo-terminal |
+| [D073] | The clipboard setting: the system's and the terminal's, or the terminal's only |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -612,4 +621,6 @@ the failing tests and then the implementation ([D062]). It is tested in three la
 [D069]: decisions/D069.md
 [D070]: decisions/D070.md
 [D071]: decisions/D071.md
+[D072]: decisions/D072.md
+[D073]: decisions/D073.md
 [edtui]: https://github.com/preiter93/edtui

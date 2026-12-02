@@ -65,7 +65,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D029](D029.md) | The default keymap is meld | Accepted |
 | [D030](D030.md) | The colour theme follows the terminal's background | Accepted |
 | [D031](D031.md) | Keymap overrides and the remaining settings | Accepted, amended by D066 |
-| [D032](D032.md) | Testing in three layers, with screen snapshots | Accepted |
+| [D032](D032.md) | Testing in three layers, with screen snapshots | Accepted, amended by D072 |
 | [D033](D033.md) | edtui fork scope, revised after prototyping | Accepted |
 | [D034](D034.md) | git command usage, revised after prototyping | Accepted, amended by D064 |
 | [D035](D035.md) | Gutter width is configurable, adaptive by default | Accepted, amended by D069 |
@@ -82,7 +82,7 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D046](D046.md) | Changes, change navigation, taking changes and focus order | Accepted |
 | [D047](D047.md) | `--merge-base` compares against the merge-base, as in git | Accepted |
 | [D048](D048.md) | `--no-index` compares two files or two directories, for difftool | Accepted |
-| [D049](D049.md) | One shared clipboard, copied to the system and through OSC 52 | Accepted, amended by D068 |
+| [D049](D049.md) | One shared clipboard, copied to the system and through OSC 52 | Accepted, amended by D068, D073 |
 | [D050](D050.md) | Help overlay, quit and help hints, message lifetime | Accepted, amended by D070 |
 | [D051](D051.md) | Command line, exit codes and start-up errors | Accepted |
 | [D052](D052.md) | Limits for long lines and large files | Accepted |
@@ -105,3 +105,5 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D069](D069.md) | Band style: smooth wedges by default, improved blocks as a fallback | Accepted |
 | [D070](D070.md) | Keys overlay by topic, in columns, with Mac key symbols | Accepted, amended by D071 |
 | [D071](D071.md) | Keys a MacBook types with fn | Accepted |
+| [D072](D072.md) | End-to-end tests drive the real binary in a pseudo-terminal | Accepted |
+| [D073](D073.md) | The clipboard setting: the system's and the terminal's, or the terminal's only | Accepted |
