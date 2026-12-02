@@ -1,5 +1,7 @@
 //! The screen as tests read it (AC8): a grid of cells, the cursor and the terminal's modes.
 
+use crate::snapshot;
+
 /// A colour of a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Color {
@@ -92,8 +94,16 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// A screen of `columns` × `rows` holding `cells` row by row.
+    /// Test support: a screen of `columns` × `rows` holding `cells` row by row, so that tests can
+    /// build the screens the snapshot format is checked on. Panics with a message when `cells` does
+    /// not hold exactly `columns` × `rows` cells.
     pub fn new(columns: u16, rows: u16, cells: Vec<Cell>, cursor: Cursor, modes: Modes) -> Screen {
+        let wanted = usize::from(columns) * usize::from(rows);
+        assert!(
+            cells.len() == wanted,
+            "a {columns}x{rows} screen needs {wanted} cells, not {}",
+            cells.len()
+        );
         Screen {
             columns,
             rows,
@@ -120,12 +130,10 @@ impl Screen {
     }
     /// One row as text: wide characters once, trailing spaces removed.
     pub fn row_text(&self, row: u16) -> String {
-        let text: String = (0..self.columns)
+        let cells: Vec<Cell> = (0..self.columns)
             .filter_map(|col| self.cell(col, row))
-            .filter(|cell| !cell.wide_continuation)
-            .map(|cell| cell.ch)
             .collect();
-        text.trim_end_matches(' ').to_string()
+        snapshot::row_text(&cells)
     }
     /// All rows as text, joined with a newline.
     pub fn text(&self) -> String {
@@ -134,13 +142,34 @@ impl Screen {
             .collect::<Vec<_>>()
             .join("\n")
     }
-    /// The snapshot of the whole screen (S072 AC1).
+    /// The snapshot of the whole screen (S072 AC1): a header line, the text, a styles section
+    /// and a legend section. Panics with a message when the screen needs more style letters
+    /// than a snapshot has (AC2).
     pub fn styled(&self) -> String {
-        todo!("S072")
+        self.region(0, 0, self.columns, self.rows)
     }
-    /// The snapshot of a rectangle of the screen (S072 AC5).
-    pub fn region(&self, _col: u16, _row: u16, _width: u16, _height: u16) -> String {
-        todo!("S072")
+    /// The snapshot, in the same format, of the rectangle of `width` × `height` cells whose top
+    /// left cell is `col`, `row` (S072 AC5), with the rectangle's own letters. The header gives
+    /// the screen's cursor as it is. A rectangle cutting a wide character keeps the half it
+    /// holds: a second cell is `~` in the styles with nothing in the text, a first cell keeps
+    /// the character. Panics with a message when the rectangle is empty or leaves the screen,
+    /// or when it needs more style letters than a snapshot has (AC2).
+    pub fn region(&self, col: u16, row: u16, width: u16, height: u16) -> String {
+        let fits = |start: u16, length: u16, size: u16| {
+            length > 0 && start.checked_add(length).is_some_and(|end| end <= size)
+        };
+        if !fits(col, width, self.columns) || !fits(row, height, self.rows) {
+            panic!(
+                "the region {width}x{height} at {col},{row} is empty or leaves the {}x{} screen",
+                self.columns, self.rows
+            );
+        }
+        let cells: Vec<Cell> = (row..row + height)
+            .flat_map(|r| (col..col + width).map(move |c| (c, r)))
+            .filter_map(|(c, r)| self.cell(c, r))
+            .collect();
+        snapshot::write(width, height, &cells, self.cursor, self.modes)
+            .unwrap_or_else(|e| panic!("cannot take the snapshot: {e}"))
     }
     /// The cursor.
     pub fn cursor(&self) -> Cursor {
