@@ -119,6 +119,33 @@ class Fixture:
             extra_env={"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date},
         )
 
+    def merge_stopping_on_conflict(self, branch: str) -> None:
+        """Merge `branch` into the current branch; the merge must stop on a conflict."""
+        # The merge stops on the conflict and exits 1, which is the state wanted; anything else
+        # (another exit status, or no unmerged file) means the scenario was not made.
+        merge = self.git("merge", "--no-edit", branch, check=False)
+        unmerged = self.git("ls-files", "--unmerged").stdout
+        if merge.returncode != 1 or not unmerged:
+            detail = merge.stderr.decode(errors="replace").strip().splitlines()
+            raise FixtureError(
+                f"git merge exited {merge.returncode} without the expected conflict"
+                + (f": {detail[0]}" if detail else "")
+            )
+
+    def conflicted_merge(self, path: str) -> None:
+        """Stop a merge on a conflict in `path`, committed on `main` as `first`, `middle`, `last`.
+
+        A `topic` branch and then `main` each change the middle line (at SECOND_DATE and
+        THIRD_DATE), and merging `topic` into `main` stops on the conflict.
+        """
+        self.git("switch", "-q", "-c", "topic")
+        self.write(path, b"first\nmiddle from topic\nlast\n")
+        self.commit("change middle on topic", SECOND_DATE)
+        self.git("switch", "-q", BRANCH)
+        self.write(path, b"first\nmiddle from main\nlast\n")
+        self.commit("change middle on main", THIRD_DATE)
+        self.merge_stopping_on_conflict("topic")
+
     def finish(self, mtime: int) -> None:
         """Give every working-tree file, links included, the modification time `mtime`."""
         for dirpath, dirnames, filenames in os.walk(self.target):
