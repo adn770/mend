@@ -1,0 +1,10 @@
+---
+source: mend-e2e/tests/s073_ac5_gallery_on.rs
+expression: "row(\"old\").styled()"
+---
+── 3x1 · cursor 0,0 block hidden · modes none ──
+old
+── styles ──
+aaa
+── legend ──
+a  fg #ffffff  bg #000000

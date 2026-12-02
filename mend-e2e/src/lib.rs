@@ -9,6 +9,7 @@
 //! timeout, and starting with arguments and a configuration file.
 
 mod folders;
+pub mod gallery;
 mod grid;
 mod keys;
 mod profile;
@@ -183,6 +184,11 @@ impl Mend {
             env,
             timeout: Mend::TIMEOUT,
         }
+    }
+
+    /// The name of the terminal profile mend runs as.
+    pub fn profile(&self) -> String {
+        todo!("S073")
     }
 
     /// Test support: the fixture's repository folder, where mend runs.

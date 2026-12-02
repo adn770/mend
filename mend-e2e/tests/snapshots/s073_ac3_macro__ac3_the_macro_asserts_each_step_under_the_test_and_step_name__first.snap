@@ -1,0 +1,10 @@
+---
+source: mend-e2e/tests/s073_ac3_macro.rs
+expression: "row(\"one\").styled()"
+---
+── 3x1 · cursor 0,0 block hidden · modes none ──
+one
+── styles ──
+aaa
+── legend ──
+a  fg #ffffff  bg #000000
