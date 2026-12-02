@@ -14,6 +14,6 @@ the core is built ([D063]).
 |---|---|---|---|
 | [S062](S062.md) | Configurable undo limits, with a total size cap | S061 | done |
 | [S066](S066.md) | Band styles: smooth wedges and improved blocks | S062 | done |
-| [S067](S067.md) | Keys overlay by topic, in columns, with Mac key symbols | S066 | todo |
+| [S067](S067.md) | Keys overlay by topic, in columns, with Mac key symbols | S066 | done |
 
 [D063]: ../../decisions/D063.md
