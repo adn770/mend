@@ -136,14 +136,14 @@ fn ac8_named_keys_have_their_symbols() {
         ("down", "↓"),
         ("left", "←"),
         ("right", "→"),
-        ("pageup", "⇞"),
-        ("pagedown", "⇟"),
-        ("home", "↖"),
-        ("end", "↘"),
+        ("pageup", "fn↑"),
+        ("pagedown", "fn↓"),
+        ("home", "fn←"),
+        ("end", "fn→"),
         ("esc", "⎋"),
         ("enter", "↩"),
         ("backspace", "⌫"),
-        ("delete", "⌦"),
+        ("delete", "fn⌫"),
         ("tab", "⇥"),
     ];
     for (key, symbol) in cases {
@@ -153,10 +153,10 @@ fn ac8_named_keys_have_their_symbols() {
 
 #[test]
 fn ac8_named_keys_keep_their_symbols_after_modifiers() {
-    assert_eq!(mac("ctrl+home"), "⌃↖");
-    assert_eq!(mac("ctrl+shift+end"), "⌃⇧↘");
-    assert_eq!(mac("shift+pageup"), "⇧⇞");
-    assert_eq!(mac("shift+pagedown"), "⇧⇟");
+    assert_eq!(mac("ctrl+home"), "⌃fn←");
+    assert_eq!(mac("ctrl+shift+end"), "⌃⇧fn→");
+    assert_eq!(mac("shift+pageup"), "⇧fn↑");
+    assert_eq!(mac("shift+pagedown"), "⇧fn↓");
     assert_eq!(mac("shift+tab"), "⇧⇥");
     assert_eq!(mac("alt+left"), "⌥←");
     assert_eq!(mac("ctrl+right"), "⌃→");

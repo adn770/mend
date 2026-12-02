@@ -377,10 +377,17 @@ fn got_topic(o: &KeysOverlay, title: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The symbols of the Mac notation (D070 as D071 left it: the keys a MacBook types with `fn`
+/// are written with `fn` and an arrow or `⌫`, so they add no symbol of their own).
+const MAC_SYMBOLS: &str = "⌃⌥⇧↑↓←→⎋↩⌫⇥";
+
+/// The characters D070 wrote for the keys a MacBook lacks; with D071 none is drawn.
+const GONE: &str = "↖↘⇞⇟⌦";
+
 #[test]
 fn mac_symbols_are_one_column_wide() {
     // The tests read the screen one character per column.
-    for c in "⌃⌥⇧↑↓←→⇞⇟↖↘⎋↩⌫⌦⇥".chars() {
+    for c in MAC_SYMBOLS.chars() {
         assert_eq!(text_width(&c.to_string()), 1, "{c}");
     }
 }
@@ -1292,17 +1299,17 @@ fn ac8_the_meld_overlay_in_mac_symbols() {
         ("Undo", "redo", "⌃⇧Z, ⌃Y"),
         ("View", "focus the previous region", "⌃⇧O"),
         ("Cursor", "word left", "⌥←, ⌃←"),
-        ("Cursor", "line start", "↖"),
-        ("Cursor", "file end", "⌃↘"),
-        ("Cursor", "page up", "⇞"),
-        ("Selection", "select page down", "⇧⇟"),
+        ("Cursor", "line start", "fn←"),
+        ("Cursor", "file end", "⌃fn→"),
+        ("Cursor", "page up", "fn↑"),
+        ("Selection", "select page down", "⇧fn↓"),
         ("Editing", "delete before cursor", "⌫"),
-        ("Editing", "delete after cursor", "⌦"),
+        ("Editing", "delete after cursor", "fn⌫"),
         ("Editing", "new line", "↩"),
         ("Editing", "indent", "⇥"),
         ("Editing", "un-indent", "⇧⇥"),
         ("Sidebar list", "select previous file", "↑, k"),
-        ("Sidebar list", "select last file", "↘, ⇧G"),
+        ("Sidebar list", "select last file", "fn→, ⇧G"),
         ("Quit", "quit", "⌃Q"),
     ];
     for (title, label, keys) in cases {
@@ -1352,7 +1359,9 @@ fn ac9_the_plain_overlay_writes_the_configuration_notation() {
     assert_eq!(keys_of(&o, "Changes", "next file"), "alt+shift+down");
     for (_, row) in all_rows(&o) {
         assert!(
-            !row.keys.chars().any(|c| "⌃⌥⇧↑↓←→⇞⇟↖↘⎋↩⌫⌦⇥".contains(c)),
+            !row.keys
+                .chars()
+                .any(|c| MAC_SYMBOLS.contains(c) || GONE.contains(c)),
             "{row:?}"
         );
     }
@@ -1800,4 +1809,147 @@ fn ac4_no_row_shows_a_kebab_case_action_name() {
             assert!(!row.label.is_empty());
         }
     }
+}
+
+// ---- S068: the keys a MacBook types with fn (D071) ----
+
+/// The keys overlay of the meld and the vim keymap in the Mac notation, drawn on a wide screen,
+/// a column and a short one, as the text of every row. The short screen is scrolled a line at a
+/// time to the end of the list, so every line of the list is drawn at least once.
+fn mac_screens() -> Vec<String> {
+    let mut out = Vec::new();
+    for name in [KeymapName::Meld, KeymapName::Vim] {
+        for screen in [wide(), column(), short()] {
+            let mut o = mac(name);
+            loop {
+                let buf = draw(&o, screen);
+                out.extend(lines(&buf).into_iter().map(|(_, _, text)| text));
+                let before = o.scroll();
+                o.key(plain(CtKey::Down), screen);
+                if o.scroll() == before {
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+// AC1, AC3
+#[test]
+fn ac3_the_cursor_topic_shows_the_fn_forms() {
+    let o = mac(KeymapName::Meld);
+    let cases = [
+        ("line start", "fn←"),
+        ("line end", "fn→"),
+        ("file start", "⌃fn←"),
+        ("file end", "⌃fn→"),
+        ("page up", "fn↑"),
+        ("page down", "fn↓"),
+    ];
+    for (label, keys) in cases {
+        assert_eq!(keys_of(&o, "Cursor", label), keys, "Cursor: {label}");
+    }
+}
+
+// AC1, AC3
+#[test]
+fn ac3_the_selection_topic_shows_the_fn_forms() {
+    let o = mac(KeymapName::Meld);
+    let cases = [
+        ("select to line start", "⇧fn←"),
+        ("select to line end", "⇧fn→"),
+        ("select to file start", "⌃⇧fn←"),
+        ("select to file end", "⌃⇧fn→"),
+        ("select page up", "⇧fn↑"),
+        ("select page down", "⇧fn↓"),
+    ];
+    for (label, keys) in cases {
+        assert_eq!(keys_of(&o, "Selection", label), keys, "Selection: {label}");
+    }
+}
+
+// AC3
+#[test]
+fn ac3_the_editing_topic_shows_forward_delete_as_fn_backspace() {
+    let o = mac(KeymapName::Meld);
+    assert_eq!(keys_of(&o, "Editing", "delete after cursor"), "fn⌫");
+    // Backspace itself is not a fn key: D070's symbol stays.
+    assert_eq!(keys_of(&o, "Editing", "delete before cursor"), "⌫");
+}
+
+// AC3
+#[test]
+fn ac3_the_sidebar_first_and_last_keys_show_the_fn_forms() {
+    let o = mac(KeymapName::Meld);
+    assert_eq!(keys_of(&o, "Sidebar list", "select first file"), "fn←, g");
+    assert_eq!(keys_of(&o, "Sidebar list", "select last file"), "fn→, ⇧G");
+}
+
+// AC3
+#[test]
+fn ac3_no_screen_shows_the_old_symbols() {
+    let screens = mac_screens();
+    assert!(
+        screens.iter().any(|t| t.contains("fn←")),
+        "the screens show the fn forms at all"
+    );
+    for text in screens {
+        assert!(
+            !text.chars().any(|c| GONE.contains(c)),
+            "{text:?} holds a symbol D071 retired"
+        );
+    }
+}
+
+// AC3
+#[test]
+fn ac3_no_row_of_any_section_holds_the_old_symbols() {
+    for name in [KeymapName::Meld, KeymapName::Vim] {
+        for (title, row) in all_rows(&mac(name)) {
+            assert!(
+                !row.keys.chars().any(|c| GONE.contains(c)),
+                "{title}: {row:?}"
+            );
+        }
+    }
+}
+
+// AC1, AC3 (scenario)
+#[test]
+fn ac3_the_scenario_file_start_and_page_down_lines() {
+    let o = mac(KeymapName::Meld);
+    let buf = draw(&o, wide());
+    check_columns(&o, &buf);
+    let (x, y) = find_heading(&o, &buf, "Cursor").unwrap();
+    let rows = rows_of(&o, "Cursor");
+    let line = |label: &str, keys: &str| {
+        let at = rows.iter().position(|r| r.label == label).unwrap() as u16;
+        entry_at(&buf, x, y + 1 + at, keys, label)
+    };
+    assert!(line("file start", "⌃fn←"));
+    assert!(line("page down", "fn↓"));
+}
+
+// AC2 (scenario)
+#[test]
+fn ac2_the_plain_overlay_keeps_the_configuration_notation() {
+    let o = overlay(KeymapName::Meld);
+    assert_eq!(keys_of(&o, "Cursor", "line start"), "home");
+    assert_eq!(keys_of(&o, "Cursor", "file end"), "ctrl+end");
+    assert_eq!(keys_of(&o, "Selection", "select page up"), "shift+pageup");
+    assert_eq!(keys_of(&o, "Editing", "delete after cursor"), "delete");
+    for (title, row) in all_rows(&o) {
+        assert!(!row.keys.contains("fn"), "{title}: {row:?}");
+    }
+}
+
+// AC2
+#[test]
+fn ac2_other_mac_keys_keep_their_symbols() {
+    let o = mac(KeymapName::Meld);
+    assert_eq!(keys_of(&o, "Cursor", "word left"), "⌥←, ⌃←");
+    assert_eq!(keys_of(&o, "Editing", "new line"), "↩");
+    assert_eq!(keys_of(&o, "Editing", "indent"), "⇥");
+    assert_eq!(keys_of(&o, "Sidebar list", "select previous file"), "↑, k");
 }
