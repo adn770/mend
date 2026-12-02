@@ -17,7 +17,7 @@ areas of mend change.
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S069](S069.md) | Fixture repositories made by Python scripts | S068 | done |
-| [S070](S070.md) | The clipboard setting, auto or terminal | S069 | todo |
+| [S070](S070.md) | The clipboard setting, auto or terminal | S069 | done |
 | [S071](S071.md) | The end-to-end driver and its fake terminals | S070 | todo |
 | [S072](S072.md) | Screen snapshots with a style grid and a legend | S071 | todo |
 | [S073](S073.md) | The PNG gallery, with cached IosevkaTerm fonts | S072 | todo |
