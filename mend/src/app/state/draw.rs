@@ -336,7 +336,7 @@ impl App {
             Focus::RightPane => wanted.extend(hints::RIGHT_PANE),
             Focus::LeftPane => wanted.extend(hints::LEFT_PANE),
         }
-        hints::context_hints(&self.hint_listing, &wanted)
+        hints::context_hints(&self.hint_listing, &wanted, self.notation)
     }
 
     /// `file i/n · change j/m`, the counter from the focused pane's cursor (D046, D061).

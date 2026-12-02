@@ -18,7 +18,7 @@ pub use notation::KeyNotation;
 
 pub use table::{
     Action, ActionParseError, Binding, Command, Context, ContextListing, Keymap, KeymapError,
-    Lookup, PaneScope, Table,
+    Lookup, PaneScope, Table, Topic,
 };
 
 /// A key, independent of any terminal library.

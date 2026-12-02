@@ -194,6 +194,7 @@ file and line. Command-line flags such as `--keymap` override the file for one r
 | `underline_color` | `"auto"` (`on`, `off`) |
 | `gutter_width` | `"auto"` (5 or 3 columns), or 3 to 9 |
 | `band_style` | `"smooth"` (or `"blocks"`, half blocks only) |
+| `key_symbols` | `"auto"`, Mac symbols on a Mac (`mac`, `plain`) |
 | `color` | `"auto"` (`truecolor`, `256`, `16`, `none`); `NO_COLOR` wins |
 | `indent` | `"auto"`, detected per file (`spaces`, `tabs`) |
 | `indent_width` | `2` |

@@ -175,7 +175,7 @@ pub fn env_from(var: impl Fn(&str) -> Option<String>) -> Env {
         colorfgbg: var("COLORFGBG"),
         tmux: var("TMUX"),
         vte_version: var("VTE_VERSION"),
-        lc_terminal: None,
+        lc_terminal: var("LC_TERMINAL"),
     }
 }
 
@@ -206,7 +206,11 @@ pub fn look(
         styles: resolved.styles,
         depth: resolved.depth,
         syntax_theme: resolved.syntax_theme,
-        keyboard: KeyboardHost::default(),
+        keyboard: KeyboardHost {
+            macos: cfg!(target_os = "macos"),
+            term_program: env.term_program.clone(),
+            lc_terminal: env.lc_terminal.clone(),
+        },
     })
 }
 

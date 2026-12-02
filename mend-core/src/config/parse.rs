@@ -9,8 +9,8 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue, ValueDeserializer};
 
 use super::{
-    BAND_STYLES, ColorSetting, Config, ConfigError, GutterWidth, IndentSetting, KeyOverride,
-    KeySection, KeymapName, ThemeName, UnderlineColor,
+    BAND_STYLES, ColorSetting, Config, ConfigError, GutterWidth, IndentSetting, KEY_SYMBOLS,
+    KeyOverride, KeySection, KeymapName, ThemeName, UnderlineColor,
 };
 use crate::keymap::KeySequence;
 
@@ -132,6 +132,7 @@ impl Parser<'_> {
             }
             "gutter_width" => config.gutter_width = self.gutter_width(key, value)?,
             "band_style" => config.band_style = self.choice(key, value, &BAND_STYLES)?,
+            "key_symbols" => config.key_symbols = self.choice(key, value, &KEY_SYMBOLS)?,
             "color" => config.color = self.choice(key, value, &COLORS)?,
             "indent" => config.indent = self.choice(key, value, &INDENTS)?,
             "indent_width" => config.indent_width = self.width(key, value)?,

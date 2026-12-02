@@ -3,7 +3,9 @@
 //! D063; S041 note: widgets take the hint strings from the keymap).
 
 use mend_core::config::{KeySection, KeymapName};
-use mend_core::keymap::{Action, Context, ContextListing, KeyCode, KeySequence, Keymap};
+use mend_core::keymap::{
+    Action, Context, ContextListing, KeyCode, KeyNotation, KeySequence, Keymap,
+};
 
 /// What the hints call the two actions (D050).
 const HINTS: [(Action, &str); 2] = [(Action::Quit, "quit"), (Action::ShowKeys, "keys")];
@@ -50,21 +52,27 @@ pub(super) fn listing(keymap: &Keymap, name: KeymapName) -> Vec<ContextListing> 
         .unwrap_or_default()
 }
 
-/// The first key of `context` that runs `action`, outside the kitty protocol, as a hint shows it.
-fn key_in(listing: &[ContextListing], context: Context, action: Action) -> Option<String> {
+/// The first key of `context` that runs `action`, outside the kitty protocol, as a hint shows it
+/// in `notation`.
+fn key_in(
+    listing: &[ContextListing],
+    context: Context,
+    action: Action,
+    notation: KeyNotation,
+) -> Option<String> {
     listing
         .iter()
         .filter(|l| l.context == context)
         .flat_map(|l| &l.bindings)
         .find(|b| b.action == Some(action) && !b.kitty_only)
-        .map(|b| hint_keys(&b.keys))
+        .map(|b| hint_keys(&b.keys, notation))
 }
 
 /// `keys` as a hint writes them: a sequence of plain characters without spaces, as vim users
-/// type them (`]c`, `do`, D063); any other sequence in the notation of the configuration. A
-/// space or a plus is written as a word (`space`, `plus`), so a sequence holding one keeps the
-/// spaces between its keys.
-fn hint_keys(keys: &KeySequence) -> String {
+/// type them (`]c`, `do`, D063); any other sequence in `notation` (D070). A space or a plus is
+/// written as a word (`space`, `plus`), so a sequence holding one keeps the spaces between its
+/// keys.
+fn hint_keys(keys: &KeySequence, notation: KeyNotation) -> String {
     let plain = keys.events().iter().all(|e| {
         matches!(e.code, KeyCode::Char(c) if c != ' ' && c != '+')
             && e.modifiers == Default::default()
@@ -72,16 +80,16 @@ fn hint_keys(keys: &KeySequence) -> String {
     if plain {
         keys.events().iter().map(ToString::to_string).collect()
     } else {
-        keys.to_string()
+        notation.sequence(keys)
     }
 }
 
 /// `ctrl+q quit · ctrl+p keys` in the meld keymap, `:q quit · ? keys` in the vim one (D050): for
 /// each action the first key of the comparison that runs it, else the first vim command that
-/// runs it alone. An action with neither has no hint.
-pub(super) fn quit_and_keys(listing: &[ContextListing]) -> String {
+/// runs it alone, the keys written in `notation` (D070). An action with neither has no hint.
+pub(super) fn quit_and_keys(listing: &[ContextListing], notation: KeyNotation) -> String {
     let key_of = |action: Action| {
-        key_in(listing, Context::Comparison, action).or_else(|| {
+        key_in(listing, Context::Comparison, action, notation).or_else(|| {
             listing
                 .iter()
                 .flat_map(|l| &l.commands)
@@ -96,20 +104,22 @@ pub(super) fn quit_and_keys(listing: &[ContextListing]) -> String {
         .join(SEPARATOR)
 }
 
-/// The context hints `hints` from `listing`, each the first key of its context that runs its action followed by
-/// its word, such as `alt+down next · alt+shift+right take ·` (D050, D063). An action left without
-/// a key has no hint; none leaves the text empty.
+/// The context hints `hints` from `listing`, each the first key of its context that runs its
+/// action, written in `notation`, followed by its word, such as `alt+down next · alt+shift+right
+/// take ·` (D050, D063, D070). An action left without a key has no hint; none leaves the text
+/// empty.
 ///
 /// The text ends with the separator that parts it from the quit and keys hints: the status line
 /// puts a space between the two, as it does after a message, which needs none.
 pub(super) fn context_hints(
     listing: &[ContextListing],
     hints: &[(Context, Action, &str)],
+    notation: KeyNotation,
 ) -> String {
     let hints: Vec<String> = hints
         .iter()
         .filter_map(|&(context, action, word)| {
-            key_in(listing, context, action).map(|key| format!("{key} {word}"))
+            key_in(listing, context, action, notation).map(|key| format!("{key} {word}"))
         })
         .collect();
     if hints.is_empty() {

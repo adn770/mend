@@ -75,6 +75,13 @@ pub enum KeySymbols {
     Plain,
 }
 
+/// The names of the key symbol settings (D070), in the order they are listed.
+pub const KEY_SYMBOLS: [(&str, KeySymbols); 3] = [
+    ("auto", KeySymbols::Auto),
+    ("mac", KeySymbols::Mac),
+    ("plain", KeySymbols::Plain),
+];
+
 /// The `color` setting (D053).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorSetting {

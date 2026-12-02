@@ -280,6 +280,8 @@ pub struct App {
     /// The kitty keyboard protocol is active, so the overlay lists the bindings that need it
     /// (D055).
     kitty: bool,
+    /// How keys are written on screen: the overlay and the hints (D070).
+    notation: KeyNotation,
     /// The keys overlay, while it is open (D050).
     keys_overlay: Option<KeysOverlay>,
     gutter_width: GutterWidth,
@@ -339,9 +341,14 @@ impl App {
         let keymap = Keymap::with_overrides(config.keymap, &config.key_overrides)
             .unwrap_or_else(|_| Keymap::defaults(config.keymap));
         let hint_listing = hints::listing(&keymap, config.keymap);
-        // S067 resolves the notation from `look.keyboard`; until then keys stay plain.
-        let _ = &look.keyboard;
-        let quit_and_keys = hints::quit_and_keys(&hint_listing);
+        let keyboard = &look.keyboard;
+        let notation = KeyNotation::resolve(
+            config.key_symbols,
+            keyboard.macos,
+            keyboard.term_program.as_deref(),
+            keyboard.lc_terminal.as_deref(),
+        );
+        let quit_and_keys = hints::quit_and_keys(&hint_listing, notation);
         let mut app = App {
             keymap: config.keymap,
             matcher: Matcher::new(&keymap),
@@ -371,6 +378,7 @@ impl App {
             hint_listing,
             tables: keymap.clone(),
             kitty: false,
+            notation,
             keys_overlay: None,
             gutter_width: config.gutter_width,
             band_style: config.band_style,
@@ -871,7 +879,7 @@ impl App {
                     &self.tables,
                     self.keymap,
                     self.kitty,
-                    KeyNotation::Plain,
+                    self.notation,
                 ));
             }
             _ => {}

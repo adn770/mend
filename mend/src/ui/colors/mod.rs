@@ -70,7 +70,7 @@ pub enum Section {
     Theirs,
 }
 
-/// The environment variables colour detection reads; `None` is unset. The caller fills it from
+/// The environment variables colour detection and the key notation (D070) read; `None` is unset. The caller fills it from
 /// the process environment at start-up (S045, S046), so everything here stays testable.
 #[derive(Clone, Debug, Default)]
 pub struct Env {

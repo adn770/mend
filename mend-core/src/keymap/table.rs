@@ -6,9 +6,9 @@ use super::{KeyCode, KeyEvent, KeySequence, Modifiers};
 use crate::config::{KeyOverride, KeySection, KeymapName};
 
 /// Declares the action table: one row per action with its kebab-case name, its label for the
-/// keys overlay and its kind (D031, D050, D063).
+/// keys overlay, its kind and its topic in the keys overlay (D031, D050, D063, D070).
 macro_rules! actions {
-    ($($variant:ident => $name:literal, $label:literal, $kind:ident;)*) => {
+    ($($variant:ident => $name:literal, $label:literal, $kind:ident, $topic:ident;)*) => {
         /// A bindable action (D031, D063).
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Action {
@@ -27,8 +27,93 @@ macro_rules! actions {
                     $(Action::$variant => ($name, $label, Kind::$kind),)*
                 }
             }
+
+            /// The topic the keys overlay lists the action under (D070).
+            pub fn topic(self) -> Topic {
+                match self {
+                    $(Action::$variant => Topic::$topic,)*
+                }
+            }
         }
     };
+}
+
+/// A topic of the keys overlay, in the order the overlay lists them (D070).
+///
+/// Most topics gather actions: [`Action::topic`] names them. Three hold keys that run no single
+/// action and no action is ever under them: [`Topic::Prompts`] and [`Topic::FindBar`] list the
+/// fixed keys of their contexts, and [`Topic::CommandLine`] the vim commands that run more than
+/// one action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Topic {
+    /// Moving between changes and files, taking and putting changes.
+    Changes,
+    /// Moving between conflicts and resolving them.
+    Conflicts,
+    /// Saving, refreshing, restoring and discarding files.
+    Files,
+    /// Finding text, going to a line and filtering files.
+    Find,
+    /// Undo and redo.
+    Undo,
+    /// Focus, the sidebar and the keys overlay.
+    View,
+    /// The meld editing moves.
+    Cursor,
+    /// The meld selection moves.
+    Selection,
+    /// Copying, cutting, pasting, deleting and indenting.
+    Editing,
+    /// Moving in the sidebar's list, opening a file and closing the sidebar.
+    SidebarList,
+    /// The answers of the quit and file-changed prompts: fixed keys, no action.
+    Prompts,
+    /// The keys of the find bar: fixed keys, no action.
+    FindBar,
+    /// The vim `:` commands that run more than one action: no single action.
+    CommandLine,
+    /// Quitting.
+    Quit,
+}
+
+impl Topic {
+    /// Every topic, in the order of the overlay (D070).
+    pub const ALL: [Topic; 14] = [
+        Topic::Changes,
+        Topic::Conflicts,
+        Topic::Files,
+        Topic::Find,
+        Topic::Undo,
+        Topic::View,
+        Topic::Cursor,
+        Topic::Selection,
+        Topic::Editing,
+        Topic::SidebarList,
+        Topic::Prompts,
+        Topic::FindBar,
+        Topic::CommandLine,
+        Topic::Quit,
+    ];
+
+    /// The heading the overlay gives the topic (D070).
+    pub fn title(self) -> &'static str {
+        match self {
+            Topic::Changes => "Changes",
+            Topic::Conflicts => "Conflicts",
+            Topic::Files => "Files",
+            Topic::Find => "Find",
+            Topic::Undo => "Undo",
+            Topic::View => "View",
+            Topic::Cursor => "Cursor",
+            Topic::Selection => "Selection",
+            Topic::Editing => "Editing",
+            Topic::SidebarList => "Sidebar list",
+            Topic::Prompts => "Prompts",
+            Topic::FindBar => "Find bar",
+            Topic::CommandLine => "Command line",
+            Topic::Quit => "Quit",
+        }
+    }
 }
 
 /// What an action is for, which decides where it applies and where an override lands.
@@ -49,78 +134,78 @@ enum Kind {
 }
 
 actions! {
-    NextChange => "next-change", "next change", Pane;
-    PreviousChange => "previous-change", "previous change", Pane;
-    NextFile => "next-file", "next file", Global;
-    PreviousFile => "previous-file", "previous file", Global;
-    FocusLeft => "focus-left", "focus the region on the left", Global;
-    FocusRight => "focus-right", "focus the region on the right", Global;
-    FocusNext => "focus-next", "focus the next region", Global;
-    FocusPrevious => "focus-previous", "focus the previous region", Global;
-    TakeChange => "take-change", "take change from the left", Pane;
-    PutChange => "put-change", "put change to the right", Pane;
-    ToggleSidebar => "toggle-sidebar", "show or hide the sidebar", Global;
-    RestoreFile => "restore-file", "restore deleted file", SidebarReview;
-    DiscardRecovery => "discard-recovery", "discard recovery copy", SidebarReview;
-    ShowKeys => "show-keys", "show keys", Global;
-    FilterFiles => "filter-files", "filter files", SidebarReview;
-    NextConflict => "next-conflict", "next conflict", Conflict;
-    PreviousConflict => "previous-conflict", "previous conflict", Conflict;
-    TakeBoth => "take-both", "take both sides", Conflict;
-    CycleConflictSide => "cycle-conflict-side", "cycle conflict side", Conflict;
-    Save => "save", "save", Global;
-    SaveAll => "save-all", "save all", Global;
-    Refresh => "refresh", "refresh", Global;
-    Quit => "quit", "quit", Global;
-    QuitDiscard => "quit-discard", "quit discarding edits", Pane;
-    Find => "find", "find", Pane;
-    FindNext => "find-next", "next match", Pane;
-    FindPrevious => "find-previous", "previous match", Pane;
-    GoToLine => "go-to-line", "go to line", Pane;
-    Undo => "undo", "undo", Pane;
-    Redo => "redo", "redo", Pane;
-    SidebarUp => "sidebar-up", "select previous file", Sidebar;
-    SidebarDown => "sidebar-down", "select next file", Sidebar;
-    SidebarFirst => "sidebar-first", "select first file", Sidebar;
-    SidebarLast => "sidebar-last", "select last file", Sidebar;
-    OpenFile => "open-file", "open file", Sidebar;
-    CloseSidebar => "close-sidebar", "close floating sidebar", Sidebar;
-    MoveUp => "move-up", "cursor up", Editing;
-    MoveDown => "move-down", "cursor down", Editing;
-    MoveLeft => "move-left", "cursor left", Editing;
-    MoveRight => "move-right", "cursor right", Editing;
-    MoveWordLeft => "move-word-left", "word left", Editing;
-    MoveWordRight => "move-word-right", "word right", Editing;
-    MoveLineStart => "move-line-start", "line start", Editing;
-    MoveLineEnd => "move-line-end", "line end", Editing;
-    MoveFileStart => "move-file-start", "file start", Editing;
-    MoveFileEnd => "move-file-end", "file end", Editing;
-    MovePageUp => "move-page-up", "page up", Editing;
-    MovePageDown => "move-page-down", "page down", Editing;
-    SelectUp => "select-up", "select up", Editing;
-    SelectDown => "select-down", "select down", Editing;
-    SelectLeft => "select-left", "select left", Editing;
-    SelectRight => "select-right", "select right", Editing;
-    SelectWordLeft => "select-word-left", "select word left", Editing;
-    SelectWordRight => "select-word-right", "select word right", Editing;
-    SelectLineStart => "select-line-start", "select to line start", Editing;
-    SelectLineEnd => "select-line-end", "select to line end", Editing;
-    SelectFileStart => "select-file-start", "select to file start", Editing;
-    SelectFileEnd => "select-file-end", "select to file end", Editing;
-    SelectPageUp => "select-page-up", "select page up", Editing;
-    SelectPageDown => "select-page-down", "select page down", Editing;
-    SelectAll => "select-all", "select all", Editing;
-    Copy => "copy", "copy", Editing;
-    Cut => "cut", "cut", Editing;
-    Paste => "paste", "paste", Editing;
-    DeleteBefore => "delete-before", "delete before cursor", Editing;
-    DeleteAfter => "delete-after", "delete after cursor", Editing;
-    DeleteWordBefore => "delete-word-before", "delete word before cursor", Editing;
-    NewLine => "new-line", "new line", Editing;
-    Indent => "indent", "indent", Editing;
-    Unindent => "unindent", "un-indent", Editing;
-    ClearSelection => "clear-selection", "clear selection", Editing;
-    DeleteLine => "delete-line", "delete line", Editing;
+    NextChange => "next-change", "next change", Pane, Changes;
+    PreviousChange => "previous-change", "previous change", Pane, Changes;
+    NextFile => "next-file", "next file", Global, Changes;
+    PreviousFile => "previous-file", "previous file", Global, Changes;
+    FocusLeft => "focus-left", "focus the region on the left", Global, View;
+    FocusRight => "focus-right", "focus the region on the right", Global, View;
+    FocusNext => "focus-next", "focus the next region", Global, View;
+    FocusPrevious => "focus-previous", "focus the previous region", Global, View;
+    TakeChange => "take-change", "take change from the left", Pane, Changes;
+    PutChange => "put-change", "put change to the right", Pane, Changes;
+    ToggleSidebar => "toggle-sidebar", "show or hide the sidebar", Global, View;
+    RestoreFile => "restore-file", "restore deleted file", SidebarReview, Files;
+    DiscardRecovery => "discard-recovery", "discard recovery copy", SidebarReview, Files;
+    ShowKeys => "show-keys", "show keys", Global, View;
+    FilterFiles => "filter-files", "filter files", SidebarReview, Find;
+    NextConflict => "next-conflict", "next conflict", Conflict, Conflicts;
+    PreviousConflict => "previous-conflict", "previous conflict", Conflict, Conflicts;
+    TakeBoth => "take-both", "take both sides", Conflict, Conflicts;
+    CycleConflictSide => "cycle-conflict-side", "cycle conflict side", Conflict, Conflicts;
+    Save => "save", "save", Global, Files;
+    SaveAll => "save-all", "save all", Global, Files;
+    Refresh => "refresh", "refresh", Global, Files;
+    Quit => "quit", "quit", Global, Quit;
+    QuitDiscard => "quit-discard", "quit discarding edits", Pane, Quit;
+    Find => "find", "find", Pane, Find;
+    FindNext => "find-next", "next match", Pane, Find;
+    FindPrevious => "find-previous", "previous match", Pane, Find;
+    GoToLine => "go-to-line", "go to line", Pane, Find;
+    Undo => "undo", "undo", Pane, Undo;
+    Redo => "redo", "redo", Pane, Undo;
+    SidebarUp => "sidebar-up", "select previous file", Sidebar, SidebarList;
+    SidebarDown => "sidebar-down", "select next file", Sidebar, SidebarList;
+    SidebarFirst => "sidebar-first", "select first file", Sidebar, SidebarList;
+    SidebarLast => "sidebar-last", "select last file", Sidebar, SidebarList;
+    OpenFile => "open-file", "open file", Sidebar, SidebarList;
+    CloseSidebar => "close-sidebar", "close floating sidebar", Sidebar, SidebarList;
+    MoveUp => "move-up", "cursor up", Editing, Cursor;
+    MoveDown => "move-down", "cursor down", Editing, Cursor;
+    MoveLeft => "move-left", "cursor left", Editing, Cursor;
+    MoveRight => "move-right", "cursor right", Editing, Cursor;
+    MoveWordLeft => "move-word-left", "word left", Editing, Cursor;
+    MoveWordRight => "move-word-right", "word right", Editing, Cursor;
+    MoveLineStart => "move-line-start", "line start", Editing, Cursor;
+    MoveLineEnd => "move-line-end", "line end", Editing, Cursor;
+    MoveFileStart => "move-file-start", "file start", Editing, Cursor;
+    MoveFileEnd => "move-file-end", "file end", Editing, Cursor;
+    MovePageUp => "move-page-up", "page up", Editing, Cursor;
+    MovePageDown => "move-page-down", "page down", Editing, Cursor;
+    SelectUp => "select-up", "select up", Editing, Selection;
+    SelectDown => "select-down", "select down", Editing, Selection;
+    SelectLeft => "select-left", "select left", Editing, Selection;
+    SelectRight => "select-right", "select right", Editing, Selection;
+    SelectWordLeft => "select-word-left", "select word left", Editing, Selection;
+    SelectWordRight => "select-word-right", "select word right", Editing, Selection;
+    SelectLineStart => "select-line-start", "select to line start", Editing, Selection;
+    SelectLineEnd => "select-line-end", "select to line end", Editing, Selection;
+    SelectFileStart => "select-file-start", "select to file start", Editing, Selection;
+    SelectFileEnd => "select-file-end", "select to file end", Editing, Selection;
+    SelectPageUp => "select-page-up", "select page up", Editing, Selection;
+    SelectPageDown => "select-page-down", "select page down", Editing, Selection;
+    SelectAll => "select-all", "select all", Editing, Selection;
+    Copy => "copy", "copy", Editing, Editing;
+    Cut => "cut", "cut", Editing, Editing;
+    Paste => "paste", "paste", Editing, Editing;
+    DeleteBefore => "delete-before", "delete before cursor", Editing, Editing;
+    DeleteAfter => "delete-after", "delete after cursor", Editing, Editing;
+    DeleteWordBefore => "delete-word-before", "delete word before cursor", Editing, Editing;
+    NewLine => "new-line", "new line", Editing, Editing;
+    Indent => "indent", "indent", Editing, Editing;
+    Unindent => "unindent", "un-indent", Editing, Editing;
+    ClearSelection => "clear-selection", "clear selection", Editing, Selection;
+    DeleteLine => "delete-line", "delete line", Editing, Editing;
 }
 
 /// An action name that is not in the table.
