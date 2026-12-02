@@ -549,6 +549,7 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 | [D071] | Keys a MacBook types with fn |
 | [D072] | End-to-end tests drive the real binary in a pseudo-terminal |
 | [D073] | The clipboard setting: the system's and the terminal's, or the terminal's only |
+| [D074] | The owner's manual checklists become end-to-end tests |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -623,4 +624,5 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 [D071]: decisions/D071.md
 [D072]: decisions/D072.md
 [D073]: decisions/D073.md
+[D074]: decisions/D074.md
 [edtui]: https://github.com/preiter93/edtui

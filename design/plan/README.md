@@ -62,6 +62,7 @@ each milestone's README: `todo`, `doing`, `done` (committed).
 | [M7-release](M7-release/README.md) | Release readiness | S061 |
 | [M8-enhancements](M8-enhancements/README.md) | Enhancements deferred from the release | S062, S066–S068 (4) |
 | [M9-e2e](M9-e2e/README.md) | End-to-end tests | S069–S075 (7) |
+| [M10-checklists](M10-checklists/README.md) | The owner's checklists as end-to-end tests | S076–S081 (6) |
 
 S049 (linked scrolling) belongs to M4 so that the viewer scrolls both panes from the start. S063, an
 edtui fork change found while building the pane, belongs to M4 because S039 needs it. S064 (an
