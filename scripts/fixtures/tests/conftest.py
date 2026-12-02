@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -75,6 +77,31 @@ def tree_files(root: Path) -> list[Path]:
             if p.is_symlink():
                 out.append(p.relative_to(root))
     return sorted(out)
+
+
+def snapshot(target: Path) -> dict[str, tuple[bytes, int]]:
+    """Every working-tree file of a fixture, by relative path: its bytes (a link's target) and
+    its modification time in nanoseconds."""
+    out = {}
+    for rel in tree_files(target):
+        p = target / rel
+        st = p.lstat()
+        data = os.readlink(p).encode() if p.is_symlink() else p.read_bytes()
+        out[str(rel)] = (data, st.st_mtime_ns)
+    return out
+
+
+def load_make(monkeypatch) -> ModuleType:
+    """Import make.py in this process without writing bytecode beside it.
+
+    make.py puts its folder on `sys.path`; the test's copy of the path is restored afterwards.
+    """
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    spec = importlib.util.spec_from_file_location("make_under_test", MAKE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture

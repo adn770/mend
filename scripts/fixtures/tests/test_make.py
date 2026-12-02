@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import re
 import stat
@@ -15,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import (
-    MAKE, REPOS, REQUIRED, git, isolated_env, make_ok, run_make, tree_files,
+    MAKE, REPOS, REQUIRED, git, isolated_env, load_make, make_ok, run_make, snapshot, tree_files,
 )
 
 AUTHOR = "mend fixture <fixture@example.invalid>"
@@ -154,15 +153,6 @@ def test_ac2_list_is_alphabetical_and_unique():
     assert len(names) == len(set(names))
 
 
-def load_make(monkeypatch):
-    """Import make.py in this process without writing bytecode beside it."""
-    monkeypatch.setattr(sys, "dont_write_bytecode", True)
-    spec = importlib.util.spec_from_file_location("make_under_test", MAKE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def test_ac2_list_is_alphabetical_by_printed_name(monkeypatch, capsys):
     make = load_make(monkeypatch)
     # In module-file order (a1.py before a_b.py) the names would not be alphabetical.
@@ -279,16 +269,6 @@ def test_ac3_identity_dates_branch_autocrlf(made, home, scenario):
 
 
 # ---- AC4: determinism ----------------------------------------------------------------------
-
-
-def snapshot(target: Path) -> dict[str, tuple[bytes, int]]:
-    out = {}
-    for rel in tree_files(target):
-        p = target / rel
-        st = p.lstat()
-        data = os.readlink(p).encode() if p.is_symlink() else p.read_bytes()
-        out[str(rel)] = (data, st.st_mtime_ns)
-    return out
 
 
 @pytest.mark.parametrize("scenario", REQUIRED)
