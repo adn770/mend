@@ -1,6 +1,10 @@
 //! Helpers shared by the end-to-end suites of S071.
 #![allow(dead_code)]
 
+use std::ops::Range;
+use std::path::Path;
+use std::process::Command;
+
 use mend_e2e::{Color, Mend, Screen, Term};
 
 /// Starts mend on the `modified` fixture, or on the fixture given first, as `term`, or ends the
@@ -20,6 +24,21 @@ macro_rules! start {
 }
 #[allow(unused_imports)]
 pub(crate) use start;
+
+/// As [`start!`], with the test's [`mend_e2e::Options`]: starts mend on `fixture` as `term`, or
+/// ends the calling test (a skip, noted on standard error by `Mend::start_with`) when the machine
+/// lacks the profile's terminfo entry.
+#[allow(unused_macros)]
+macro_rules! start_with {
+    ($fixture:expr, $term:expr, $options:expr) => {
+        match mend_e2e::Mend::start_with($fixture, $term, $options) {
+            Some(mend) => mend,
+            None => return,
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use start_with;
 
 /// The bytes of a kitty keyboard reply, `CSI ? <flags> u`, found in `bytes`.
 pub fn has_kitty_reply(bytes: &[u8]) -> bool {
@@ -102,6 +121,97 @@ pub fn notes_working_tree() -> String {
         }
     }
     lines.iter().map(|l| format!("{l}\n")).collect()
+}
+
+/// The text of `name` in the repository of `mend`, read from disk.
+pub fn on_disk(mend: &Mend, name: &str) -> String {
+    let path = mend.repo().join(name);
+    let bytes =
+        std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Asserts that `screen`, after mend has quit, shows the terminal restored as S071 AC10 says: the
+/// main screen, the kitty flags popped, the cursor visible, mouse reporting and bracketed paste
+/// off.
+pub fn assert_restored(screen: &Screen) {
+    let modes = screen.modes();
+    assert!(!modes.alt_screen, "main screen");
+    assert_eq!(modes.kitty_flags, 0, "kitty flags popped");
+    assert!(screen.cursor().visible, "cursor visible");
+    assert!(!modes.mouse_reporting, "mouse off");
+    assert!(!modes.bracketed_paste, "bracketed paste off");
+}
+
+/// `git status --porcelain=v2` in `repo`, run isolated from the user's configuration (D032)
+/// with `home` as `HOME`.
+pub fn porcelain(repo: &Path, home: &Path) -> String {
+    let output = Command::new("git")
+        .args(["status", "--porcelain=v2"])
+        .current_dir(repo)
+        .env("HOME", home)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap_or_else(|e| panic!("git does not run: {e}"));
+    assert!(output.status.success(), "git status failed");
+    String::from_utf8(output.stdout).unwrap_or_else(|e| panic!("git prints no UTF-8: {e}"))
+}
+
+/// The columns of mend's gutter on `screen`: between the closing corner `┐` of the left pane
+/// and the opening corner `┌` of the right pane on the top row (D069).
+pub fn gutter(screen: &Screen) -> Range<u16> {
+    let top: Vec<char> = (0..screen.size().0)
+        .map(|col| screen.cell(col, 0).map_or(' ', |cell| cell.ch))
+        .collect();
+    let right = top
+        .iter()
+        .rposition(|c| *c == '┌')
+        .unwrap_or_else(|| panic!("no right pane corner on\n{}", screen.text()));
+    let left = top[..right]
+        .iter()
+        .rposition(|c| *c == '┐')
+        .unwrap_or_else(|| panic!("no left pane corner on\n{}", screen.text()));
+    (left as u16 + 1)..(right as u16)
+}
+
+/// The characters of the gutter on `row` of `screen`, one per column.
+pub fn gutter_text(screen: &Screen, row: u16) -> String {
+    gutter(screen)
+        .map(|col| screen.cell(col, row).map_or(' ', |cell| cell.ch))
+        .collect()
+}
+
+/// The first line of `topic` in mend's keys overlay (D070): its keys and its description, as
+/// the overlay aligns them in cells separated by two spaces or more, joined with two spaces.
+pub fn topic_first_line(screen: &Screen, topic: &str) -> String {
+    let rows: Vec<Vec<char>> = (0..screen.size().1)
+        .map(|row| screen.row_text(row).chars().collect())
+        .collect();
+    let word: Vec<char> = topic.chars().collect();
+    let (heading, column) = rows
+        .iter()
+        .enumerate()
+        .find_map(|(at, row)| {
+            let found = row.windows(word.len()).position(|w| w == word.as_slice())?;
+            // The heading stands alone in its cell: a space or the frame before it.
+            (found > 0 && matches!(row[found - 1], ' ' | '│')).then_some((at, found))
+        })
+        .unwrap_or_else(|| panic!("no topic {topic:?} on\n{}", screen.text()));
+    let below = rows.get(heading + 1).unwrap_or_else(|| {
+        panic!(
+            "the topic {topic:?} has no line below it on\n{}",
+            screen.text()
+        )
+    });
+    let line: String = below.iter().skip(column).collect();
+    let mut cells = line
+        .split("  ")
+        .map(str::trim)
+        .filter(|cell| !cell.is_empty());
+    let keys = cells.next().unwrap_or_default();
+    let description = cells.next().unwrap_or_default();
+    format!("{keys}  {description}")
 }
 
 /// Runs `body`, which must panic, and gives the panic's message.
