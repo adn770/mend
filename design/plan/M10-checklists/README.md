@@ -2,7 +2,8 @@
 
 The manual checklists of S061, S066, S067, S068, S073 and S074 become end-to-end tests where the
 harness can see the result, with real tmux in the middle for the tmux items and SSH simulated;
-what stays manual is recorded in [`manual-checks.md`](manual-checks.md) ([D074]).
+what stays manual is recorded in [`manual-checks.md`](manual-checks.md) ([D074]). The suites
+give the same result on the Mac and on `cachix` ([D075]).
 
 ## Exit criteria
 
@@ -20,5 +21,7 @@ what stays manual is recorded in [`manual-checks.md`](manual-checks.md) ([D074])
 | [S079](S079.md) | tmux and SSH (S061 AC11, AC12) | S078 | done |
 | [S080](S080.md) | A full review in each setup (S061 AC13) | S079 | done |
 | [S081](S081.md) | Bands, the keys overlay and MacBook keys (S066, S067, S068) | S080 | done |
+| [S082](S082.md) | The suites pass on Linux | S081 | planned |
 
 [D074]: ../../decisions/D074.md
+[D075]: ../../decisions/D075.md
