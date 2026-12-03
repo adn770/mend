@@ -5,8 +5,8 @@ mod common;
 use common::start;
 use mend_e2e::{Mend, Term};
 
-/// One row of D072's table: name, TERM, COLORTERM, TERM_PROGRAM, LC_TERMINAL, NO_COLOR,
-/// background answer, kitty keys.
+/// One row of D072's table, with the `LC_TERMINAL` of D075: name, TERM, COLORTERM, TERM_PROGRAM,
+/// LC_TERMINAL, NO_COLOR, background answer, kitty keys.
 type Row = (
     &'static str,
     &'static str,
@@ -29,7 +29,7 @@ fn table() -> Vec<(Row, Term)> {
                 "xterm-256color",
                 Some("truecolor"),
                 Some("iTerm.app"),
-                None,
+                Some("iTerm2"),
                 None,
                 DARK,
                 true,
@@ -42,7 +42,7 @@ fn table() -> Vec<(Row, Term)> {
                 "xterm-256color",
                 Some("truecolor"),
                 Some("iTerm.app"),
-                None,
+                Some("iTerm2"),
                 None,
                 LIGHT,
                 true,

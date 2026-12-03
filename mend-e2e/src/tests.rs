@@ -386,3 +386,255 @@ fn ac5_a_screen_built_by_hand_has_no_underline_colour() {
     );
     assert_eq!(screen.underline_color(0, 0), None);
 }
+
+/// A scratch folder holding a `mend` file in each of `with` (paths relative to it), and the
+/// test executable's path `exe` below it.
+fn target_with_binaries(with: &[&str], exe: &str) -> (Folders, PathBuf) {
+    let folders = Folders::create();
+    for dir in with {
+        let dir = folders.root.join(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mend"), b"binary").unwrap();
+    }
+    let exe = folders.root.join(exe);
+    std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    std::fs::write(&exe, b"test").unwrap();
+    // Cargo marks the root of every build folder with this file, whatever its name (Q286).
+    let target = folders.root.join(
+        exe.strip_prefix(&folders.root)
+            .unwrap()
+            .iter()
+            .next()
+            .unwrap(),
+    );
+    std::fs::write(
+        target.join("CACHEDIR.TAG"),
+        b"Signature: 8a477f597d28d172789f06886806bc55\n",
+    )
+    .unwrap();
+    (folders, exe)
+}
+
+#[test]
+fn ac1_the_binary_is_found_above_the_deps_folder() {
+    let (folders, exe) = target_with_binaries(&["target/debug"], "target/debug/deps/e2e-1a2b");
+    assert_eq!(
+        folders::locate_binary(&exe),
+        folders.root.join("target/debug/mend")
+    );
+}
+
+#[test]
+fn ac1_the_binary_is_found_above_the_build_script_out_folder() {
+    let (folders, exe) = target_with_binaries(
+        &["target/debug"],
+        "target/debug/build/mend-e2e-0f0f/3c4d5e/out/e2e-1a2b",
+    );
+    assert_eq!(
+        folders::locate_binary(&exe),
+        folders.root.join("target/debug/mend")
+    );
+}
+
+#[test]
+fn ac1_the_first_folder_holding_a_binary_wins() {
+    let (folders, exe) = target_with_binaries(
+        &["target/debug", "target/debug/build/mend-e2e-0f0f/3c4d5e"],
+        "target/debug/build/mend-e2e-0f0f/3c4d5e/out/e2e-1a2b",
+    );
+    assert_eq!(
+        folders::locate_binary(&exe),
+        folders
+            .root
+            .join("target/debug/build/mend-e2e-0f0f/3c4d5e/mend")
+    );
+}
+
+#[test]
+fn ac1_a_binary_beside_the_executable_is_found() {
+    let (folders, exe) = target_with_binaries(&["target/debug/deps"], "target/debug/deps/e2e-1a2b");
+    assert_eq!(
+        folders::locate_binary(&exe),
+        folders.root.join("target/debug/deps/mend")
+    );
+}
+
+/// The text of a panic of `locate_binary`.
+fn locate_failure(exe: &Path) -> String {
+    let failure = std::panic::catch_unwind(|| folders::locate_binary(exe)).unwrap_err();
+    failure
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| failure.downcast_ref::<&str>().map(|s| (*s).to_string()))
+        .unwrap_or_default()
+}
+
+#[test]
+fn ac1_a_binary_above_the_build_folder_is_not_taken() {
+    // Q286: the search stops at Cargo's build folder, the one holding CACHEDIR.TAG.
+    let (folders, exe) = target_with_binaries(&["."], "target/debug/deps/e2e-1a2b");
+    assert!(folders.root.join("mend").is_file());
+    let message = locate_failure(&exe);
+    assert!(
+        message.contains("is missing: build it with `cargo build -p mend`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn ac1_a_build_folder_of_another_name_is_searched_too() {
+    // CARGO_TARGET_DIR may name the build folder anything; CACHEDIR.TAG marks it.
+    let (folders, exe) = target_with_binaries(&["builds/debug"], "builds/debug/deps/e2e-1a2b");
+    assert_eq!(
+        folders::locate_binary(&exe),
+        folders.root.join("builds/debug/mend")
+    );
+}
+
+#[test]
+fn ac1_without_a_build_folder_the_binary_counts_as_missing() {
+    let (folders, exe) = target_with_binaries(&["target/debug"], "target/debug/deps/e2e-1a2b");
+    std::fs::remove_file(folders.root.join("target/CACHEDIR.TAG")).unwrap();
+    let message = locate_failure(&exe);
+    assert!(
+        message.contains("is missing: build it with `cargo build -p mend`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn ac1_without_a_binary_it_fails_with_the_message_of_today() {
+    let (_folders, exe) = target_with_binaries(&[], "target/debug/deps/e2e-1a2b");
+    let failure = std::panic::catch_unwind(|| folders::locate_binary(&exe)).unwrap_err();
+    let message = failure
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| failure.downcast_ref::<&str>().map(|s| (*s).to_string()))
+        .unwrap_or_default();
+    assert!(
+        message.contains("is missing: build it with `cargo build -p mend`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn ac2_the_iterm2_profiles_set_lc_terminal_besides_term_program() {
+    for term in [Term::iterm2(), Term::iterm2_light()] {
+        let folders = Folders::create();
+        let env = folders::environment(&folders, &term);
+        assert_eq!(env.get("LC_TERMINAL").map(String::as_str), Some("iTerm2"));
+        assert_eq!(
+            env.get("TERM_PROGRAM").map(String::as_str),
+            Some("iTerm.app")
+        );
+    }
+}
+
+#[test]
+fn ac2_the_other_profiles_do_not_claim_iterm2_through_a_new_variable() {
+    for term in [
+        Term::apple_terminal(),
+        Term::tmux(),
+        Term::kitty(),
+        Term::basic16(),
+        Term::mono(),
+    ] {
+        assert_eq!(term.var("LC_TERMINAL"), None, "{}", term.name());
+    }
+}
+
+/// The `key_symbols` a run of `term` with the test's `config` ends up with, `None` when the run
+/// has no configuration file.
+fn key_symbols_of(term: &Term, config: Option<&str>) -> Option<mend_core::config::KeySymbols> {
+    let text = folders::run_config(term, config)?;
+    let parsed = mend_core::config::parse_config(Path::new("config.toml"), Some(&text));
+    Some(parsed.unwrap_or_else(|e| panic!("{e}\n{text}")).key_symbols)
+}
+
+#[test]
+fn ac3_the_profiles_that_are_not_mac_terminals_pin_plain_keys() {
+    use mend_core::config::KeySymbols::Plain;
+    for term in [Term::tmux(), Term::kitty(), Term::basic16(), Term::mono()] {
+        assert_eq!(key_symbols_of(&term, None), Some(Plain), "{}", term.name());
+    }
+}
+
+#[test]
+fn ac3_a_profile_made_from_them_pins_plain_keys_too() {
+    use mend_core::config::KeySymbols::Plain;
+    for term in [
+        Term::mono().size(80, 24),
+        Term::kitty().through_tmux(),
+        Term::tmux().with_var("COLORFGBG", "0;15"),
+    ] {
+        assert_eq!(key_symbols_of(&term, None), Some(Plain), "{}", term.name());
+    }
+}
+
+#[test]
+fn ac3_the_mac_profiles_write_no_key_symbols() {
+    for term in [
+        Term::iterm2(),
+        Term::iterm2_light(),
+        Term::apple_terminal(),
+        Term::ssh_linux(),
+        Term::iterm2().through_tmux(),
+    ] {
+        assert_eq!(folders::run_config(&term, None), None, "{}", term.name());
+        let config = "tab_width = 3\n";
+        assert_eq!(
+            folders::run_config(&term, Some(config)).as_deref(),
+            Some(config),
+            "{}",
+            term.name()
+        );
+    }
+}
+
+#[test]
+fn ac3_the_tests_own_configuration_is_kept() {
+    use mend_core::config::parse_config;
+    let config = "tab_width = 3\n\n[keys.meld]\n\"ctrl+s\" = \"none\"\n";
+    let text = folders::run_config(&Term::mono(), Some(config)).unwrap();
+    let parsed = parse_config(Path::new("config.toml"), Some(&text)).unwrap();
+    let own = parse_config(Path::new("config.toml"), Some(config)).unwrap();
+    assert_eq!(parsed.key_symbols, mend_core::config::KeySymbols::Plain);
+    assert_eq!(parsed.tab_width, 3);
+    // By section, keys and action: the pinned first line moves every line down by one (Q285).
+    let overrides = |config: &mend_core::config::Config| {
+        config
+            .key_overrides
+            .iter()
+            .map(|o| (o.section, o.keys.clone(), o.action.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(overrides(&parsed), overrides(&own));
+    assert!(!own.key_overrides.is_empty());
+}
+
+#[test]
+fn ac3_a_key_symbols_of_the_test_wins() {
+    use mend_core::config::KeySymbols::{Auto, Mac, Plain};
+    for (value, expected) in [("mac", Mac), ("auto", Auto), ("plain", Plain)] {
+        let config = format!("key_symbols = \"{value}\"\n");
+        assert_eq!(
+            key_symbols_of(&Term::mono(), Some(&config)),
+            Some(expected),
+            "{value}"
+        );
+    }
+    let in_front = "tab_width = 3\nkey_symbols = \"mac\"\n[keys.meld]\n\"ctrl+s\" = \"none\"\n";
+    assert_eq!(key_symbols_of(&Term::kitty(), Some(in_front)), Some(Mac));
+}
+
+#[test]
+fn ac3_a_configuration_broken_on_purpose_is_kept_as_written() {
+    // Unpinned, so the error mend reports names the line the test wrote.
+    for broken in ["tab_width = \n", "tab_width = \"wide\"\n", "[keys.meld\n"] {
+        assert_eq!(
+            folders::run_config(&Term::mono(), Some(broken)).as_deref(),
+            Some(broken),
+            "{broken}"
+        );
+    }
+}

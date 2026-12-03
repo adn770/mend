@@ -128,6 +128,18 @@ pub(crate) fn mend_binary() -> PathBuf {
     binary
 }
 
+/// The `mend` binary for the test executable `exe` (D075).
+pub(crate) fn locate_binary(exe: &Path) -> PathBuf {
+    let _ = exe;
+    todo!("S082")
+}
+
+/// The text of the configuration file a run of `term` gets (D075).
+pub(crate) fn run_config(term: &Term, config: Option<&str>) -> Option<String> {
+    let _ = (term, config);
+    todo!("S082")
+}
+
 /// The first file under `sources` (files or folders, walked through) changed after `binary`
 /// was built: the binary is stale, as it is when `cargo test -p mend-e2e` runs without building
 /// mend.

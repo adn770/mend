@@ -42,7 +42,7 @@ expression: screen.styled()
 │                            ││                                        │     │                                         │
 │                            ││                                        │     │                                         │
 └────────────────────────────┘└────────────────────────────────────────┘     └─────────────────────────────────────────┘
- file 1/2 · change 1/3                                                            ⌥↓ next · ⌥⇧→ take · ⌃Q quit · ⌃P keys
+ file 1/2 · change 1/3                                  alt+down next · alt+shift+right take · ctrl+q quit · ctrl+p keys
 ── styles ──
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
