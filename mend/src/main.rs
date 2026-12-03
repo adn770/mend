@@ -17,7 +17,10 @@ use std::time::Duration;
 
 use crossterm::event;
 use mend_core::config::{Config, config_path};
-use mend_core::git::{GitRunner, discover_repository, list_changes, list_unmerged, resolve_base};
+use mend_core::git::{
+    CommitWalk, GitRunner, discover_repository, list_changes, list_commit_files, list_unmerged,
+    resolve_base,
+};
 use mend_core::review::{
     NoIndexError, NoIndexReview, RecoveredFile, RecoveryStore, ReviewModel, ReviewSides,
     load_no_index, recovery_root,
@@ -33,7 +36,7 @@ use app::startup::{
     env_from, look, no_index_review_state, no_index_store, relist_fn, review_entries, side_request,
     temp_folder,
 };
-use app::state::{App, Look, NoIndexRun, RecoveryCopies, Setup, SideNames};
+use app::state::{App, HistoryRun, Look, NoIndexRun, RecoveryCopies, Setup, SideNames};
 use app::terminal::CrosstermTerminal;
 use cli::{Exit, LeftSide, Mode, Parsed, ReviewState, StartUp, check_startup};
 use ui::colors::{Env, check_themes};
@@ -81,6 +84,15 @@ enum Review {
     Git(Box<GitReview>),
     /// Two files or two directories, outside git (D048).
     NoIndex(Box<NoIndexSession>),
+    /// The history of a repository, a commit at a time (D076).
+    History(Box<HistorySession>),
+}
+
+/// History mode: the first page of the walk and the first commit's files (D076).
+struct HistorySession {
+    model: ReviewModel,
+    loader: GitLoader,
+    run: HistoryRun,
 }
 
 /// A `--no-index` review of two files or two directories, read without git (D048).
@@ -134,7 +146,9 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
             untracked,
             paths,
         } => Review::Git(Box::new(prepare_git(left, *right, *untracked, paths)?)),
-        Mode::History { .. } => todo!("S085"),
+        Mode::History { range, paths } => {
+            Review::History(Box::new(prepare_history(range.as_deref(), paths)?))
+        }
         Mode::NoIndex { old, new } => Review::NoIndex(Box::new(prepare_no_index(old, new)?)),
     };
     Ok(Prepared {
@@ -178,6 +192,37 @@ fn prepare_no_index(old: &Path, new: &Path) -> Result<NoIndexSession, Exit> {
         paths,
         recovery,
         recovered,
+    })
+}
+
+/// History mode over `range` limited to `paths` (D076): the first page of the walk, a range git
+/// rejects ending the run with git's message, a walk without commits with `no commits`, then the
+/// terminal; the first commit's files are listed for the sidebar.
+fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySession, Exit> {
+    let runtime = |error: &dyn std::fmt::Display| Exit::runtime(&error.to_string());
+    let cwd = std::env::current_dir().map_err(|e| runtime(&e))?;
+    let root = discover_repository(&cwd).map_err(|e| runtime(&e))?;
+    // Paths on the command line are relative to the current directory, as for `git log`.
+    let runner = GitRunner::new(&cwd);
+    let mut walk = CommitWalk::new(range, paths);
+    let page = walk.next_page(&runner).map_err(|e| runtime(&e))?;
+    let Some(first) = page.commits.first() else {
+        return Err(Exit::no_commits());
+    };
+    check_terminal(cli::ReviewState::Files)?;
+    let files = list_commit_files(&runner, first, paths).map_err(|e| runtime(&e))?;
+    let entries: Vec<_> = files.files.iter().map(|file| file.file.clone()).collect();
+    let mut model = ReviewModel::new();
+    model.refresh(&entries, &[], &[], &[]);
+    let loader =
+        GitLoader::for_commit(files.files, GitRunner::new(&root)).map_err(|e| runtime(&e))?;
+    Ok(HistorySession {
+        model,
+        loader,
+        run: HistoryRun {
+            commits: page.commits,
+            more: page.more,
+        },
     })
 }
 
@@ -270,6 +315,11 @@ fn show(prepared: Prepared) -> i32 {
     };
     let sides = match &review {
         Review::Git(git) => git.sides.clone(),
+        // A commit's panes are titled by the parent's and the commit's short ids (D076).
+        Review::History(_) => SideNames {
+            left: String::new(),
+            right: String::new(),
+        },
         // A `--no-index` pane is titled by its path, never by a side name (D063).
         Review::NoIndex(_) => SideNames {
             left: String::new(),
@@ -320,6 +370,18 @@ fn application(
         Review::Git(git) => git,
         Review::NoIndex(session) => {
             return no_index_application(config, *session, size, look, copies);
+        }
+        Review::History(session) => {
+            let HistorySession { model, loader, run } = *session;
+            let mut app = App::new(Setup {
+                config: config.clone(),
+                model,
+                loader: Box::new(loader),
+                size,
+                look,
+            });
+            app.set_history(run);
+            return app;
         }
     };
     let mut app = App::new(Setup {

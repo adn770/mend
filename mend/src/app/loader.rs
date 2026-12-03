@@ -20,6 +20,7 @@ use mend_core::review::{EntryContent, EntryKind, LoadError, ReadOnlyReason, Revi
 
 use crate::ui::summary::{Notice, Summary};
 
+mod history;
 mod no_index;
 
 pub use no_index::{NoIndexEntries, NoIndexLoader, NoIndexPaths};

@@ -117,15 +117,21 @@ impl Sidebar<'_> {
         }
     }
 
-    /// The selected row: reversed while the sidebar has focus, bold otherwise (D009, D063).
+    /// The selected row's style for the sidebar's focus.
     fn highlight(&self) -> Style {
-        let modifier = if self.focused {
-            Modifier::REVERSED
-        } else {
-            Modifier::BOLD
-        };
-        Style::new().add_modifier(modifier)
+        selected_row_style(self.focused)
     }
+}
+
+/// The style of a list's selected row: reversed while the list has focus, bold otherwise (D009,
+/// D063); the commit navigator's list marks its row the same way (D076).
+pub fn selected_row_style(focused: bool) -> Style {
+    let modifier = if focused {
+        Modifier::REVERSED
+    } else {
+        Modifier::BOLD
+    };
+    Style::new().add_modifier(modifier)
 }
 
 /// The index among the model's rows of the file drawn at `column`, `row` of the screen, for a

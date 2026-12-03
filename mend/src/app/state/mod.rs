@@ -54,6 +54,8 @@ use crate::ui::summary::is_too_small;
 use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
+use history::History;
+pub use history::HistoryRun;
 use no_index::NoIndex;
 pub use no_index::NoIndexRun;
 use recovery::Recovery;
@@ -319,6 +321,10 @@ pub struct App {
     drag: Option<mouse::DragStart>,
     /// The paths of a `--no-index` review; `None` in a review of a repository (D048).
     no_index: Option<NoIndex>,
+    /// History mode: the commits and the navigator; `None` in a review (D076).
+    history: Option<History>,
+    /// The `navigator_height` setting: the navigator's share of the rows, in percent (D076).
+    navigator_height: u8,
 }
 
 impl App {
@@ -398,6 +404,8 @@ impl App {
             sidebar_scroll: None,
             drag: None,
             no_index,
+            history: None,
+            navigator_height: config.navigator_height,
         };
         app.model.select_first();
         app.open_selected();
@@ -607,7 +615,12 @@ impl App {
     /// The screen's layout at the terminal's size.
     fn layout(&self) -> ScreenLayout {
         let area = Rect::new(0, 0, self.size.0, self.size.1);
-        ScreenLayout::compute(area, self.sidebar.placement(), self.gutter_width, 0)
+        ScreenLayout::compute(
+            area,
+            self.sidebar.placement(),
+            self.gutter_width,
+            self.navigator_rows(),
+        )
     }
 
     /// The rows of text a pane shows: the pane's area inside its border.

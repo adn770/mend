@@ -51,7 +51,6 @@ pub enum Mode {
         paths: Vec<PathBuf>,
     },
     /// The history of a repository, a commit at a time (`--log`, D076).
-    #[allow(dead_code)] // wired by the green commit
     History {
         /// The one `git log` argument naming the commits; `None` walks from `HEAD`.
         range: Option<String>,
@@ -136,9 +135,8 @@ impl Exit {
 
     /// A walk of history mode without any commit: exit code `0`, the line `mend: no commits`
     /// (D076).
-    #[allow(dead_code)] // wired by the green commit
     pub fn no_commits() -> Exit {
-        todo!("S085")
+        Exit::with_code(0, "no commits")
     }
 
     /// No terminal on standard input or output: exit code `1`.
@@ -170,9 +168,10 @@ impl Exit {
     }
 }
 
-/// Both synopsis lines of D051; clap prints them after `Usage: `.
-const SYNOPSIS: &str =
-    "mend [options] [--] [<path>...]\n       mend --no-index [options] <old> <new>";
+/// The synopsis lines of D051 and D076; clap prints them after `Usage: `.
+const SYNOPSIS: &str = "mend [options] [--] [<path>...]\n       \
+     mend --log [options] [<rev-range>] [--] [<path>...]\n       \
+     mend --no-index [options] <old> <new>";
 
 /// The `--keymap` values and what each selects; the accepted values and the mapping both come
 /// from here.
@@ -254,6 +253,16 @@ fn command() -> Command {
                 .value_parser(value_parser!(PathBuf))
                 .help("Review only these files and folders; with --no-index, <old> and <new>"),
         )
+        // The arguments after `--`, which are always paths: `--log` takes its range only from
+        // before it (D076).
+        .arg(
+            Arg::new("after-separator")
+                .num_args(0..)
+                .action(ArgAction::Append)
+                .value_parser(value_parser!(PathBuf))
+                .last(true)
+                .hide(true),
+        )
 }
 
 /// The one-line message of a clap usage error: the first line of its report, without the
@@ -270,10 +279,14 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
     let merge_base = matches.get_flag("merge-base");
     let untracked = matches.get_flag("untracked");
     let base = matches.get_one::<String>("base").cloned();
-    let paths: Vec<PathBuf> = matches
-        .get_many::<PathBuf>("paths")
-        .map(|values| values.cloned().collect())
-        .unwrap_or_default();
+    let values = |id: &str| -> Vec<PathBuf> {
+        matches
+            .get_many::<PathBuf>(id)
+            .map(|values| values.cloned().collect())
+            .unwrap_or_default()
+    };
+    let before = values("paths");
+    let after = values("after-separator");
     // clap accepts only the names in `KEYMAPS`, so the lookup always finds one.
     let keymap = matches.get_one::<String>("keymap").and_then(|name| {
         KEYMAPS
@@ -297,20 +310,22 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
     });
     let config = matches.get_one::<PathBuf>("config").cloned();
 
+    let no_index = matches.get_flag("no-index");
+    // The review options `--log` and `--no-index` cannot be combined with, `--no-index` itself
+    // only for `--log` (D051, D076).
+    let review_options = [
+        (staged, "--staged"),
+        (base.is_some(), "--base"),
+        (merge_base, "--merge-base"),
+        (untracked, "--untracked"),
+        (no_index, "--no-index"),
+    ];
     let mode = if matches.get_flag("log") {
-        todo!("S085")
-    } else if matches.get_flag("no-index") {
-        let conflicts = [
-            (staged, "--staged"),
-            (base.is_some(), "--base"),
-            (merge_base, "--merge-base"),
-            (untracked, "--untracked"),
-        ];
-        if let Some((_, flag)) = conflicts.iter().find(|(set, _)| *set) {
-            return Err(Exit::usage(&format!(
-                "`--no-index` cannot be used with `{flag}`"
-            )));
-        }
+        refuse_with("--log", &review_options)?;
+        history_mode(before, after)
+    } else if no_index {
+        refuse_with("--no-index", &review_options)?;
+        let paths: Vec<PathBuf> = before.into_iter().chain(after).collect();
         let Ok([old, new]) = <[PathBuf; 2]>::try_from(paths) else {
             return Err(Exit::usage(
                 "`--no-index` takes exactly two paths, <old> and <new>",
@@ -327,6 +342,7 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
             (Some(rev), false) => LeftSide::Rev(rev),
             (Some(rev), true) => LeftSide::MergeBase(rev),
         };
+        let paths: Vec<PathBuf> = before.into_iter().chain(after).collect();
         let right = if staged {
             RightSide::Index
         } else {
@@ -346,6 +362,30 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
         clipboard,
         config,
     })
+}
+
+/// A usage error naming `mode` and the first of `options` that is given; the `mode` flag itself
+/// among them is ignored.
+fn refuse_with(mode: &str, options: &[(bool, &str)]) -> Result<(), Exit> {
+    match options.iter().find(|(given, flag)| *given && *flag != mode) {
+        Some((_, flag)) => Err(Exit::usage(&format!(
+            "`{mode}` cannot be used with `{flag}`"
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// The history mode of `--log`: the first argument before `--` is the range, the others are
+/// paths (D076).
+fn history_mode(before: Vec<PathBuf>, after: Vec<PathBuf>) -> Mode {
+    let mut before = before.into_iter();
+    let range = before
+        .next()
+        .map(|range| range.to_string_lossy().into_owned());
+    Mode::History {
+        range,
+        paths: before.chain(after).collect(),
+    }
 }
 
 /// Parses the arguments after the program name.

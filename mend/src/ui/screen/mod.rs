@@ -98,26 +98,29 @@ pub struct ScreenLayout {
 }
 
 impl ScreenLayout {
-    /// The layout of a screen filling `area`, with the sidebar at `placement` and the gutter of
-    /// the setting `gutter_width`, which D035 evaluates against the terminal's width.
+    /// The layout of a screen filling `area`, with the sidebar at `placement`, the gutter of the
+    /// setting `gutter_width`, which D035 evaluates against the terminal's width, and the commit
+    /// navigator of history mode `navigator_rows` high below the panes, over the width right of a
+    /// docked sidebar, which keeps its full height (D076); no navigator for `0`.
     pub fn compute(
         area: Rect,
         placement: Placement,
         gutter_width: GutterWidth,
         navigator_rows: u16,
     ) -> ScreenLayout {
-        // S085 gives the navigator its place.
-        let _ = navigator_rows;
         let body_height = area.height.saturating_sub(1);
         let status = Rect::new(area.x, area.y + body_height, area.width, area.height.min(1));
-        let column = |x: u16, width: u16| Rect::new(x, area.y, width, body_height);
+        let navigator_rows = navigator_rows.min(body_height);
+        let panes_height = body_height - navigator_rows;
+        let column = |x: u16, width: u16| Rect::new(x, area.y, width, panes_height);
+        let full_column = |x: u16, width: u16| Rect::new(x, area.y, width, body_height);
         let (sidebar, docked) = match placement {
             Placement::Hidden => (None, 0),
             Placement::Docked => {
                 let width = docked_width(area.width);
-                (Some(column(area.x, width)), width)
+                (Some(full_column(area.x, width)), width)
             }
-            Placement::Floating => (Some(column(area.x, floating_width(area.width))), 0),
+            Placement::Floating => (Some(full_column(area.x, floating_width(area.width))), 0),
         };
         let rest = area.width.saturating_sub(docked);
         let gutter = gutter_columns(gutter_width, area.width).min(rest);
@@ -126,13 +129,15 @@ impl ScreenLayout {
         let left = column(area.x + docked, left_width);
         let gutter = column(left.right(), gutter);
         let right = column(gutter.right(), panes - left_width);
+        let navigator = (navigator_rows > 0)
+            .then(|| Rect::new(area.x + docked, area.y + panes_height, rest, navigator_rows));
         ScreenLayout {
             sidebar,
             left,
             gutter,
             right,
             status,
-            navigator: None,
+            navigator,
         }
     }
 }
@@ -152,7 +157,8 @@ pub struct Screen<'a> {
     pub right: Pane<'a>,
     /// The `gutter_width` setting.
     pub gutter_width: GutterWidth,
-    /// The rows of history mode's commit navigator below the panes; `0` outside history mode.
+    /// The rows of history mode's commit navigator below the panes, left untouched for the caller
+    /// to draw (D076); `0` outside history mode. A floating sidebar still covers them.
     pub navigator_rows: u16,
     /// The status line.
     pub status: StatusLine<'a>,

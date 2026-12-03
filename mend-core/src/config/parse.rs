@@ -138,6 +138,10 @@ impl Parser<'_> {
             "indent" => config.indent = self.choice(key, value, &INDENTS)?,
             "indent_width" => config.indent_width = self.width(key, value)?,
             "tab_width" => config.tab_width = self.width(key, value)?,
+            "navigator_height" => {
+                config.navigator_height = integer_in(value, 20, 80)
+                    .ok_or_else(|| self.invalid(key, "an integer from 20 to 80"))?;
+            }
             "mouse" => {
                 config.mouse = convert(value).ok_or_else(|| self.invalid(key, "true or false"))?;
             }

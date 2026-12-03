@@ -1,17 +1,20 @@
-//! The commit navigator of history mode: the commit list, the message panel and the details
-//! subpanel below the panes (S085; D076).
-#![allow(dead_code)] // the S085 stubs are wired by the green commit
+//! The commit navigator of history mode: its size, its panels' text and the details of a commit
+//! (S085; D012, D031, D057, D063, D067, D076).
 
+use std::time::SystemTime;
+
+use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use mend_core::git::Commit;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::widgets::Widget;
+use ratatui::style::Style;
+use ratatui::widgets::{Clear, Widget};
 
 use super::colors::Styles;
-#[cfg(test)]
-use super::text::ELLIPSIS;
+use super::sidebar::selected_row_style;
+use super::text::{ELLIPSIS, char_width, text_width};
 
 #[cfg(test)]
 mod tests;
@@ -19,71 +22,205 @@ mod tests;
 /// The fewest rows the navigator takes (D076).
 pub const MIN_ROWS: u16 = 5;
 
+/// The screens shorter than this many rows start with the navigator hidden (D076).
+const SHOWN_FROM_ROWS: u16 = 20;
+
+/// How dates are shown in the details (D067).
+const DATE_FORMAT: &str = "%Y-%m-%d %H:%M";
+
+/// The left pane's title for a root commit's file (D076).
+const EMPTY: &str = "empty";
+
 /// The rows of the navigator on a screen of `screen_rows` rows: `percent` of them, rounded down,
 /// and at least [`MIN_ROWS`] (D076).
 pub fn navigator_rows(screen_rows: u16, percent: u8) -> u16 {
-    let _ = (screen_rows, percent);
-    todo!("S085")
+    let share = u32::from(screen_rows) * u32::from(percent) / 100;
+    u16::try_from(share).unwrap_or(u16::MAX).max(MIN_ROWS)
 }
 
 /// Whether the navigator starts hidden on a screen of `screen_rows` rows: under 20 (D076).
 pub fn starts_hidden(screen_rows: u16) -> bool {
-    let _ = screen_rows;
-    todo!("S085")
+    screen_rows < SHOWN_FROM_ROWS
 }
 
 /// The widths of the commit list and of the message panel when `total` columns are right of the
-/// sidebar (or the whole width, the sidebar being hidden): the list first (D076).
+/// sidebar (or the whole width, the sidebar being hidden): the list first; together they take
+/// `total` and differ by at most one column (D076).
 pub fn split_width(total: u16) -> (u16, u16) {
-    let _ = total;
-    todo!("S085")
+    let list = total / 2;
+    (list, total - list)
 }
 
-/// `text` as the terminal may be sent it (D057, D063 S008): control characters in caret
-/// notation, a tab and a line end left as they are.
+/// `text` as the terminal may be sent it (D057, D063 S008): C0 control characters but the tab in
+/// caret notation (`^@` to `^_`), DEL as `^?`, C1 control characters as their code in angle
+/// brackets (`<9b>`); a tab and a line end are left as they are.
 pub fn visible_text(text: &str) -> String {
-    let _ = text;
-    todo!("S085")
+    let mut shown = String::with_capacity(text.len());
+    for c in text.chars() {
+        match notation(c) {
+            Some(atom) => shown.push_str(&atom),
+            None => shown.push(c),
+        }
+    }
+    shown
+}
+
+/// The notation of the control character `c`, `None` for any other character, a tab or a line
+/// end (D063 S008).
+fn notation(c: char) -> Option<String> {
+    let code = u32::from(c);
+    match c {
+        '\t' | '\n' => None,
+        '\u{7f}' => Some("^?".to_string()),
+        _ if code < 0x20 => char::from_u32(code + 0x40).map(|caret| format!("^{caret}")),
+        _ if (0x80..0xa0).contains(&code) => Some(format!("<{code:02x}>")),
+        _ => None,
+    }
 }
 
 /// The row of the commit list for `subject`: its control characters in caret notation, cut to
 /// `width` columns with `…` at the end when it does not fit (D076).
 pub fn subject_row(subject: &str, width: u16, tab_width: u8) -> String {
-    let _ = (subject, width, tab_width);
-    todo!("S085")
+    let width = usize::from(width);
+    let text: String = atoms(subject, tab_width).concat();
+    if text_width(&text) <= width {
+        return text;
+    }
+    let room = width.saturating_sub(text_width(ELLIPSIS));
+    let mut cut = String::new();
+    let mut used = 0;
+    for c in text.chars() {
+        let w = char_width(c);
+        if used + w > room {
+            break;
+        }
+        used += w;
+        cut.push(c);
+    }
+    cut.push_str(ELLIPSIS);
+    cut
 }
 
 /// The rows of the message panel for `message`, wrapped to `width` columns: control characters in
-/// caret notation, each tab advancing to the next multiple of `tab_width` columns (D063 S008,
-/// D076).
+/// caret notation, each tab advancing to the next multiple of `tab_width` columns, measured from
+/// the start of the line (D063 S008, D076).
 pub fn message_rows(message: &str, width: u16, tab_width: u8) -> Vec<String> {
-    let _ = (message, width, tab_width);
-    todo!("S085")
+    message
+        .split('\n')
+        .flat_map(|line| wrap(&atoms(line, tab_width), usize::from(width)))
+        .collect()
+}
+
+/// The pieces of one line of commit text as drawn: a character, a notation (never split) or the
+/// spaces a tab takes, its stops measured from the start of the line.
+fn atoms(line: &str, tab_width: u8) -> Vec<String> {
+    let tab = usize::from(tab_width.max(1));
+    let mut column = 0;
+    let mut atoms = Vec::new();
+    for c in line.chars() {
+        let atom = match c {
+            '\t' => " ".repeat(tab - column % tab),
+            // A line end inside a single-line text is a control character like any other.
+            '\n' => "^J".to_string(),
+            _ => notation(c).unwrap_or_else(|| c.to_string()),
+        };
+        column += text_width(&atom);
+        atoms.push(atom);
+    }
+    atoms
+}
+
+/// The rows of one line's `atoms` within `width` columns: as many atoms as fit on each row, an
+/// atom that does not fit starting the next one; the spaces a break falls on are dropped so that
+/// no row starts with them. An empty line is one empty row.
+fn wrap(atoms: &[String], width: usize) -> Vec<String> {
+    let mut rows = Vec::new();
+    let mut row = String::new();
+    let mut used = 0;
+    for atom in atoms {
+        let w = text_width(atom);
+        if used + w > width && !row.is_empty() {
+            rows.push(std::mem::take(&mut row));
+            used = 0;
+        }
+        if row.is_empty() && !rows.is_empty() && atom.trim().is_empty() {
+            continue;
+        }
+        row.push_str(atom);
+        used += w;
+    }
+    if !row.is_empty() || rows.is_empty() {
+        rows.push(row);
+    }
+    rows
 }
 
 /// The lines of the details subpanel of `commit`, dates shown in `zone` (D067, D076).
 pub fn details_lines(commit: &Commit, zone: &TimeZone) -> Vec<String> {
-    let _ = (commit, zone);
-    todo!("S085")
+    let date = |time| formatted_date(time, zone);
+    let mut lines = vec![format!("commit {}", visible_text(&commit.id))];
+    lines.push(format!(
+        "author {} {}",
+        visible_text(&commit.author_name),
+        date(commit.author_date)
+    ));
+    let same_committer = commit.committer_name == commit.author_name
+        && commit.committer_email == commit.author_email
+        && commit.committer_date == commit.author_date;
+    if !same_committer {
+        lines.push(format!(
+            "committer {} {}",
+            visible_text(&commit.committer_name),
+            date(commit.committer_date)
+        ));
+    }
+    let short = commit.short_id.len();
+    let parents: Vec<String> = commit
+        .parents
+        .iter()
+        .map(|parent| visible_text(short_id(parent, short)))
+        .collect();
+    match parents.as_slice() {
+        [] => {}
+        [one] => lines.push(format!("parent {one}")),
+        many => lines.push(format!("parents {}", many.join(" "))),
+    }
+    if !commit.names.is_empty() {
+        let names: Vec<String> = commit.names.iter().map(|n| visible_text(n)).collect();
+        lines.push(names.join(", "));
+    }
+    lines
 }
 
 /// The first `len` characters of the full id `id`: a parent's short id as long as its commit's
 /// own (D076).
 pub fn short_id(id: &str, len: usize) -> &str {
-    let _ = len;
-    todo!("S085: {id}")
+    id.char_indices().nth(len).map_or(id, |(end, _)| &id[..end])
+}
+
+/// `time` in `zone`, `2026-12-03 14:02` (D067); a time jiff cannot represent is shown as it is
+/// in UTC seconds.
+fn formatted_date(time: SystemTime, zone: &TimeZone) -> String {
+    match Timestamp::try_from(time) {
+        Ok(time) => zone.to_datetime(time).strftime(DATE_FORMAT).to_string(),
+        Err(_) => "?".to_string(),
+    }
 }
 
 /// The titles of the left and the right pane of a commit's file: `<short parent>:<left path>`
-/// and `<short commit>:<right path>`; `empty` on the left when the commit has no parent (D076).
+/// and `<short commit>:<right path>`, the left path being the old path of a rename or copy
+/// (D020); `empty` on the left when the commit has no parent (D076).
 pub fn pane_titles(
     parent: Option<&str>,
     commit: &str,
     left_path: &str,
     right_path: &str,
 ) -> (String, String) {
-    let _ = (parent, commit, left_path, right_path);
-    todo!("S085")
+    let left = match parent {
+        Some(parent) => format!("{parent}:{left_path}"),
+        None => EMPTY.to_string(),
+    };
+    (left, format!("{commit}:{right_path}"))
 }
 
 /// The commit navigator: the commit list on the left, the message panel with the details
@@ -103,8 +240,83 @@ pub struct Navigator<'a> {
 
 impl Widget for Navigator<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let _ = (area, buf, self.commits, self.selected, self.zone);
-        let _ = (self.tab_width, self.styles);
-        todo!("S085")
+        let area = area.intersection(buf.area);
+        Clear.render(area, buf);
+        let (list_width, message_width) = split_width(area.width);
+        let list = Rect {
+            width: list_width,
+            ..area
+        };
+        let message = Rect {
+            x: area.x + list_width,
+            width: message_width,
+            ..area
+        };
+        self.render_list(list, buf);
+        self.render_message(message, buf);
+    }
+}
+
+impl Navigator<'_> {
+    /// The commit list: one subject per row, the selected row marked as the sidebar marks its
+    /// selected row without focus (D063, D076), and kept in view.
+    fn render_list(&self, area: Rect, buf: &mut Buffer) {
+        let block = super::bordered("", false, self.styles);
+        let inner = block.inner(area);
+        block.render(area, buf);
+        let height = usize::from(inner.height);
+        let first = (self.selected + 1).saturating_sub(height);
+        let shown = self.commits.iter().enumerate().skip(first);
+        for (y, (index, commit)) in (inner.y..inner.bottom()).zip(shown) {
+            let row = Rect::new(inner.x, y, inner.width, 1);
+            let text = subject_row(&commit.subject, inner.width, self.tab_width);
+            buf.set_stringn(row.x, y, text, usize::from(row.width), Style::new());
+            if index == self.selected {
+                // The list takes no focus yet (S086): marked as the unfocused sidebar.
+                buf.set_style(row, selected_row_style(false));
+            }
+        }
+    }
+
+    /// The message panel: the selected commit's whole message from the top, its details at the
+    /// bottom; the details win the rows when both do not fit.
+    fn render_message(&self, area: Rect, buf: &mut Buffer) {
+        let block = super::bordered("", false, self.styles);
+        let inner = block.inner(area);
+        block.render(area, buf);
+        let Some(commit) = self.commits.get(self.selected) else {
+            return;
+        };
+        let height = usize::from(inner.height);
+        let details: Vec<String> = details_lines(commit, self.zone)
+            .iter()
+            .flat_map(|line| message_rows(line, inner.width, self.tab_width))
+            .collect();
+        let message = message_rows(
+            commit.message.trim_end_matches('\n'),
+            inner.width,
+            self.tab_width,
+        );
+        let details_shown = details.len().min(height);
+        let message_shown = height - details_shown;
+        let rows = message.iter().take(message_shown).enumerate().chain(
+            details
+                .iter()
+                .take(details_shown)
+                .enumerate()
+                .map(|(i, row)| (height - details_shown + i, row)),
+        );
+        for (offset, text) in rows {
+            let Ok(offset) = u16::try_from(offset) else {
+                continue;
+            };
+            buf.set_stringn(
+                inner.x,
+                inner.y + offset,
+                text,
+                usize::from(inner.width),
+                Style::new(),
+            );
+        }
     }
 }

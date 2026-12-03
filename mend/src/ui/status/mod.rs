@@ -43,7 +43,8 @@ pub struct CommitCount {
     pub more: bool,
 }
 
-/// The position in the review: `file i/n · change j/m` (D014, D061).
+/// The position in the review: `file i/n · change j/m` (D014, D061), after `commit i/n` in
+/// history mode (D076).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
     /// The selected commit in history mode; `None` in a review.
@@ -159,7 +160,8 @@ fn mode_word(mode: VimMode) -> &'static str {
 }
 
 impl Position {
-    /// `file i/n · change j/m`, or `conflict j/k`, with `–` before the first (D061).
+    /// `file i/n · change j/m`, or `conflict j/k`, with `–` before the first (D061); in history
+    /// mode after `commit i/n`, `+` following `n` while more commits remain to load (D076).
     fn text(&self) -> String {
         let counted = match self.counted {
             Counted::Changes => "change",
@@ -168,8 +170,12 @@ impl Position {
         let current = self
             .current
             .map_or_else(|| "\u{2013}".to_string(), |n| n.to_string());
+        let commit = self.commit.map_or_else(String::new, |commit| {
+            let more = if commit.more { "+" } else { "" };
+            format!("commit {}/{}{more} \u{b7} ", commit.current, commit.loaded)
+        });
         format!(
-            "file {}/{} \u{b7} {counted} {current}/{}",
+            "{commit}file {}/{} \u{b7} {counted} {current}/{}",
             self.file, self.files, self.total
         )
     }

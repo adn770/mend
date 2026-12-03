@@ -9,13 +9,15 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Clear, Widget};
 
+use super::history::History;
 use super::no_index::NoIndexFile;
 use super::{App, FileKey, Placeholder, SideNames, hints};
 use crate::ui::gutter::Gutter;
+use crate::ui::navigator::{Navigator, pane_titles, visible_text};
 use crate::ui::pane::{ConflictTint, Pane, PaneTitle, TitleHead, TitleNotes};
 use crate::ui::screen::{Placement, Screen, ScreenLayout};
 use crate::ui::sidebar::Sidebar;
-use crate::ui::status::{Bar, Counted, Position, StatusLine};
+use crate::ui::status::{Bar, CommitCount, Counted, Position, StatusLine};
 use crate::ui::summary::{Notice, NoticeView, SummaryView, is_too_small, render_centred};
 
 /// Draws the whole screen of `app` into `buf`, over `buf.area`, and the keys overlay over it
@@ -53,6 +55,17 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
         return;
     }
 
+    let navigator_rows = app.navigator_rows();
+    if let (Some(history), Some(navigator)) = (&app.history, app.layout().navigator) {
+        Navigator {
+            commits: &history.commits,
+            selected: history.selected,
+            zone: &history.zone,
+            tab_width: u8::try_from(app.tab_width).unwrap_or(u8::MAX),
+            styles: &app.styles,
+        }
+        .render(navigator, buf);
+    }
     let unsaved = app.unsaved_paths();
     let placement = app.sidebar.placement();
     let sidebar = Sidebar::new(
@@ -82,6 +95,8 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             sidebar,
             placement,
             gutter_width: app.gutter_width,
+            navigator_rows,
+            empty: app.model.rows().is_empty(),
             status,
         };
         instead.render(placeholder, area, buf);
@@ -91,13 +106,17 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
         .open
         .as_ref()
         .map(|open| open.path.to_string_lossy().into_owned());
-    let layout = ScreenLayout::compute(area, placement, app.gutter_width, 0);
+    let layout = ScreenLayout::compute(area, placement, app.gutter_width, navigator_rows);
     let no_index = app.open.as_ref().and_then(|open| {
         app.no_index.as_ref()?.with_file(&open.path, |file| {
             no_index_titles(file, view.right_read_only, view.unsaved, &layout)
         })
     });
-    let (left_title, right_title) = no_index.unwrap_or_else(|| {
+    let history = app
+        .history
+        .as_ref()
+        .and_then(|history| commit_titles(history, entry, path.as_deref().unwrap_or("")));
+    let (left_title, right_title) = no_index.or(history).unwrap_or_else(|| {
         titles(
             &app.sides,
             entry,
@@ -143,7 +162,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             focused: app.focus == Focus::RightPane,
         },
         gutter_width: app.gutter_width,
-        navigator_rows: 0,
+        navigator_rows,
         status,
     };
     let prompt_open = screen.status.bar.is_some();
@@ -202,17 +221,24 @@ struct Instead<'a> {
     sidebar: Sidebar<'a>,
     placement: Placement,
     gutter_width: GutterWidth,
+    /// The rows of the navigator below the comparison, drawn already (D076).
+    navigator_rows: u16,
+    /// The list has no file, as a commit that changes none: the comparison area says `no
+    /// changes` (D051).
+    empty: bool,
     status: StatusLine<'a>,
 }
 
 impl Instead<'_> {
     fn render(self, placeholder: Option<&Placeholder>, area: Rect, buf: &mut Buffer) {
-        let layout = ScreenLayout::compute(area, self.placement, self.gutter_width, 0);
+        let layout =
+            ScreenLayout::compute(area, self.placement, self.gutter_width, self.navigator_rows);
         let comparison = Rect {
             width: layout.right.right().saturating_sub(layout.left.x),
             ..layout.left
         };
         match placeholder {
+            None if self.empty => NoticeView(Notice::NoChanges).render(comparison, buf),
             None => NoticeView(Notice::Loading).render(comparison, buf),
             Some(Placeholder::Notice(notice)) => NoticeView(*notice).render(comparison, buf),
             Some(Placeholder::Summary(summary)) => SummaryView(summary).render(comparison, buf),
@@ -256,6 +282,29 @@ fn titles(
         unsaved,
     };
     (left.text(), right.text())
+}
+
+/// The titles of the left and right panes of the file `entry`, whose path is `path`, in the
+/// selected commit of `history`: the first parent's short id and the old path of a rename on the
+/// left, as a review's left title names it (D020), `empty` for a root commit, the commit's short
+/// id on the right (D076).
+fn commit_titles(
+    history: &History,
+    entry: Option<&ReviewEntry>,
+    path: &str,
+) -> Option<(String, String)> {
+    let commit = history.commit()?;
+    let renamed = entry.filter(|e| matches!(e.status, EntryStatus::Renamed | EntryStatus::Copied));
+    let old_path = renamed
+        .and_then(|e| e.old_path.as_ref())
+        .map(|p| p.to_string_lossy().into_owned());
+    let (left, right) = pane_titles(
+        history.short_parent(),
+        &commit.short_id,
+        old_path.as_deref().unwrap_or(path),
+        path,
+    );
+    Some((visible_text(&left), visible_text(&right)))
 }
 
 /// The titles of the left and right panes of a `--no-index` file: each side's path as given,
@@ -362,7 +411,11 @@ impl App {
             ),
         };
         Position {
-            commit: None,
+            commit: self.history.as_ref().map(|history| CommitCount {
+                current: history.selected + 1,
+                loaded: history.commits.len(),
+                more: history.more,
+            }),
             file,
             files: rows.len(),
             counted,

@@ -259,10 +259,12 @@ impl App {
         }
     }
 
-    /// Why the open file's right buffer cannot be saved, as the title notes word it: `--staged`,
-    /// or the file's own reason (D006, D043, D063).
+    /// Why the open file's right buffer cannot be saved, as the title notes word it: `commit` in
+    /// history mode (Q299), `--staged`, or the file's own reason (D006, D043, D063, D076).
     fn read_only_reason(&self, view: &FileView) -> Option<&'static str> {
-        if self.staged {
+        if self.history.is_some() {
+            Some("commit")
+        } else if self.staged {
             Some("--staged")
         } else {
             view.right_read_only.map(|reason| reason.note())
