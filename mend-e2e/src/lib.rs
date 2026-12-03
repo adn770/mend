@@ -214,6 +214,11 @@ impl Mend {
         }
     }
 
+    /// Test support: starts mend again, as `term`, in the folders of this run.
+    pub fn restart(self, _term: Term) -> Mend {
+        todo!("S079")
+    }
+
     /// The name of the terminal profile mend runs as.
     pub fn profile(&self) -> &str {
         &self.profile

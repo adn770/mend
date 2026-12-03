@@ -316,6 +316,16 @@ pub mod build {
     }
 }
 
+/// The background of a changed line in the dark set of the design (D030, D053), as RGB.
+pub const DARK_CHANGED: u32 = 0x1f2f4a;
+/// The background of a changed line in the light set of the design (D030, D053), as RGB.
+pub const LIGHT_CHANGED: u32 = 0xdde8fb;
+
+/// The colour of `value`, written `0xRRGGBB`.
+pub fn rgb(value: u32) -> Color {
+    Color::Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+}
+
 /// iTerm2 with mend run through a real tmux (S077).
 pub fn tmux_term() -> Term {
     Term::iterm2().through_tmux()

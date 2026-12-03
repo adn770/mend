@@ -11,12 +11,8 @@
 
 mod common;
 
-use common::start;
+use common::{DARK_CHANGED, LIGHT_CHANGED, rgb, start};
 use mend_e2e::{Color, Mend, Term, snapshot};
-
-fn rgb(value: u32) -> Color {
-    Color::Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
-}
 
 /// The colours of one theme set as the design draws them (D030, D053). The values are copied
 /// from the sets in `mend/src/ui/colors/mod.rs`, which the harness cannot import (mend is a
@@ -39,7 +35,7 @@ struct Set {
 }
 
 const DARK: Set = Set {
-    changed: 0x1f2f4a,
+    changed: DARK_CHANGED,
     changed_word: 0x33507d,
     removed: 0x3a1f3a,
     removed_word: 0x6a2f6a,
@@ -49,7 +45,7 @@ const DARK: Set = Set {
 };
 
 const LIGHT: Set = Set {
-    changed: 0xdde8fb,
+    changed: LIGHT_CHANGED,
     changed_word: 0xb9cff5,
     removed: 0xf5dff3,
     removed_word: 0xe8b9e3,

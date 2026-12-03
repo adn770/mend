@@ -208,6 +208,14 @@ impl Term {
         self.vars.insert("TERM", entry.to_string());
         self
     }
+    /// Test support: the same profile with the variable `name` set to `value`.
+    pub fn with_var(self, _name: &'static str, _value: &str) -> Term {
+        todo!("S079")
+    }
+    /// Test support: the same profile without the variable `name`.
+    pub fn without_var(self, _name: &str) -> Term {
+        todo!("S079")
+    }
     /// Why a test using this profile is skipped on this machine: the message names the profile
     /// and the missing terminfo entry, or the missing `tmux` command of a profile run through
     /// tmux; `None` when the machine has both.
