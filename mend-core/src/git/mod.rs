@@ -6,6 +6,7 @@ mod base;
 mod conflict;
 mod content;
 mod discover;
+mod history;
 mod list;
 mod restore;
 mod runner;
@@ -24,6 +25,9 @@ pub use content::{
     read_index_blob, read_side, read_size, read_submodule_summary, read_working_tree_symlink,
 };
 pub use discover::discover_repository;
+pub use history::{
+    COMMIT_PAGE_SIZE, Commit, CommitFile, CommitFiles, CommitPage, CommitWalk, list_commit_files,
+};
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use restore::{RestoreError, restore_deleted};
 pub use runner::{DEFAULT_TIMEOUT, GitRunner};
