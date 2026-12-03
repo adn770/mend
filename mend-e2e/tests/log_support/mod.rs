@@ -139,12 +139,14 @@ pub fn cell(screen: &Screen, col: u16, row: u16) -> Cell {
 
 /// The width of the sidebar on `screen`: its top right corner `┐` is the first on the top row.
 pub fn sidebar_width(screen: &Screen) -> u16 {
-    let top = screen.row_text(0);
-    let corner = top
-        .chars()
-        .position(|c| c == '┐')
-        .unwrap_or_else(|| panic!("no sidebar corner on\n{}", screen.text()));
-    corner as u16 + 1
+    try_sidebar_width(screen).unwrap_or_else(|| panic!("no sidebar corner on\n{}", screen.text()))
+}
+
+/// The width of the sidebar on `screen`, as [`sidebar_width`] finds it; `None` when the top row
+/// has no `┐`, for a wait that polls a screen still being drawn.
+pub fn try_sidebar_width(screen: &Screen) -> Option<u16> {
+    let corner = screen.row_text(0).chars().position(|c| c == '┐')?;
+    Some(corner as u16 + 1)
 }
 
 /// Where the navigator sits: the row of its top border, found as the lowest top left corner `┌`
@@ -173,20 +175,25 @@ impl Navigator {
     /// The navigator on `screen`, right of a sidebar `left` columns wide (0 when it is hidden);
     /// panics when there is none.
     pub fn find(screen: &Screen, left: u16) -> Navigator {
+        Self::try_find(screen, left)
+            .unwrap_or_else(|| panic!("no navigator at column {left} on\n{}", screen.text()))
+    }
+
+    /// The navigator on `screen`, as [`Navigator::find`] finds it; `None` when there is none, for
+    /// a wait that polls a screen still being drawn.
+    pub fn try_find(screen: &Screen, left: u16) -> Option<Navigator> {
         let (columns, rows) = screen.size();
-        let top = nav_top(screen, left)
-            .unwrap_or_else(|| panic!("no navigator at column {left} on\n{}", screen.text()));
+        let top = nav_top(screen, left)?;
         // The message panel begins at the next `┌` of the top border row after the list's.
-        let middle = (left + 1..columns)
-            .find(|col| screen.cell(*col, top).is_some_and(|c| c.ch == '┌'))
-            .unwrap_or_else(|| panic!("no message panel on\n{}", screen.text()));
-        Navigator {
+        let middle =
+            (left + 1..columns).find(|col| screen.cell(*col, top).is_some_and(|c| c.ch == '┌'))?;
+        Some(Navigator {
             top,
             height: rows - 1 - top,
             left,
             middle,
             right: columns,
-        }
+        })
     }
 
     /// The rows inside the borders, top to bottom.

@@ -51,6 +51,8 @@ use crate::app::loader::GitLoader;
 use crate::app::test_repo::Repo;
 use crate::ui::navigator::split_width;
 
+mod filter;
+
 const BOTH: [KeymapName; 2] = [KeymapName::Meld, KeymapName::Vim];
 
 /// How long a test waits for a worker before it fails: far beyond any read, it only keeps a
