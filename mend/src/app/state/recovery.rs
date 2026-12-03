@@ -238,9 +238,10 @@ impl App {
     /// withdraws those of buffers that no longer have any. A file whose recovered copy is pending
     /// is not published, so its copy is never overwritten (D063). A buffer that cannot be saved
     /// (its file could not be recorded) has no form to write a copy with. After a normal quit
-    /// nothing is published: the quit has settled every buffer (D044).
+    /// nothing is published: the quit has settled every buffer (D044). While the history is shown
+    /// the review's buffers, parked, cannot change, so their copies stay as published (D076).
     pub(super) fn publish_recovery(&mut self) {
-        if self.recovery.store.is_none() || self.exit_code.is_some() {
+        if self.recovery.store.is_none() || self.exit_code.is_some() || self.history.is_some() {
             return;
         }
         let offered = &self.recovery.offered;

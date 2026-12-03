@@ -175,7 +175,8 @@ class Fixture:
         self.merge_stopping_on_conflict("topic")
 
     def finish(self, mtime: int) -> None:
-        """Give every working-tree file, links included, the modification time `mtime`."""
+        """Give every working-tree file, links included, the modification time `mtime`, then
+        refresh the index so it records those times."""
         for dirpath, dirnames, filenames in os.walk(self.target):
             if Path(dirpath) == self.target and ".git" in dirnames:
                 dirnames.remove(".git")
@@ -183,3 +184,8 @@ class Fixture:
             names = filenames + [d for d in dirnames if Path(dirpath, d).is_symlink()]
             for name in names:
                 os.utime(Path(dirpath, name), (mtime, mtime), follow_symlinks=False)
+        # The index still records the times before the change, so readers that do not refresh
+        # it (`git diff-index`) would see untouched files as changed. `-q` and `--unmerged` go on
+        # past files that are really modified or unmerged, which scenarios leave on purpose.
+        if (self.target / ".git").exists():
+            self.git("update-index", "-q", "--unmerged", "--refresh")

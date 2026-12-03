@@ -21,6 +21,7 @@ mod restore;
 mod save;
 mod scroll;
 mod search;
+mod views;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -63,6 +64,8 @@ pub use recovery::RecoveryCopies;
 use rereads::Rereads;
 use save::{Disk, DiskPrompts};
 use search::FindBar;
+use views::Other;
+pub use views::{HistoryView, OpenedView, ReviewView, ViewOpener};
 
 #[cfg(test)]
 mod change_tests;
@@ -327,6 +330,8 @@ pub struct App {
     history: Option<History>,
     /// The `navigator_height` setting: the navigator's share of the rows, in percent (D076).
     navigator_height: u8,
+    /// The view `toggle-history` switches to: not read yet, or left as it was (D076).
+    other: Other,
 }
 
 impl App {
@@ -408,6 +413,7 @@ impl App {
             no_index,
             history: None,
             navigator_height: config.navigator_height,
+            other: Other::None,
         };
         app.model.select_first();
         app.open_selected();
@@ -643,6 +649,11 @@ impl App {
         keys
     }
 
+    /// How many files have unsaved edits, in both views (D017, D076).
+    fn unsaved_count(&self) -> usize {
+        self.unsaved_keys().len() + self.parked_unsaved()
+    }
+
     /// The paths of the files with unsaved edits.
     fn unsaved_paths(&self) -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> = self.unsaved_keys().into_iter().map(|k| k.path).collect();
@@ -781,6 +792,7 @@ impl App {
         match event.code {
             KeyCode::Char('s') if plain => {
                 self.quit_prompt = false;
+                self.show_unsaved_view();
                 self.save_all_and_quit();
             }
             KeyCode::Char('d') if plain => self.quit(),
@@ -870,8 +882,9 @@ impl App {
             Action::CloseSidebar if self.sidebar.placement() == Placement::Floating => {
                 self.toggle_sidebar()
             }
+            Action::ToggleHistory => self.toggle_history(),
             Action::Quit => {
-                if self.unsaved_keys().is_empty() {
+                if self.unsaved_count() == 0 {
                     self.quit();
                 } else {
                     self.quit_prompt = true;

@@ -156,11 +156,10 @@ impl App {
     /// outside history mode, and for the sidebar's keys outside the navigator's panels (D076).
     pub(super) fn run_history(&mut self, action: Action) -> bool {
         if self.history.is_none() {
-            // `toggle-history` comes with S087: outside history mode these do nothing yet.
+            // Outside history mode its own actions do nothing.
             return matches!(
                 action,
-                Action::ToggleHistory
-                    | Action::NextCommit
+                Action::NextCommit
                     | Action::PreviousCommit
                     | Action::ToggleNavigator
                     | Action::ToggleDetails
@@ -175,8 +174,6 @@ impl App {
                     history.details = !history.details;
                 }
             }
-            // `toggle-history` comes with S087.
-            Action::ToggleHistory => {}
             // The sidebar's own actions act on the panel that has its keys (D076).
             Action::SidebarUp
             | Action::SidebarDown

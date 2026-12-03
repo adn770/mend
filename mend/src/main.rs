@@ -37,7 +37,8 @@ use app::startup::{
     temp_folder,
 };
 use app::state::{
-    App, HistoryRun, Look, NoIndexRun, RecoveryCopies, Setup, SideNames, commit_review,
+    App, HistoryRun, HistoryView, Look, NoIndexRun, OpenedView, RecoveryCopies, ReviewView, Setup,
+    SideNames, ViewOpener, commit_review,
 };
 use app::terminal::CrosstermTerminal;
 use cli::{Exit, LeftSide, Mode, Parsed, ReviewState, StartUp, check_startup};
@@ -127,6 +128,8 @@ struct GitReview {
     recovery: Option<RecoveryStore>,
     /// The copies found in the store, from which the model's `!` rows were made.
     recovered: Vec<RecoveredFile>,
+    /// The paths the review is limited to, which the history it switches to walks with (D076).
+    paths: Vec<PathBuf>,
 }
 
 /// Where the right side's files come from.
@@ -210,6 +213,23 @@ fn prepare_no_index(old: &Path, new: &Path) -> Result<NoIndexSession, Exit> {
 /// rejects ending the run with git's message, a walk without commits with `no commits`, then the
 /// terminal; the first commit's files are listed for the sidebar.
 fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySession, Exit> {
+    read_history(range, paths, |commits| {
+        if commits {
+            check_terminal(cli::ReviewState::Files)
+        } else {
+            Err(Exit::no_commits())
+        }
+    })
+}
+
+/// Reads the walk of `range` limited to `paths`: its first page, then the first commit's files.
+/// Between the two, `check` is told whether the walk has any commit and may end the run; when it
+/// lets an empty walk through, the session starts with no commit and no files (D076).
+fn read_history(
+    range: Option<&str>,
+    paths: &[PathBuf],
+    check: impl FnOnce(bool) -> Result<(), Exit>,
+) -> Result<HistorySession, Exit> {
     let runtime = |error: &dyn std::fmt::Display| Exit::runtime(&error.to_string());
     let cwd = std::env::current_dir().map_err(|e| runtime(&e))?;
     let root = discover_repository(&cwd).map_err(|e| runtime(&e))?;
@@ -217,13 +237,17 @@ fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySess
     let runner = GitRunner::new(&cwd);
     let mut walk = CommitWalk::new(range, paths);
     let page = walk.next_page(&runner).map_err(|e| runtime(&e))?;
-    let Some(first) = page.commits.first() else {
-        return Err(Exit::no_commits());
+    check(!page.commits.is_empty())?;
+    let files = match page.commits.first() {
+        Some(first) => {
+            list_commit_files(&runner, first, paths)
+                .map_err(|e| runtime(&e))?
+                .files
+        }
+        None => Vec::new(),
     };
-    check_terminal(cli::ReviewState::Files)?;
-    let files = list_commit_files(&runner, first, paths).map_err(|e| runtime(&e))?;
     let root = GitRunner::new(&root);
-    let (model, loader) = commit_review(files.files, root.clone()).map_err(|e| runtime(&e))?;
+    let (model, loader) = commit_review(files, root.clone()).map_err(|e| runtime(&e))?;
     Ok(HistorySession {
         model,
         loader,
@@ -236,6 +260,58 @@ fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySess
         root,
         range: range.map(str::to_string),
         paths: paths.to_vec(),
+    })
+}
+
+/// What `toggle-history` opens from a review: the walk from `HEAD` limited to the review's
+/// `paths`, read when first opened (S087; D076).
+fn history_opener(paths: Vec<PathBuf>) -> ViewOpener {
+    Box::new(move || {
+        let session =
+            read_history(None, &paths, |_| Ok(())).map_err(|e| e.message().to_string())?;
+        Ok(OpenedView::History(session.into()))
+    })
+}
+
+impl From<HistorySession> for HistoryView {
+    /// The history a review switches to; it walks from `HEAD`, so it has no range to keep.
+    fn from(session: HistorySession) -> HistoryView {
+        HistoryView {
+            run: session.run,
+            model: session.model,
+            loader: Box::new(session.loader),
+            walk: session.walk,
+            runner: session.runner,
+            root: session.root,
+            paths: session.paths,
+        }
+    }
+}
+
+/// What `toggle-history` opens from the history: the default review, `HEAD` against the working
+/// tree, limited to the session's `paths`, read when first opened; its recovery copies go into
+/// `copies`, which the session's hook writes (S087; D044, D076). A review without changes opens
+/// empty.
+fn review_opener(paths: Vec<PathBuf>, copies: RecoveryCopies) -> ViewOpener {
+    Box::new(move || {
+        let git = read_git(
+            &LeftSide::Head,
+            cli::RightSide::WorkingTree,
+            false,
+            &paths,
+            |_| Ok(()),
+        )
+        .map_err(|e| e.message().to_string())?;
+        let recovery = git
+            .recovery
+            .map(|store| (store, git.recovered, copies.clone()));
+        Ok(OpenedView::Review(ReviewView {
+            model: git.model,
+            loader: Box::new(git.loader),
+            sides: git.sides,
+            root: git.right.root,
+            recovery,
+        }))
     })
 }
 
@@ -260,6 +336,18 @@ fn prepare_git(
     untracked: bool,
     paths: &[PathBuf],
 ) -> Result<GitReview, Exit> {
+    read_git(left, right, untracked, paths, check_terminal)
+}
+
+/// The review of the repository's changes, read through git, `check` given what it holds before
+/// its loader is made.
+fn read_git(
+    left: &LeftSide,
+    right: cli::RightSide,
+    untracked: bool,
+    paths: &[PathBuf],
+    check: impl FnOnce(ReviewState) -> Result<(), Exit>,
+) -> Result<GitReview, Exit> {
     let runtime = |error: &dyn std::fmt::Display| Exit::runtime(&error.to_string());
     let cwd = std::env::current_dir().map_err(|e| runtime(&e))?;
     let root = discover_repository(&cwd).map_err(|e| runtime(&e))?;
@@ -283,7 +371,7 @@ fn prepare_git(
         .map(|listing| listing.copies)
         .unwrap_or_default();
     let (entries, state) = review_entries(list, untracked, !recovered.is_empty());
-    check_terminal(state)?;
+    check(state)?;
 
     let mut model = ReviewModel::new();
     let recovered_paths: Vec<PathBuf> = recovered.iter().map(|copy| copy.path.clone()).collect();
@@ -308,6 +396,7 @@ fn prepare_git(
         right: RightSide { staged, root },
         recovery,
         recovered,
+        paths: paths.to_vec(),
     })
 }
 
@@ -403,7 +492,8 @@ fn application(
                 look,
             });
             app.set_history(run);
-            app.set_walk(walk, runner, root, range, paths);
+            app.set_walk(walk, runner, root, range, paths.clone());
+            app.set_other_view(review_opener(paths, copies));
             return app;
         }
     };
@@ -419,6 +509,7 @@ fn application(
     if let Some(store) = git.recovery {
         app.set_recovery(store, git.recovered, copies);
     }
+    app.set_other_view(history_opener(git.paths));
     app
 }
 

@@ -360,7 +360,7 @@ impl App {
             Some(bar)
         } else if self.quit_prompt {
             Some(Bar::QuitPrompt {
-                unsaved: self.unsaved_keys().len(),
+                unsaved: self.unsaved_count(),
             })
         } else if self.command_line.is_open() && self.keys_overlay.is_none() {
             // Open under the overlay only on a too-small screen, where it stays unseen (Q244).

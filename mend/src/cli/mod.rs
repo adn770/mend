@@ -109,6 +109,8 @@ impl Parsed {
 pub struct Exit {
     code: i32,
     line: String,
+    /// Where the message starts in `line`, after its `mend: `.
+    message_at: usize,
 }
 
 impl Exit {
@@ -157,7 +159,7 @@ impl Exit {
     /// The message alone, without the `mend: ` its line starts with: what the status line shows
     /// when the error comes after the start (D076).
     pub fn message(&self) -> &str {
-        todo!("S087")
+        self.line.get(self.message_at..).unwrap_or_default()
     }
 
     /// Control characters, line ends included, become spaces: whatever the message quotes (a
@@ -167,9 +169,11 @@ impl Exit {
             .chars()
             .map(|c| if c.is_control() { ' ' } else { c })
             .collect();
+        const PREFIX: &str = "mend: ";
         Exit {
             code,
-            line: format!("mend: {message}"),
+            line: format!("{PREFIX}{message}"),
+            message_at: PREFIX.len(),
         }
     }
 }
