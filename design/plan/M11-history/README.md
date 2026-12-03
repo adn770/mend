@@ -16,7 +16,7 @@ commit's files, and the panes show each file against the commit's first parent (
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S083](S083.md) | A fixture with a history | S082 | done |
-| [S084](S084.md) | The commit walk and a commit's files | S083 | planned |
+| [S084](S084.md) | The commit walk and a commit's files | S083 | done |
 | [S085](S085.md) | `--log` and the commit navigator on screen | S084 | planned |
 | [S086](S086.md) | Moving through the history | S085 | planned |
 | [S087](S087.md) | Switching between the review and the history | S086 | planned |
