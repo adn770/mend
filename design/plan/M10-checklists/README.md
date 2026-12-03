@@ -15,7 +15,7 @@ what stays manual is recorded in [`manual-checks.md`](manual-checks.md) ([D074])
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S076](S076.md) | A fixture with every kind of change and a conflict | S075 | done |
-| [S077](S077.md) | A real tmux between the harness and mend | S076 | todo |
+| [S077](S077.md) | A real tmux between the harness and mend | S076 | done |
 | [S078](S078.md) | Keys, mouse and colours in iTerm2 (S061 AC9, AC10) | S077 | todo |
 | [S079](S079.md) | tmux and SSH (S061 AC11, AC12) | S078 | todo |
 | [S080](S080.md) | A full review in each setup (S061 AC13) | S079 | todo |
