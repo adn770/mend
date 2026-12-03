@@ -91,7 +91,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
         .open
         .as_ref()
         .map(|open| open.path.to_string_lossy().into_owned());
-    let layout = ScreenLayout::compute(area, placement, app.gutter_width);
+    let layout = ScreenLayout::compute(area, placement, app.gutter_width, 0);
     let no_index = app.open.as_ref().and_then(|open| {
         app.no_index.as_ref()?.with_file(&open.path, |file| {
             no_index_titles(file, view.right_read_only, view.unsaved, &layout)
@@ -143,6 +143,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             focused: app.focus == Focus::RightPane,
         },
         gutter_width: app.gutter_width,
+        navigator_rows: 0,
         status,
     };
     let prompt_open = screen.status.bar.is_some();
@@ -206,7 +207,7 @@ struct Instead<'a> {
 
 impl Instead<'_> {
     fn render(self, placeholder: Option<&Placeholder>, area: Rect, buf: &mut Buffer) {
-        let layout = ScreenLayout::compute(area, self.placement, self.gutter_width);
+        let layout = ScreenLayout::compute(area, self.placement, self.gutter_width, 0);
         let comparison = Rect {
             width: layout.right.right().saturating_sub(layout.left.x),
             ..layout.left
@@ -361,6 +362,7 @@ impl App {
             ),
         };
         Position {
+            commit: None,
             file,
             files: rows.len(),
             counted,

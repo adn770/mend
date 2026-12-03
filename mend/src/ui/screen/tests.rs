@@ -57,6 +57,7 @@ fn styles() -> Styles {
 
 fn position() -> Position {
     Position {
+        commit: None,
         file: 1,
         files: 2,
         counted: Counted::Changes,
@@ -74,7 +75,7 @@ fn area(width: u16, height: u16) -> Rect {
 }
 
 fn compute(width: u16, placement: Placement, gutter: GutterWidth) -> ScreenLayout {
-    ScreenLayout::compute(area(width, 30), placement, gutter)
+    ScreenLayout::compute(area(width, 30), placement, gutter, 0)
 }
 
 fn auto(width: u16, placement: Placement) -> ScreenLayout {
@@ -122,7 +123,7 @@ impl Setup {
     }
 
     fn layout(&self) -> ScreenLayout {
-        ScreenLayout::compute(self.area(), self.placement, self.gutter)
+        ScreenLayout::compute(self.area(), self.placement, self.gutter, 0)
     }
 }
 
@@ -164,6 +165,7 @@ fn draw(setup: &Setup) -> Buffer {
         },
         right: pane(&mut right, Side::Right, RIGHT_TITLE),
         gutter_width: setup.gutter,
+        navigator_rows: 0,
         status: StatusLine {
             mode: None,
             position: position(),

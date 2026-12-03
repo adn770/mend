@@ -14,13 +14,14 @@ use ratatui::widgets::Widget;
 use mend_core::config::KeymapName as Keymap;
 use mend_core::keymap::VimMode as Mode;
 
-use super::{Bar, Counted, Message, Position, StatusLine, StatusState};
+use super::{Bar, CommitCount, Counted, Message, Position, StatusLine, StatusState};
 
 const VIM_HINTS: &str = ":q quit · ? keys";
 const MELD_HINTS: &str = "ctrl+q quit · ctrl+p keys";
 
 fn position(file: usize, current: Option<usize>, total: usize) -> Position {
     Position {
+        commit: None,
         file,
         files: 3,
         counted: Counted::Changes,
@@ -932,4 +933,52 @@ fn ac14_control_characters_do_not_shift_the_layout() {
     let text = row(&buf);
     assert!(text.ends_with(VIM_HINTS), "{text:?}");
     assert!(text.contains("savedsrc/a.rs :q"), "{text:?}");
+}
+
+// S085 AC6: the position in history mode
+
+/// The position of change `change` of `changes` in file `file` of `files`, in commit `commit` of
+/// `commits` loaded, `more` remaining to load.
+fn history_position(
+    (commit, commits, more): (usize, usize, bool),
+    (file, files): (usize, usize),
+    (change, changes): (Option<usize>, usize),
+) -> String {
+    Position {
+        commit: Some(CommitCount {
+            current: commit,
+            loaded: commits,
+            more,
+        }),
+        file,
+        files,
+        counted: Counted::Changes,
+        current: change,
+        total: changes,
+    }
+    .text()
+}
+
+#[test]
+fn ac6_history_position_counts_commits_files_and_changes() {
+    assert_eq!(
+        history_position((2, 12, false), (1, 3), (Some(2), 4)),
+        "commit 2/12 \u{b7} file 1/3 \u{b7} change 2/4"
+    );
+}
+
+#[test]
+fn ac6_history_position_adds_a_plus_while_more_commits_remain() {
+    assert_eq!(
+        history_position((1, 500, true), (1, 3), (Some(1), 4)),
+        "commit 1/500+ \u{b7} file 1/3 \u{b7} change 1/4"
+    );
+}
+
+#[test]
+fn ac6_history_position_shows_a_dash_before_the_first_change() {
+    assert_eq!(
+        history_position((1, 12, false), (1, 1), (None, 3)),
+        "commit 1/12 \u{b7} file 1/1 \u{b7} change \u{2013}/3"
+    );
 }

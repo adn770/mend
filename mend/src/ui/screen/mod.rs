@@ -92,12 +92,22 @@ pub struct ScreenLayout {
     pub right: Rect,
     /// The status line: the bottom row, over the whole width.
     pub status: Rect,
+    /// The commit navigator of history mode, below the panes and right of a docked sidebar;
+    /// `None` when it is not shown (D076).
+    pub navigator: Option<Rect>,
 }
 
 impl ScreenLayout {
     /// The layout of a screen filling `area`, with the sidebar at `placement` and the gutter of
     /// the setting `gutter_width`, which D035 evaluates against the terminal's width.
-    pub fn compute(area: Rect, placement: Placement, gutter_width: GutterWidth) -> ScreenLayout {
+    pub fn compute(
+        area: Rect,
+        placement: Placement,
+        gutter_width: GutterWidth,
+        navigator_rows: u16,
+    ) -> ScreenLayout {
+        // S085 gives the navigator its place.
+        let _ = navigator_rows;
         let body_height = area.height.saturating_sub(1);
         let status = Rect::new(area.x, area.y + body_height, area.width, area.height.min(1));
         let column = |x: u16, width: u16| Rect::new(x, area.y, width, body_height);
@@ -122,6 +132,7 @@ impl ScreenLayout {
             gutter,
             right,
             status,
+            navigator: None,
         }
     }
 }
@@ -141,6 +152,8 @@ pub struct Screen<'a> {
     pub right: Pane<'a>,
     /// The `gutter_width` setting.
     pub gutter_width: GutterWidth,
+    /// The rows of history mode's commit navigator below the panes; `0` outside history mode.
+    pub navigator_rows: u16,
     /// The status line.
     pub status: StatusLine<'a>,
 }
@@ -151,7 +164,7 @@ impl Widget for Screen<'_> {
             Some(_) => self.placement,
             None => Placement::Hidden,
         };
-        let layout = ScreenLayout::compute(area, placement, self.gutter_width);
+        let layout = ScreenLayout::compute(area, placement, self.gutter_width, self.navigator_rows);
         self.left.render(layout.left, buf);
         // The rows beside the panes' borders hold no band: blank them, then draw the bands
         // beside the text rows.

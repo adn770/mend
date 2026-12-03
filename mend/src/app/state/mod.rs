@@ -10,6 +10,7 @@ mod edit;
 mod file;
 mod filter;
 mod hints;
+mod history;
 mod indent;
 mod mouse;
 mod no_index;
@@ -606,7 +607,7 @@ impl App {
     /// The screen's layout at the terminal's size.
     fn layout(&self) -> ScreenLayout {
         let area = Rect::new(0, 0, self.size.0, self.size.1);
-        ScreenLayout::compute(area, self.sidebar.placement(), self.gutter_width)
+        ScreenLayout::compute(area, self.sidebar.placement(), self.gutter_width, 0)
     }
 
     /// The rows of text a pane shows: the pane's area inside its border.

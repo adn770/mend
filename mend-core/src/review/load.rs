@@ -126,6 +126,18 @@ pub fn load_entry(
     })
 }
 
+/// Loads the file `change` of a commit, whose blob in the commit is `new_id` (`None` when the
+/// commit deletes it), running git with `runner`: the left side is the file's blob in the first
+/// parent, the right side its blob in the commit, neither read from the working tree (D076).
+pub fn load_commit_entry(
+    runner: &GitRunner,
+    change: &ChangedFile,
+    new_id: Option<&str>,
+) -> Result<EntryContent, LoadError> {
+    let _ = (runner, change, new_id);
+    todo!("S085")
+}
+
 /// `side` with the longest line of its decoded text.
 fn facts_of(side: SideFacts, decoded: &DecodedFile) -> SideFacts {
     SideFacts {

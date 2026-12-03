@@ -134,6 +134,7 @@ fn prepare(options: &cli::Options) -> Result<Prepared, Exit> {
             untracked,
             paths,
         } => Review::Git(Box::new(prepare_git(left, *right, *untracked, paths)?)),
+        Mode::History { .. } => todo!("S085"),
         Mode::NoIndex { old, new } => Review::NoIndex(Box::new(prepare_no_index(old, new)?)),
     };
     Ok(Prepared {

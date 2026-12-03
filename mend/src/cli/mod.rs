@@ -12,6 +12,8 @@ use mend_core::config::{
 };
 
 #[cfg(test)]
+mod log_tests;
+#[cfg(test)]
 mod tests;
 
 /// The left side of the comparison (D005, D047).
@@ -45,6 +47,14 @@ pub enum Mode {
         right: RightSide,
         /// Whether untracked files are included (`--untracked`).
         untracked: bool,
+        /// The path arguments, in order.
+        paths: Vec<PathBuf>,
+    },
+    /// The history of a repository, a commit at a time (`--log`, D076).
+    #[allow(dead_code)] // wired by the green commit
+    History {
+        /// The one `git log` argument naming the commits; `None` walks from `HEAD`.
+        range: Option<String>,
         /// The path arguments, in order.
         paths: Vec<PathBuf>,
     },
@@ -124,6 +134,13 @@ impl Exit {
         Exit::with_code(0, &message)
     }
 
+    /// A walk of history mode without any commit: exit code `0`, the line `mend: no commits`
+    /// (D076).
+    #[allow(dead_code)] // wired by the green commit
+    pub fn no_commits() -> Exit {
+        todo!("S085")
+    }
+
     /// No terminal on standard input or output: exit code `1`.
     pub fn needs_terminal() -> Exit {
         Exit::with_code(1, "needs a terminal")
@@ -196,6 +213,10 @@ fn command() -> Command {
         .arg(flag(
             "no-index",
             "Compare two files or directories outside git",
+        ))
+        .arg(flag(
+            "log",
+            "Walk the history: the commits of <rev-range>, or of HEAD, touching the paths",
         ))
         .arg(
             Arg::new("keymap")
@@ -276,7 +297,9 @@ fn options_from(matches: &ArgMatches) -> Result<Options, Exit> {
     });
     let config = matches.get_one::<PathBuf>("config").cloned();
 
-    let mode = if matches.get_flag("no-index") {
+    let mode = if matches.get_flag("log") {
+        todo!("S085")
+    } else if matches.get_flag("no-index") {
         let conflicts = [
             (staged, "--staged"),
             (base.is_some(), "--base"),

@@ -522,7 +522,7 @@ impl Fx {
         let mut buf = Buffer::empty(area);
         self.app.render(&mut buf);
         let layout =
-            ScreenLayout::compute(area, self.app.sidebar_placement(), self.app.gutter_width);
+            ScreenLayout::compute(area, self.app.sidebar_placement(), self.app.gutter_width, 0);
         let pane = layout.right;
         (pane.y..pane.bottom()).find_map(|y| {
             let row: String = (pane.x..pane.right())

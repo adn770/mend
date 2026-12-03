@@ -8,6 +8,7 @@ pub(crate) mod input;
 // The keys overlay is wired by S060.
 #[allow(dead_code)]
 pub mod keys;
+pub mod navigator;
 pub mod pane;
 pub mod screen;
 pub mod sidebar;

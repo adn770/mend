@@ -1134,6 +1134,25 @@ fn ac9_save_and_save_all_write_nothing_for_a_file_with_mixed_line_endings() {
     }
 }
 
+#[test]
+fn ac12_save_in_history_mode_says_read_only_commit() {
+    // Q299: history mode's panes are read-only as a commit's, not as `--staged`'s (D076).
+    for keymap in BOTH {
+        let mut fx = Fx::files(keymap, &[("a.rs", DISK.as_bytes())], false);
+        fx.app.set_history(super::history::HistoryRun {
+            commits: Vec::new(),
+            more: false,
+        });
+        fx.save();
+        let status = fx.status();
+        assert!(
+            status.contains("read-only: commit"),
+            "{keymap:?}: {status:?}"
+        );
+        assert!(!status.contains("--staged"), "{keymap:?}: {status:?}");
+    }
+}
+
 /// The status line after `save` in a review of `a.rs` that cannot be edited.
 fn read_only_status(keymap: KeymapName, bytes: &[u8], staged: bool) -> String {
     let mut fx = Fx::files(keymap, &[("a.rs", bytes)], staged);

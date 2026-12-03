@@ -285,6 +285,7 @@ impl Fx {
             Rect::new(0, 0, WIDTH, HEIGHT),
             placement,
             Config::default().gutter_width,
+            0,
         );
         let buf = self.buffer();
         let title = |pane: Rect| -> String {

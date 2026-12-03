@@ -31,9 +31,23 @@ pub enum Counted {
     Conflicts,
 }
 
+/// Where the selected commit is in history mode's walk: `commit i/n`, with `+` after `n` while
+/// more commits remain to load (D076).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommitCount {
+    /// The number of the selected commit, from 1.
+    pub current: usize,
+    /// The number of commits loaded.
+    pub loaded: usize,
+    /// More commits remain to load.
+    pub more: bool,
+}
+
 /// The position in the review: `file i/n · change j/m` (D014, D061).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
+    /// The selected commit in history mode; `None` in a review.
+    pub commit: Option<CommitCount>,
     /// The number of the current file, from 1.
     pub file: usize,
     /// The number of files in the review.

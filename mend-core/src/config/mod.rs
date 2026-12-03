@@ -179,6 +179,9 @@ pub struct Config {
     pub indent_width: u8,
     /// `tab_width`, 1 to 16.
     pub tab_width: u8,
+    /// `navigator_height`, 20 to 80: the commit navigator's share of the screen's rows, in
+    /// percent (D076).
+    pub navigator_height: u8,
     /// `mouse`.
     pub mouse: bool,
     /// All key overrides, in the order written, across the four sections.
@@ -243,6 +246,7 @@ impl Default for Config {
             indent: IndentSetting::Auto,
             indent_width: 2,
             tab_width: 4,
+            navigator_height: 0,
             mouse: true,
             key_overrides: Vec::new(),
         }

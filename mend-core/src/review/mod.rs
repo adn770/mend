@@ -29,7 +29,7 @@ pub use kind::{
     REDIFF_DELAY, RediffTiming, SideFacts, VERY_LARGE_BYTES, WORD_PASS_MAX_WORDS, classify,
     longest_line_chars, rediff_timing, skip_word_pass, working_tree_size,
 };
-pub use load::{EntryContent, LoadError, ReviewSides, load_entry};
+pub use load::{EntryContent, LoadError, ReviewSides, load_commit_entry, load_entry};
 pub use model::{EntryStatus, ReviewEntry, ReviewModel};
 pub use no_index::{
     NoIndexEntry, NoIndexError, NoIndexNote, NoIndexReview, NoIndexRight, load_no_index,
