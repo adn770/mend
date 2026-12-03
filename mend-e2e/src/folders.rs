@@ -17,6 +17,8 @@ pub(crate) struct Folders {
     pub(crate) state_home: PathBuf,
     pub(crate) tmpdir: PathBuf,
     pub(crate) stderr: PathBuf,
+    /// Whether dropping these folders removes them: false once they were handed to a later run.
+    owned: bool,
 }
 
 impl Folders {
@@ -41,6 +43,7 @@ impl Folders {
             tmpdir: root.join("tmp"),
             stderr: root.join("stderr"),
             root,
+            owned: true,
         };
         for dir in [
             &folders.home,
@@ -55,6 +58,22 @@ impl Folders {
         folders
     }
 
+    /// The same folders for a later run, which removes them when it ends; these keep their paths
+    /// but no longer remove anything when dropped.
+    pub(crate) fn hand_over(&mut self) -> Folders {
+        self.owned = false;
+        Folders {
+            root: self.root.clone(),
+            repo: self.repo.clone(),
+            home: self.home.clone(),
+            config_home: self.config_home.clone(),
+            state_home: self.state_home.clone(),
+            tmpdir: self.tmpdir.clone(),
+            stderr: self.stderr.clone(),
+            owned: true,
+        }
+    }
+
     /// What mend wrote to standard error so far.
     pub(crate) fn stderr(&self) -> String {
         std::fs::read_to_string(&self.stderr).unwrap_or_default()
@@ -62,8 +81,12 @@ impl Folders {
 }
 
 impl Drop for Folders {
-    /// Removes the run's folder, also when the run never started (a fixture that failed).
+    /// Removes the run's folder, also when the run never started (a fixture that failed), unless
+    /// the folders were handed over to a later run.
     fn drop(&mut self) {
+        if !self.owned {
+            return;
+        }
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }

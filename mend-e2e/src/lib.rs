@@ -173,15 +173,20 @@ impl Mend {
         let mut args = vec!["--clipboard".to_string(), "terminal".to_string()];
         args.extend(options.args.iter().cloned());
         let mut mend = Mend::launch(&binary, folders, &term, args, env);
+        mend.wait_first_screen();
+        Some(mend)
+    }
+
+    /// Waits for the first screen, then finds tmux's server when mend runs through tmux.
+    fn wait_first_screen(&mut self) {
         // tmux keeps the last row for its status line, below mend's screen.
-        let below = u16::from(mend.tmux.is_some());
-        mend.wait_until("the first screen", |screen| {
+        let below = u16::from(self.tmux.is_some());
+        self.wait_until("the first screen", |screen| {
             first_screen_drawn(screen, below)
         });
-        if let Some(tmux) = &mut mend.tmux {
+        if let Some(tmux) = &mut self.tmux {
             tmux.find_server();
         }
-        Some(mend)
     }
 
     /// Starts `program` in `folders` as `term`, through tmux when the profile says so, without
@@ -214,9 +219,19 @@ impl Mend {
         }
     }
 
-    /// Test support: starts mend again, as `term`, in the folders of this run.
-    pub fn restart(self, _term: Term) -> Mend {
-        todo!("S079")
+    /// Test support: starts mend again, as `term`, in the folders of this run (its home, state
+    /// and repository) once this one has ended, and returns once the first screen is drawn.
+    pub fn restart(mut self, term: Term) -> Mend {
+        // The folders outlive this run: dropping it below must not remove them.
+        let folders = self.folders.hand_over();
+        let args = std::mem::take(&mut self.args);
+        let timeout = self.timeout;
+        drop(self);
+        let env = folders::environment(&folders, &term);
+        let mut mend = Mend::launch(&folders::mend_binary(), folders, &term, args, env);
+        mend.timeout = timeout;
+        mend.wait_first_screen();
+        mend
     }
 
     /// The name of the terminal profile mend runs as.
