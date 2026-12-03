@@ -399,7 +399,242 @@ pub fn alive(pid: u32) -> bool {
 pub fn copy(mend: &mut Mend, select: &str) {
     mend.press(select);
     mend.press("ctrl+c");
+    open_overlay(mend);
+}
+
+/// Opens the keys overlay with `ctrl+p` and waits until it is drawn and the screen is still.
+pub fn open_overlay(mend: &mut Mend) {
     mend.press("ctrl+p");
     mend.wait_for_text("⎋ or ⌃P to close");
     mend.settle();
+}
+
+/// The terminal cursor's column and row.
+pub fn cursor(mend: &Mend) -> (u16, u16) {
+    let cursor = mend.screen().cursor();
+    (cursor.col, cursor.row)
+}
+
+/// The topics of the keys overlay, in the order of D070.
+pub const TOPICS: [&str; 14] = [
+    "Changes",
+    "Conflicts",
+    "Files",
+    "Find",
+    "Undo",
+    "View",
+    "Cursor",
+    "Selection",
+    "Editing",
+    "Sidebar list",
+    "Prompts",
+    "Find bar",
+    "Command line",
+    "Quit",
+];
+
+/// The characters of a screen row, one per column; the second cell of a wide character is a
+/// space.
+pub fn row_chars(screen: &Screen, row: u16) -> Vec<char> {
+    (0..screen.size().0)
+        .map(|col| screen.cell(col, row).map_or(' ', |cell| cell.ch))
+        .collect()
+}
+
+/// The frame of the keys overlay on a screen (D070): the columns and rows of its border.
+#[derive(Clone, Copy, Debug)]
+pub struct OverlayBox {
+    /// The column of the left border.
+    pub left: u16,
+    /// The column of the right border.
+    pub right: u16,
+    /// The row of the top border.
+    pub top: u16,
+    /// The row of the bottom border, the one holding the footer.
+    pub bottom: u16,
+}
+
+/// Finds the frame of the keys overlay by its footer, `⎋ or ⌃P to close`, which stands in the
+/// bottom border, and the corners around it.
+pub fn overlay_box(screen: &Screen) -> OverlayBox {
+    let footer: Vec<char> = "⎋ or ⌃P to close".chars().collect();
+    let (bottom, at) = (0..screen.size().1)
+        .find_map(|row| {
+            let chars = row_chars(screen, row);
+            let at = chars.windows(footer.len()).position(|w| w == footer)?;
+            Some((row, at))
+        })
+        .unwrap_or_else(|| panic!("no overlay footer on\n{}", screen.text()));
+    let chars = row_chars(screen, bottom);
+    let left = chars[..at]
+        .iter()
+        .rposition(|c| *c == '└')
+        .unwrap_or_else(|| panic!("no bottom left corner on\n{}", screen.text()));
+    let right = at
+        + footer.len()
+        + chars[at + footer.len()..]
+            .iter()
+            .position(|c| *c == '┘')
+            .unwrap_or_else(|| panic!("no bottom right corner on\n{}", screen.text()));
+    let top = (0..bottom)
+        .rev()
+        .find(|row| row_chars(screen, *row)[left] == '┌')
+        .unwrap_or_else(|| panic!("no top left corner on\n{}", screen.text()));
+    OverlayBox {
+        left: left as u16,
+        right: right as u16,
+        top,
+        bottom,
+    }
+}
+
+impl OverlayBox {
+    /// The rows inside the frame.
+    pub fn rows(&self) -> std::ops::Range<u16> {
+        (self.top + 1)..self.bottom
+    }
+
+    /// The columns inside the frame.
+    pub fn columns(&self) -> std::ops::Range<u16> {
+        (self.left + 1)..self.right
+    }
+
+    /// The text inside the frame, one string per row, from the first column inside.
+    pub fn text(&self, screen: &Screen) -> Vec<String> {
+        self.rows()
+            .map(|row| {
+                row_chars(screen, row)[usize::from(self.left) + 1..usize::from(self.right)]
+                    .iter()
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+/// A topic heading of the keys overlay: its name and its position on the screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Heading {
+    /// The topic's name.
+    pub topic: &'static str,
+    /// The column of its first letter.
+    pub col: u16,
+    /// The row.
+    pub row: u16,
+}
+
+/// The topic headings inside the overlay, row by row and left to right. A heading stands after a
+/// blank cell and before two blank cells (an action line has its keys there, so `Find` does not
+/// match inside `Find bar`).
+pub fn headings(screen: &Screen, frame: &OverlayBox) -> Vec<Heading> {
+    let mut found = Vec::new();
+    for row in frame.rows() {
+        let chars = row_chars(screen, row);
+        for col in frame.columns() {
+            for topic in TOPICS {
+                let word: Vec<char> = topic.chars().collect();
+                let at = usize::from(col);
+                let end = at + word.len();
+                // `at - 1` cannot underflow: the frame's columns start one after its left
+                // border, so `at` is at least 1.
+                if end + 2 <= chars.len()
+                    && chars[at..end] == word[..]
+                    && chars[at - 1] == ' '
+                    && chars[end] == ' '
+                    && chars[end + 1] == ' '
+                {
+                    found.push(Heading { topic, col, row });
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The start columns of the overlay's columns of topics, from its headings.
+pub fn topic_columns(headings: &[Heading]) -> Vec<u16> {
+    let mut columns: Vec<u16> = headings.iter().map(|h| h.col).collect();
+    columns.sort_unstable();
+    columns.dedup();
+    columns
+}
+
+/// One line of one column of the overlay.
+#[derive(Clone, Debug)]
+pub struct Line {
+    /// The column's start column on the screen.
+    pub col: u16,
+    /// The row.
+    pub row: u16,
+    /// The text of the column on this row, without trailing spaces.
+    pub text: String,
+    /// The keys of an action line: the text before the first two blank cells.
+    pub keys: String,
+    /// The label of an action line, `None` on a heading.
+    pub label: Option<String>,
+    /// The offset in the column's text, in chars (cells), at which the label starts.
+    pub label_at: Option<usize>,
+}
+
+/// The non-blank lines of every column of the overlay: a column runs from its start column to
+/// the one before the next column's blank gap, and the last one to the frame.
+pub fn lines(screen: &Screen, frame: &OverlayBox, columns: &[u16]) -> Vec<Line> {
+    let mut found = Vec::new();
+    for (index, start) in columns.iter().enumerate() {
+        let end = columns
+            .get(index + 1)
+            .map_or(frame.right, |next| next.saturating_sub(1));
+        for row in frame.rows() {
+            let chars = row_chars(screen, row);
+            let text: String = chars[usize::from(*start)..usize::from(end)]
+                .iter()
+                .collect::<String>()
+                .trim_end()
+                .to_string();
+            if text.is_empty() {
+                continue;
+            }
+            // Counted in chars throughout: the keys hold multi-byte Mac symbols, and one char
+            // is one cell (`row_chars`).
+            let cells: Vec<char> = text.chars().collect();
+            let gap = cells.windows(2).position(|w| w == [' ', ' ']);
+            let (keys, label, label_at) = match gap {
+                None => (text.clone(), None, None),
+                Some(gap) => {
+                    let label_at = gap
+                        + cells[gap..]
+                            .iter()
+                            .position(|c| *c != ' ')
+                            .unwrap_or(cells.len() - gap);
+                    (
+                        cells[..gap].iter().collect(),
+                        Some(cells[label_at..].iter().collect()),
+                        Some(label_at),
+                    )
+                }
+            };
+            found.push(Line {
+                col: *start,
+                row,
+                text,
+                keys,
+                label,
+                label_at,
+            });
+        }
+    }
+    found
+}
+
+/// The keys of the action lines whose label is exactly `label`.
+pub fn keys_of(lines: &[Line], label: &str) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|line| line.label.as_deref() == Some(label))
+        .map(|line| line.keys.clone())
+        .collect()
+}
+
+/// The text of the last row of a screen without its trailing spaces: mend's status line.
+pub fn status_line(screen: &Screen) -> String {
+    screen.row_text(screen.size().1 - 1).trim_end().to_string()
 }
