@@ -20,7 +20,7 @@ commit's files, and the panes show each file against the commit's first parent (
 | [S085](S085.md) | `--log` and the commit navigator on screen | S084 | done |
 | [S086](S086.md) | Moving through the history | S085 | done |
 | [S087](S087.md) | Switching between the review and the history | S086 | done |
-| [S088](S088.md) | Filtering the commit list | S087 | planned |
+| [S088](S088.md) | Filtering the commit list | S087 | done |
 | [S089](S089.md) | History mode in the README | S088 | planned |
 
 [D076]: ../../decisions/D076.md
