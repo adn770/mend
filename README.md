@@ -39,11 +39,26 @@ mend --base <rev> .                 # <rev> against the working tree
 mend --base <rev> --staged .        # <rev> against the index
 mend --merge-base --base <rev> .    # merge-base of <rev> and HEAD against the working tree
 mend --no-index <old> <new>         # two files or two directories, inside or outside git
+mend --log                          # walk the history from HEAD
+mend --log main..topic -- src/      # the commits of a range that touch src/
 ```
 
 The left pane is read-only. Only working-tree files are edited and saved: under `--staged` both
 panes are read-only, and mend never writes to the index. Paths limit the review as `git diff`'s
 paths do. Untracked files appear with `--untracked`.
+
+`--log` starts in history mode, walking the commits of a range, or of `HEAD`, as `git log` does;
+paths limit the walk to the commits that touch them. A commit navigator below the panes lists one
+commit per row by its subject, and beside it shows the selected commit's whole message with its
+details: the full hash, the author and dates, the parents, the branches and tags pointing at it;
+a line wider than the panel wraps, so the full hash stays whole. The sidebar lists the commit's
+files, and the panes show each file's diff against the commit's first parent (a root commit
+against the empty tree), both sides read-only: `save` says `read-only: commit`. `/` in the commit
+list filters it by subject, author or hash; while nothing matches, the list says `loading…` as
+long as more commits remain to load, then `no matching commits`. `toggle-history` switches an
+ordinary review to the history and back, each keeping its place and its unsaved edits. A walk
+with no commit prints `mend: no commits`; after `refresh` empties the walk, the panes say
+`no commits`.
 
 ### Options
 
@@ -54,6 +69,7 @@ paths do. Untracked files appear with `--untracked`.
 | `--merge-base` | Use the merge-base of `--base` and `HEAD` as the left side |
 | `--untracked` | Include untracked files (not with `--staged`) |
 | `--no-index` | Compare two files or directories outside git |
+| `--log [<rev-range>]` | Walk the commits of `<rev-range>`, or of `HEAD`, in history mode |
 | `--keymap <keymap>` | Use the `vim` or `meld` keymap for this run |
 | `--band-style <style>` | Draw the gutter's bands `smooth` or as `blocks` for this run |
 | `--clipboard <mode>` | Copy through OSC 52 only (`terminal`) or also to the system (`auto`) |
@@ -73,6 +89,11 @@ The default keymap is meld; `keymap = "vim"` or `--keymap vim` selects vim. Keys
 the notation of the configuration file. A cell with `-` alone means no default key; `` `-` `` is
 the minus key. `ctrl+i` is bound only while the kitty keyboard protocol is active. Press `?` to
 see every key.
+
+In the vim keymap the editing is vim's own: the normal, insert and visual modes with their
+motions, operators and text objects (`hjkl`, `w`, `b`, `dd`, `yy`, `p`, `v`, `i` and so on) are not
+mend actions, so they are not rows of the tables below. `:` opens the command line: `w`, `wa`,
+`q`, `qa`, `q!`, `qa!`, `wq`, `x`, `wqa`, `xa`, `e`, `help`, and a line number to go to.
 
 #### Review
 
@@ -163,16 +184,19 @@ motions and operators (below), so most rows have no vim key.
 | `sidebar-last` | `end`, `shift+g` | `end`, `shift+g` | select last file |
 | `open-file` | `enter` | `enter` | open file |
 | `close-sidebar` | `esc` | `esc` | close floating sidebar |
+
+#### History
+
+The commit list moves, and the message panel scrolls, with the sidebar's keys. `toggle-details`
+acts while the commit list or the message panel has focus.
+
+| Action | Meld | Vim | What it does |
+|---|---|---|---|
 | `toggle-history` | `ctrl+n` | `g l` | show history or review |
 | `next-commit` | `ctrl+shift+down` | `] l` | next commit |
 | `previous-commit` | `ctrl+shift+up` | `[ l` | previous commit |
 | `toggle-navigator` | `ctrl+shift+b` | `_` | show or hide the navigator |
 | `toggle-details` | `i` | `i` | show or hide the details |
-
-In the vim keymap the editing is vim's own: the normal, insert and visual modes with their
-motions, operators and text objects (`hjkl`, `w`, `b`, `dd`, `yy`, `p`, `v`, `i` and so on) are not
-mend actions, so they are not rows above. `:` opens the command line: `w`, `wa`, `q`, `qa`,
-`q!`, `qa!`, `wq`, `x`, `wqa`, `xa`, `e`, `help`, and a line number to go to.
 
 ### Using mend as git difftool
 
@@ -207,6 +231,7 @@ file and line. Command-line flags such as `--keymap` override the file for one r
 | `indent_width` | `2` |
 | `tab_width` | `4` |
 | `mouse` | `true` |
+| `navigator_height` | `33`, the history navigator's percentage of the rows, 20 to 80 |
 | `[keys.meld]`, `[keys.vim.<mode>]` | empty |
 
 Key bindings are overridden in `[keys.meld]` and in `[keys.vim.normal]`, `[keys.vim.insert]` and
