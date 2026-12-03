@@ -89,6 +89,8 @@ pub struct Screen {
     rows: u16,
     /// Row by row.
     cells: Vec<Cell>,
+    /// The underline colour of each cell (SGR 58), row by row; empty when none was read.
+    underline_colors: Vec<Option<Color>>,
     cursor: Cursor,
     modes: Modes,
 }
@@ -108,9 +110,16 @@ impl Screen {
             columns,
             rows,
             cells,
+            underline_colors: Vec::new(),
             cursor,
             modes,
         }
+    }
+    /// The same screen with the underline colour of each cell, row by row. Kept apart from
+    /// [`Cell`] so that cells and snapshots stay as they were.
+    pub(crate) fn with_underline_colors(mut self, colors: Vec<Option<Color>>) -> Screen {
+        self.underline_colors = colors;
+        self
     }
     /// Columns and rows.
     pub fn size(&self) -> (u16, u16) {
@@ -125,9 +134,15 @@ impl Screen {
         self.cells.get(at).copied()
     }
     /// The colour of the underline of the cell at `col`, `row` (SGR 58); `None` when the cell
-    /// has no underline colour of its own, or lies outside the screen.
-    pub fn underline_color(&self, _col: u16, _row: u16) -> Option<Color> {
-        todo!("S078")
+    /// has no underline colour of its own, or lies outside the screen. Only a screen read from
+    /// the terminal ([`Mend::screen`](crate::Mend::screen)) knows underline colours: one built
+    /// with [`Screen::new`] or parsed from a snapshot answers `None` for every cell.
+    pub fn underline_color(&self, col: u16, row: u16) -> Option<Color> {
+        if col >= self.columns || row >= self.rows {
+            return None;
+        }
+        let at = usize::from(row) * usize::from(self.columns) + usize::from(col);
+        self.underline_colors.get(at).copied().flatten()
     }
     /// Every cell, row by row.
     pub fn cells(&self) -> &[Cell] {

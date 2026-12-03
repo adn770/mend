@@ -15,10 +15,13 @@ pub(crate) fn snapshot<T>(term: &Emulator<T>) -> Screen {
     let columns = grid.columns();
     let rows = grid.screen_lines();
     let mut cells = Vec::with_capacity(columns * rows);
+    let mut underline_colors = Vec::with_capacity(columns * rows);
     for row in 0..rows {
         let line = &grid[Line(row as i32)];
         for col in 0..columns {
-            cells.push(cell_of(&line[Column(col)]));
+            let cell = &line[Column(col)];
+            cells.push(cell_of(cell));
+            underline_colors.push(cell.underline_color().map(color_of));
         }
     }
     let point = grid.cursor.point;
@@ -31,6 +34,7 @@ pub(crate) fn snapshot<T>(term: &Emulator<T>) -> Screen {
         visible: mode.contains(TermMode::SHOW_CURSOR) && style.shape != ansi::CursorShape::Hidden,
     };
     Screen::new(columns as u16, rows as u16, cells, cursor, modes_of(mode))
+        .with_underline_colors(underline_colors)
 }
 
 fn cell_of(cell: &EmulatorCell) -> Cell {
