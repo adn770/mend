@@ -75,13 +75,18 @@ class Fixture:
         self._env = env
 
     def git(
-        self, *args: str, check: bool = True, extra_env: dict[str, str] | None = None
+        self,
+        *args: str,
+        check: bool = True,
+        extra_env: dict[str, str] | None = None,
+        stdin: bytes | None = None,
     ) -> subprocess.CompletedProcess:
-        """Run git in the target with the isolated environment, plus `extra_env`."""
+        """Run git in the target with the isolated environment, plus `extra_env` and `stdin`."""
         return subprocess.run(
             ["git", *args],
             cwd=self.target,
             env=self._env | (extra_env or {}),
+            input=stdin,
             capture_output=True,
             check=check,
         )
@@ -107,17 +112,40 @@ class Fixture:
         """Delete a working-tree file without telling git."""
         (self.target / path).unlink()
 
-    def commit(self, message: str, date: str) -> None:
-        """Stage everything and commit it with the fixed identity at `date`."""
+    def commit(
+        self, message: str, date: str, author: str | None = None, author_date: str | None = None
+    ) -> None:
+        """Stage everything and commit it with the fixed identity at `date`.
+
+        `author` (`Name <email>`) replaces the fixed identity as the commit's author, which then
+        differs from its committer. `author_date` applies independently of `author`: when given,
+        it is the author date and `date` stays the committer date; otherwise both are `date`.
+        """
         self.git("add", "-A")
         self.git(
             "commit",
             "-q",
             "--no-verify",
+            *([f"--author={author}"] if author else []),
             "-m",
             message,
+            extra_env={"GIT_AUTHOR_DATE": author_date or date, "GIT_COMMITTER_DATE": date},
+        )
+
+    def merge_no_ff(self, branch: str, date: str) -> None:
+        """Merge `branch` into the current branch with a merge commit (`--no-ff`) at `date`."""
+        self.git(
+            "merge",
+            "-q",
+            "--no-ff",
+            "--no-edit",
+            branch,
             extra_env={"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date},
         )
+
+    def tag_annotated(self, name: str, message: str, date: str) -> None:
+        """Tag `HEAD` with the annotated tag `name`, tagged by the fixed identity at `date`."""
+        self.git("tag", "-a", name, "-m", message, extra_env={"GIT_COMMITTER_DATE": date})
 
     def merge_stopping_on_conflict(self, branch: str) -> None:
         """Merge `branch` into the current branch; the merge must stop on a conflict."""
