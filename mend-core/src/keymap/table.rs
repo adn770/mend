@@ -80,13 +80,16 @@ pub enum Topic {
 
 impl Topic {
     /// Every topic, in the order of the overlay (D070).
-    pub const ALL: [Topic; 14] = [
+    pub const ALL: [Topic; 15] = [
         Topic::Changes,
         Topic::Conflicts,
         Topic::Files,
         Topic::Find,
         Topic::Undo,
         Topic::View,
+        // With the review topics it belongs to, before the editing ones that history mode's
+        // read-only panes do not use.
+        Topic::History,
         Topic::Cursor,
         Topic::Selection,
         Topic::Editing,
@@ -132,6 +135,11 @@ enum Kind {
     SidebarReview,
     /// Moving in and leaving the sidebar (D055).
     Sidebar,
+    /// An action of history mode that works in every region, as a global one does (D076).
+    History,
+    /// An action of history mode acting only with the commit list or the message panel focused
+    /// (D076).
+    Navigator,
     /// An editing action of the editor (D054, D055).
     Editing,
 }
@@ -209,11 +217,11 @@ actions! {
     Unindent => "unindent", "un-indent", Editing, Editing;
     ClearSelection => "clear-selection", "clear selection", Editing, Selection;
     DeleteLine => "delete-line", "delete line", Editing, Editing;
-    ToggleHistory => "toggle-history", "show history or review", Global, History;
-    NextCommit => "next-commit", "next commit", Global, History;
-    PreviousCommit => "previous-commit", "previous commit", Global, History;
-    ToggleNavigator => "toggle-navigator", "show or hide the navigator", Global, History;
-    ToggleDetails => "toggle-details", "show or hide the details", Global, History;
+    ToggleHistory => "toggle-history", "show history or review", History, History;
+    NextCommit => "next-commit", "next commit", History, History;
+    PreviousCommit => "previous-commit", "previous commit", History, History;
+    ToggleNavigator => "toggle-navigator", "show or hide the navigator", History, History;
+    ToggleDetails => "toggle-details", "show or hide the details", Navigator, History;
 }
 
 /// An action name that is not in the table.
@@ -269,8 +277,14 @@ impl Action {
     pub fn applies_in_sidebar(self) -> bool {
         matches!(
             self.row().2,
-            Kind::Global | Kind::SidebarReview | Kind::Sidebar
+            Kind::Global | Kind::SidebarReview | Kind::Sidebar | Kind::History | Kind::Navigator
         )
+    }
+
+    /// Whether the action acts only with the commit list or the message panel focused, not in
+    /// the sidebar its keys are bound in (D076).
+    pub(super) fn only_in_navigator(self) -> bool {
+        self.row().2 == Kind::Navigator
     }
 
     /// Whether this is an editing action, the only kind the vim insert and visual tables may
@@ -283,8 +297,8 @@ impl Action {
     fn home(self) -> Context {
         match self.row().2 {
             Kind::Conflict => Context::Conflicts,
-            Kind::SidebarReview | Kind::Sidebar => Context::Sidebar,
-            Kind::Pane | Kind::Global | Kind::Editing => Context::Comparison,
+            Kind::SidebarReview | Kind::Sidebar | Kind::Navigator => Context::Sidebar,
+            Kind::Pane | Kind::Global | Kind::History | Kind::Editing => Context::Comparison,
         }
     }
 
@@ -692,6 +706,10 @@ mod defaults {
         (Sidebar, "esc", CloseSidebar),
     ];
 
+    /// The keys of the commit navigator, the same in both keymaps: bound in the sidebar's context,
+    /// they act only with the commit list or the message panel focused (D076).
+    const NAVIGATOR: [(Context, &str, Action); 1] = [(Sidebar, "i", ToggleDetails)];
+
     /// The fixed answers of the quit prompt (`s`, `d`, `c`, `esc`) and the file-changed prompt
     /// (`o`, `r`, `c`, `esc`), and the find bar's keys, with the labels the overlay and the
     /// prompts show; `enter` answers no prompt (D017, D018, D055, D063).
@@ -738,6 +756,10 @@ mod defaults {
             (Comparison, "ctrl+shift+z", Redo),
             (Comparison, "ctrl+y", Redo),
             (Comparison, "ctrl+p", ShowKeys),
+            (Comparison, "ctrl+n", ToggleHistory),
+            (Comparison, "ctrl+shift+down", NextCommit),
+            (Comparison, "ctrl+shift+up", PreviousCommit),
+            (Comparison, "ctrl+shift+b", ToggleNavigator),
             // The editing keys of D054; alt+right moves by word where put-change does not
             // apply, in the right pane (D046).
             (Comparison, "up", MoveUp),
@@ -782,7 +804,11 @@ mod defaults {
             (Conflicts, "ctrl+u", TakeBoth),
             (Conflicts, "ctrl+t", CycleConflictSide),
         ];
-        Table::new(&[own, &SIDEBAR].concat(), &PROMPTS_AND_FIND_BAR, Vec::new())
+        Table::new(
+            &[own, &SIDEBAR, &NAVIGATOR].concat(),
+            &PROMPTS_AND_FIND_BAR,
+            Vec::new(),
+        )
     }
 
     /// The vim keymap's normal mode and command line (D036, D041, D042, D044, D050, D055).
@@ -805,6 +831,10 @@ mod defaults {
             (Comparison, "u", Undo),
             (Comparison, "ctrl+r", Redo),
             (Comparison, "?", ShowKeys),
+            (Comparison, "g l", ToggleHistory),
+            (Comparison, "] l", NextCommit),
+            (Comparison, "[ l", PreviousCommit),
+            (Comparison, "_", ToggleNavigator),
             (Conflicts, "] n", NextConflict),
             (Conflicts, "[ n", PreviousConflict),
             (Conflicts, "g b", TakeBoth),
@@ -831,6 +861,10 @@ mod defaults {
             actions: actions.to_vec(),
         })
         .collect();
-        Table::new(&[own, &SIDEBAR].concat(), &PROMPTS_AND_FIND_BAR, commands)
+        Table::new(
+            &[own, &SIDEBAR, &NAVIGATOR].concat(),
+            &PROMPTS_AND_FIND_BAR,
+            commands,
+        )
     }
 }

@@ -6,6 +6,8 @@ use std::ffi::OsStr;
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -80,7 +82,7 @@ impl GitRunner {
 
     /// Starts `git --no-optional-locks --no-pager <args>` as [`GitRunner::run`] does, with its
     /// standard output read as it comes instead of all at once (D076).
-    pub(super) fn stream<I, S>(&self, args: I) -> Result<GitStream, GitError>
+    pub(super) fn stream<I, S>(&self, args: I, stop: Arc<AtomicBool>) -> Result<GitStream, GitError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
@@ -100,6 +102,7 @@ impl GitRunner {
             chunks,
             stderr,
             timeout: self.timeout,
+            stop,
         })
     }
 
@@ -167,18 +170,33 @@ pub(super) struct GitStream {
     chunks: Receiver<io::Result<Vec<u8>>>,
     stderr: Pipe,
     timeout: Duration,
+    /// Set from another thread to end the read under way (D076).
+    stop: Arc<AtomicBool>,
 }
+
+/// How often a read waiting for git's output checks whether it was stopped.
+const STOP_POLL: Duration = Duration::from_millis(20);
 
 impl GitStream {
     /// The next chunk of git's standard output, or `None` at its end. Fails as a timed-out
     /// command (D034) when git sends nothing for the runner's timeout; only the time spent in
-    /// this call counts.
+    /// this call counts. Fails as stopped once the stream's stop is set.
     pub(super) fn read(&mut self) -> Result<Option<Vec<u8>>, GitError> {
-        match self.chunks.recv_timeout(self.timeout) {
-            Ok(Ok(chunk)) => Ok(Some(chunk)),
-            Ok(Err(err)) => Err(GitError::Io(err)),
-            Err(RecvTimeoutError::Timeout) => Err(GitError::TimedOut),
-            Err(RecvTimeoutError::Disconnected) => Ok(None),
+        let deadline = Instant::now() + self.timeout;
+        loop {
+            if self.stop.load(Ordering::SeqCst) {
+                return Err(GitError::Stopped);
+            }
+            let wait = STOP_POLL.min(deadline.saturating_duration_since(Instant::now()));
+            match self.chunks.recv_timeout(wait) {
+                Ok(Ok(chunk)) => return Ok(Some(chunk)),
+                Ok(Err(err)) => return Err(GitError::Io(err)),
+                Err(RecvTimeoutError::Disconnected) => return Ok(None),
+                Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
+                    return Err(GitError::TimedOut);
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+            }
         }
     }
 

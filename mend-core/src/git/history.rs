@@ -2,6 +2,8 @@
 
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::base::empty_tree;
@@ -75,16 +77,19 @@ pub struct CommitWalk {
     paths: Vec<PathBuf>,
     /// Where the reading stands.
     state: WalkState,
+    /// Set by a [`WalkStopper`] to end the walk from another thread.
+    stop: Arc<AtomicBool>,
 }
 
-/// Ends a walk from another thread, such as the one reading it (D076).
+/// Ends a walk from another thread, such as the one reading it: a page being read fails at once
+/// with [`GitError::Stopped`], ending git, and so does every page after (D076).
 #[derive(Debug, Clone)]
-pub struct WalkStopper;
+pub struct WalkStopper(Arc<AtomicBool>);
 
 impl WalkStopper {
     /// Stops the walk.
     pub fn stop(&self) {
-        todo!("S086")
+        self.0.store(true, Ordering::SeqCst);
     }
 }
 
@@ -114,21 +119,29 @@ impl CommitWalk {
             range: range.map(str::to_string),
             paths: paths.to_vec(),
             state: WalkState::Unstarted,
+            stop: Arc::default(),
         }
     }
 
     /// The stopper of this walk, to end it from another thread.
     pub fn stopper(&self) -> WalkStopper {
-        todo!("S086")
+        WalkStopper(Arc::clone(&self.stop))
     }
 
     /// Reads the next page; the first call starts git and reads the first one. A page fails as
     /// a timed-out git command when git sends nothing for the runner's timeout while the page is
     /// read (D034, D076). After the last page, or a page that failed, git has ended and every
-    /// further page is empty.
+    /// further page is empty; once the walk is stopped, every page fails as stopped.
     pub fn next_page(&mut self, runner: &GitRunner) -> Result<CommitPage, GitError> {
-        let mut reader = match std::mem::replace(&mut self.state, WalkState::Ended) {
-            WalkState::Unstarted => Box::new(LogReader::new(runner.stream(self.log_args())?)),
+        let state = std::mem::replace(&mut self.state, WalkState::Ended);
+        if self.stop.load(Ordering::SeqCst) {
+            // Dropping the state ends git.
+            return Err(GitError::Stopped);
+        }
+        let mut reader = match state {
+            WalkState::Unstarted => Box::new(LogReader::new(
+                runner.stream(self.log_args(), Arc::clone(&self.stop))?,
+            )),
             WalkState::Reading(reader) => reader,
             WalkState::Ended => return Ok(CommitPage::empty()),
         };

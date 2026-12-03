@@ -55,7 +55,7 @@ use conflict::ConflictView;
 use edit::Editing;
 use file::FileView;
 use history::History;
-pub use history::HistoryRun;
+pub use history::{HistoryRun, commit_review};
 use no_index::NoIndex;
 pub use no_index::NoIndexRun;
 use recovery::Recovery;
@@ -507,6 +507,7 @@ impl App {
         self.rediff_due();
         self.publish_recovery();
         self.recovery_timer();
+        self.poll_history();
     }
 
     /// Keeps the buffers of the row `key`, whose content `loaded` has arrived, recorded as the
@@ -581,7 +582,7 @@ impl App {
     /// The shape the terminal cursor should have: a bar while the focused pane is in the vim
     /// keymap's insert mode, the user's own shape otherwise (S047 AC17, D063).
     pub fn cursor_shape(&self) -> CursorShape {
-        if self.focus != Focus::Sidebar && self.vim_mode() == Some(VimMode::Insert) {
+        if self.pane_focused() && self.vim_mode() == Some(VimMode::Insert) {
             CursorShape::Bar
         } else {
             CursorShape::User
@@ -769,7 +770,7 @@ impl App {
     fn opens_command_line(&self, event: KeyEvent, situation: Situation) -> bool {
         self.keymap == KeymapName::Vim
             && event == KeyEvent::new(KeyCode::Char(':'), Modifiers::default())
-            && (situation.focus == Focus::Sidebar || situation.mode == VimMode::Normal)
+            && (!self.pane_focused() || situation.mode == VimMode::Normal)
             && self.matcher.state() == Default::default()
     }
 
@@ -842,8 +843,16 @@ impl App {
         })
     }
 
+    /// Whether a pane has the focus, rather than the sidebar or a panel of the navigator.
+    fn pane_focused(&self) -> bool {
+        matches!(self.focus, Focus::LeftPane | Focus::RightPane)
+    }
+
     /// Runs one of mend's actions; those of later stories do nothing yet.
     fn run(&mut self, action: Action) {
+        if self.run_history(action) {
+            return;
+        }
         match action {
             Action::FocusNext => self.cycle_focus(1),
             Action::FocusPrevious => self.cycle_focus(-1),
@@ -904,11 +913,15 @@ impl App {
         }
     }
 
-    /// The regions in screen order, the sidebar only while it is shown (D046).
+    /// The regions in screen order, the sidebar only while it is shown and the navigator's panels
+    /// only in history mode while it is shown (D046, D076).
     fn regions(&self) -> Vec<Focus> {
-        let mut regions = Vec::with_capacity(3);
+        let mut regions = Vec::with_capacity(5);
         if self.sidebar.placement() != Placement::Hidden {
             regions.push(Focus::Sidebar);
+        }
+        if self.navigator_rows() > 0 {
+            regions.extend([Focus::CommitList, Focus::MessagePanel]);
         }
         regions.extend([Focus::LeftPane, Focus::RightPane]);
         regions
@@ -954,9 +967,12 @@ impl App {
         self.keep_focus_visible();
     }
 
-    /// A hidden sidebar cannot keep the focus: it goes to the right pane (D063).
+    /// A hidden sidebar or navigator cannot keep the focus: it goes to the right pane (D063,
+    /// D076).
     fn keep_focus_visible(&mut self) {
-        if self.focus == Focus::Sidebar && self.sidebar.placement() == Placement::Hidden {
+        let sidebar_hidden =
+            self.focus == Focus::Sidebar && self.sidebar.placement() == Placement::Hidden;
+        if sidebar_hidden || self.focus_in_hidden_navigator() {
             self.set_focus(Focus::RightPane);
         }
     }

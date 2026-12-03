@@ -10,7 +10,7 @@ use mend_core::git::Commit;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::widgets::{Clear, Widget};
+use ratatui::widgets::{Block, Clear, Widget};
 
 use super::colors::Styles;
 use super::sidebar::selected_row_style;
@@ -238,75 +238,173 @@ pub struct Navigator<'a> {
     pub styles: &'a Styles,
 }
 
+/// How the navigator is drawn beyond its commits: where its list and its message are scrolled to,
+/// whether the details are shown and which panel has the focus (S086; D076).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NavigatorView {
+    /// The first commit the list shows.
+    pub list_top: usize,
+    /// The first row of the message shown.
+    pub message_scroll: usize,
+    /// The details subpanel is shown.
+    pub details: bool,
+    /// The commit list has the focus.
+    pub list_focused: bool,
+    /// The message panel has the focus.
+    pub message_focused: bool,
+}
+
+/// The areas of the commit list and of the message panel in a navigator drawn in `area`, borders
+/// included (D076).
+pub fn panels(area: Rect) -> (Rect, Rect) {
+    let (list_width, message_width) = split_width(area.width);
+    let list = Rect {
+        width: list_width,
+        ..area
+    };
+    let message = Rect {
+        x: area.x + list_width,
+        width: message_width,
+        ..area
+    };
+    (list, message)
+}
+
+/// The rows of the message panel's inside, `width` columns wide and `height` rows high, for
+/// `commit`: its message's rows and, when `details`, the details' rows below them (D076).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessagePanel {
+    /// The message, wrapped.
+    pub message: Vec<String>,
+    /// The details, wrapped; empty while they are hidden.
+    pub details: Vec<String>,
+    /// How many rows the message has on screen: the rows the details leave.
+    pub message_rows: usize,
+}
+
+impl MessagePanel {
+    /// The panel of `commit` inside `width` by `height` cells, dates shown in `zone`; the details,
+    /// when shown, win the rows when both do not fit.
+    pub fn of(
+        commit: &Commit,
+        zone: &TimeZone,
+        (width, height): (u16, u16),
+        tab_width: u8,
+        details: bool,
+    ) -> MessagePanel {
+        let height = usize::from(height);
+        let details: Vec<String> = if details {
+            details_lines(commit, zone)
+                .iter()
+                .flat_map(|line| message_rows(line, width, tab_width))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let message = message_rows(commit.message.trim_end_matches('\n'), width, tab_width);
+        let message_rows = height - details.len().min(height);
+        MessagePanel {
+            message,
+            details,
+            message_rows,
+        }
+    }
+
+    /// The furthest the message scrolls: its last row on the last of its rows on screen.
+    pub fn max_scroll(&self) -> usize {
+        self.message.len().saturating_sub(self.message_rows)
+    }
+}
+
+/// The first commit a list `height` rows high shows, starting from `top`, so that `selected`
+/// stays in view when `follow`: the list moves only as far as it must. The list never scrolls
+/// past its last commit (D063, D076).
+pub fn list_top(top: usize, selected: usize, len: usize, height: usize, follow: bool) -> usize {
+    let mut top = top;
+    if follow {
+        if selected < top {
+            top = selected;
+        } else if height > 0 && selected >= top + height {
+            top = selected + 1 - height;
+        }
+    }
+    top.min(len.saturating_sub(height))
+}
+
 impl Widget for Navigator<'_> {
+    /// Draws the navigator with the selection on the list's last row at most, the message from its
+    /// top with the details, no focus.
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let area = area.intersection(buf.area);
-        Clear.render(area, buf);
-        let (list_width, message_width) = split_width(area.width);
-        let list = Rect {
-            width: list_width,
-            ..area
+        let (list, _) = panels(area.intersection(buf.area));
+        let height = usize::from(Block::bordered().inner(list).height);
+        let view = NavigatorView {
+            list_top: list_top(0, self.selected, self.commits.len(), height, true),
+            message_scroll: 0,
+            details: true,
+            list_focused: false,
+            message_focused: false,
         };
-        let message = Rect {
-            x: area.x + list_width,
-            width: message_width,
-            ..area
-        };
-        self.render_list(list, buf);
-        self.render_message(message, buf);
+        self.render_as(view, area, buf);
     }
 }
 
 impl Navigator<'_> {
-    /// The commit list: one subject per row, the selected row marked as the sidebar marks its
-    /// selected row without focus (D063, D076), and kept in view.
-    fn render_list(&self, area: Rect, buf: &mut Buffer) {
-        let block = super::bordered("", false, self.styles);
+    /// Draws the navigator in `area` as `view` gives it.
+    pub fn render_as(&self, view: NavigatorView, area: Rect, buf: &mut Buffer) {
+        let area = area.intersection(buf.area);
+        Clear.render(area, buf);
+        let (list, message) = panels(area);
+        self.render_list(&view, list, buf);
+        self.render_message(&view, message, buf);
+    }
+
+    /// The commit list: one subject per row from `view.list_top`, the selected row marked as the
+    /// sidebar marks its selected row (D063, D076).
+    fn render_list(&self, view: &NavigatorView, area: Rect, buf: &mut Buffer) {
+        let block = super::bordered("", view.list_focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
-        let height = usize::from(inner.height);
-        let first = (self.selected + 1).saturating_sub(height);
-        let shown = self.commits.iter().enumerate().skip(first);
+        let shown = self.commits.iter().enumerate().skip(view.list_top);
         for (y, (index, commit)) in (inner.y..inner.bottom()).zip(shown) {
             let row = Rect::new(inner.x, y, inner.width, 1);
             let text = subject_row(&commit.subject, inner.width, self.tab_width);
             buf.set_stringn(row.x, y, text, usize::from(row.width), Style::new());
             if index == self.selected {
-                // The list takes no focus yet (S086): marked as the unfocused sidebar.
-                buf.set_style(row, selected_row_style(false));
+                buf.set_style(row, selected_row_style(view.list_focused));
             }
         }
     }
 
-    /// The message panel: the selected commit's whole message from the top, its details at the
-    /// bottom; the details win the rows when both do not fit.
-    fn render_message(&self, area: Rect, buf: &mut Buffer) {
-        let block = super::bordered("", false, self.styles);
+    /// The message panel: the selected commit's message from `view.message_scroll`, its details,
+    /// when shown, at the bottom.
+    fn render_message(&self, view: &NavigatorView, area: Rect, buf: &mut Buffer) {
+        let block = super::bordered("", view.message_focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
         let Some(commit) = self.commits.get(self.selected) else {
             return;
         };
-        let height = usize::from(inner.height);
-        let details: Vec<String> = details_lines(commit, self.zone)
-            .iter()
-            .flat_map(|line| message_rows(line, inner.width, self.tab_width))
-            .collect();
-        let message = message_rows(
-            commit.message.trim_end_matches('\n'),
-            inner.width,
+        let panel = MessagePanel::of(
+            commit,
+            self.zone,
+            (inner.width, inner.height),
             self.tab_width,
+            view.details,
         );
-        let details_shown = details.len().min(height);
-        let message_shown = height - details_shown;
-        let rows = message.iter().take(message_shown).enumerate().chain(
-            details
-                .iter()
-                .take(details_shown)
-                .enumerate()
-                .map(|(i, row)| (height - details_shown + i, row)),
-        );
-        for (offset, text) in rows {
+        let scroll = view.message_scroll.min(panel.max_scroll());
+        let message = panel
+            .message
+            .iter()
+            .skip(scroll)
+            .take(panel.message_rows)
+            .enumerate();
+        let details = panel
+            .details
+            .iter()
+            .take(usize::from(inner.height))
+            .enumerate()
+            .map(|(i, row)| (panel.message_rows + i, row));
+        for (offset, text) in message.chain(details) {
             let Ok(offset) = u16::try_from(offset) else {
                 continue;
             };

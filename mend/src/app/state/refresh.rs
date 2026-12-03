@@ -16,6 +16,10 @@ impl App {
     /// up a moved left side, retries files whose reading timed out and checks the shown file as
     /// when it is shown (D018, D034, D058, D063). Files with unsaved edits keep them.
     pub(super) fn refresh(&mut self) {
+        // History mode reads its walk again instead (D076).
+        if self.refresh_walk() {
+            return;
+        }
         let Refreshed {
             listing: relisted,
             base_moved,

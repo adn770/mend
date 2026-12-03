@@ -11,6 +11,7 @@ use mend_core::keymap::{Focus, Interrupt};
 use ratatui::layout::{Position, Rect};
 
 use super::App;
+use crate::ui::navigator::panels;
 use crate::ui::pane::{number_area, text_area};
 use crate::ui::screen::Placement;
 use crate::ui::sidebar;
@@ -26,6 +27,10 @@ enum Spot {
     Sidebar(Rect),
     /// A pane, border included, drawn in this area.
     Pane(Side, Rect),
+    /// The navigator's commit list, border included, drawn in this area (D076).
+    CommitList(Rect),
+    /// The navigator's message panel (D076).
+    MessagePanel,
     /// The gutter or the status line.
     Elsewhere,
 }
@@ -83,6 +88,14 @@ impl App {
         if let Some(area) = layout.sidebar.filter(|area| area.contains(at)) {
             return Spot::Sidebar(area);
         }
+        if let Some(navigator) = layout.navigator.filter(|area| area.contains(at)) {
+            let (list, _) = panels(navigator);
+            return if list.contains(at) {
+                Spot::CommitList(list)
+            } else {
+                Spot::MessagePanel
+            };
+        }
         if layout.left.contains(at) {
             Spot::Pane(Side::Left, layout.left)
         } else if layout.right.contains(at) {
@@ -92,13 +105,15 @@ impl App {
         }
     }
 
-    /// A left click: it focuses the region it lands in; a click on the gutter or the status line
-    /// does nothing (D037, D063).
+    /// A left click: it focuses the region it lands in, and on a commit's row selects it; a click
+    /// on the gutter or the status line does nothing (D037, D063, D076).
     fn click(&mut self, column: u16, row: u16) {
         self.drag = None;
         match self.spot(column, row) {
             Spot::Sidebar(area) => self.click_sidebar(area, column, row),
             Spot::Pane(side, area) => self.click_pane(side, area, column, row),
+            Spot::CommitList(area) => self.click_commit_list(area, row),
+            Spot::MessagePanel => self.set_focus(Focus::MessagePanel),
             Spot::Elsewhere => {}
         }
     }
@@ -174,11 +189,14 @@ impl App {
     }
 
     /// A wheel step of `delta` lines over `column`, `row`: it scrolls the pane under the pointer,
-    /// with the other one following, or the sidebar's list (D037, D061, D063).
+    /// with the other one following, the sidebar's list, or the commit list or the message under
+    /// it (D037, D061, D063, D076).
     fn wheel(&mut self, column: u16, row: u16, delta: isize) {
         match self.spot(column, row) {
             Spot::Sidebar(area) => self.wheel_sidebar(area, delta),
             Spot::Pane(side, _) => self.wheel_pane(side, delta),
+            Spot::CommitList(area) => self.wheel_commit_list(area, delta),
+            Spot::MessagePanel => self.wheel_message(delta),
             Spot::Elsewhere => {}
         }
     }

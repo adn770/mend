@@ -36,7 +36,9 @@ use app::startup::{
     env_from, look, no_index_review_state, no_index_store, relist_fn, review_entries, side_request,
     temp_folder,
 };
-use app::state::{App, HistoryRun, Look, NoIndexRun, RecoveryCopies, Setup, SideNames};
+use app::state::{
+    App, HistoryRun, Look, NoIndexRun, RecoveryCopies, Setup, SideNames, commit_review,
+};
 use app::terminal::CrosstermTerminal;
 use cli::{Exit, LeftSide, Mode, Parsed, ReviewState, StartUp, check_startup};
 use ui::colors::{Env, check_themes};
@@ -93,6 +95,15 @@ struct HistorySession {
     model: ReviewModel,
     loader: GitLoader,
     run: HistoryRun,
+    /// The walk the first page came from, which reads on as the selection goes (D076).
+    walk: CommitWalk,
+    /// The runner the walk and a commit's files are read with, in the current directory.
+    runner: GitRunner,
+    /// The runner of the repository's root, which reads the sides of a commit's files.
+    root: GitRunner,
+    /// The range and the paths of the walk, which `refresh` walks again with.
+    range: Option<String>,
+    paths: Vec<PathBuf>,
 }
 
 /// A `--no-index` review of two files or two directories, read without git (D048).
@@ -211,11 +222,8 @@ fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySess
     };
     check_terminal(cli::ReviewState::Files)?;
     let files = list_commit_files(&runner, first, paths).map_err(|e| runtime(&e))?;
-    let entries: Vec<_> = files.files.iter().map(|file| file.file.clone()).collect();
-    let mut model = ReviewModel::new();
-    model.refresh(&entries, &[], &[], &[]);
-    let loader =
-        GitLoader::for_commit(files.files, GitRunner::new(&root)).map_err(|e| runtime(&e))?;
+    let root = GitRunner::new(&root);
+    let (model, loader) = commit_review(files.files, root.clone()).map_err(|e| runtime(&e))?;
     Ok(HistorySession {
         model,
         loader,
@@ -223,6 +231,11 @@ fn prepare_history(range: Option<&str>, paths: &[PathBuf]) -> Result<HistorySess
             commits: page.commits,
             more: page.more,
         },
+        walk,
+        runner,
+        root,
+        range: range.map(str::to_string),
+        paths: paths.to_vec(),
     })
 }
 
@@ -372,7 +385,16 @@ fn application(
             return no_index_application(config, *session, size, look, copies);
         }
         Review::History(session) => {
-            let HistorySession { model, loader, run } = *session;
+            let HistorySession {
+                model,
+                loader,
+                run,
+                walk,
+                runner,
+                root,
+                range,
+                paths,
+            } = *session;
             let mut app = App::new(Setup {
                 config: config.clone(),
                 model,
@@ -381,6 +403,7 @@ fn application(
                 look,
             });
             app.set_history(run);
+            app.set_walk(walk, runner, root, range, paths);
             return app;
         }
     };

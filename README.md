@@ -163,6 +163,11 @@ motions and operators (below), so most rows have no vim key.
 | `sidebar-last` | `end`, `shift+g` | `end`, `shift+g` | select last file |
 | `open-file` | `enter` | `enter` | open file |
 | `close-sidebar` | `esc` | `esc` | close floating sidebar |
+| `toggle-history` | `ctrl+n` | `g l` | show history or review |
+| `next-commit` | `ctrl+shift+down` | `] l` | next commit |
+| `previous-commit` | `ctrl+shift+up` | `[ l` | previous commit |
+| `toggle-navigator` | `ctrl+shift+b` | `_` | show or hide the navigator |
+| `toggle-details` | `i` | `i` | show or hide the details |
 
 In the vim keymap the editing is vim's own: the normal, insert and visual modes with their
 motions, operators and text objects (`hjkl`, `w`, `b`, `dd`, `yy`, `p`, `v`, `i` and so on) are not

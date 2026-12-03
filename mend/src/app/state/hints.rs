@@ -32,6 +32,12 @@ pub(super) const SIDEBAR: [(Context, Action, &str); 2] = [
     (Context::Sidebar, Action::OpenFile, "open"),
     (Context::Sidebar, Action::FilterFiles, "filter"),
 ];
+/// The context hints of the commit list: `enter` shows the diff, and the next commit, which moves
+/// through the history from any region (D076).
+pub(super) const COMMIT_LIST: [(Context, Action, &str); 2] = [
+    (Context::Sidebar, Action::OpenFile, "diff"),
+    (Context::Comparison, Action::NextCommit, "next commit"),
+];
 /// The sidebar's hint on a deleted file's row (D050).
 pub(super) const RESTORE: (Context, Action, &str) =
     (Context::Sidebar, Action::RestoreFile, "restore");

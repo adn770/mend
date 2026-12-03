@@ -39,6 +39,8 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
     let area = buf.area;
     Clear.render(area, buf);
     app.cursor = None;
+    // The navigator's scroll positions are settled for the screen before anything reads them.
+    let navigator_view = app.navigator_view();
     let bar = app.bar();
     let position = app.position();
     let context_hints = app.context_hints();
@@ -56,7 +58,9 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
     }
 
     let navigator_rows = app.navigator_rows();
-    if let (Some(history), Some(navigator)) = (&app.history, app.layout().navigator) {
+    if let Some((navigator, view)) = navigator_view
+        && let Some(history) = &app.history
+    {
         Navigator {
             commits: &history.commits,
             selected: history.selected,
@@ -64,7 +68,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             tab_width: u8::try_from(app.tab_width).unwrap_or(u8::MAX),
             styles: &app.styles,
         }
-        .render(navigator, buf);
+        .render_as(view, navigator, buf);
     }
     let unsaved = app.unsaved_paths();
     let placement = app.sidebar.placement();
@@ -97,6 +101,10 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             gutter_width: app.gutter_width,
             navigator_rows,
             empty: app.model.rows().is_empty(),
+            no_commits: app
+                .history
+                .as_ref()
+                .is_some_and(|history| history.commits.is_empty()),
             status,
         };
         instead.render(placeholder, area, buf);
@@ -226,6 +234,8 @@ struct Instead<'a> {
     /// The list has no file, as a commit that changes none: the comparison area says `no
     /// changes` (D051).
     empty: bool,
+    /// History mode's walk holds no commit: the comparison area says `no commits` (D076).
+    no_commits: bool,
     status: StatusLine<'a>,
 }
 
@@ -238,6 +248,7 @@ impl Instead<'_> {
             ..layout.left
         };
         match placeholder {
+            None if self.no_commits => NoticeView(Notice::NoCommits).render(comparison, buf),
             None if self.empty => NoticeView(Notice::NoChanges).render(comparison, buf),
             None => NoticeView(Notice::Loading).render(comparison, buf),
             Some(Placeholder::Notice(notice)) => NoticeView(*notice).render(comparison, buf),
@@ -285,7 +296,7 @@ fn titles(
 }
 
 /// The titles of the left and right panes of the file `entry`, whose path is `path`, in the
-/// selected commit of `history`: the first parent's short id and the old path of a rename on the
+/// commit `history` shows: the first parent's short id and the old path of a rename on the
 /// left, as a review's left title names it (D020), `empty` for a root commit, the commit's short
 /// id on the right (D076).
 fn commit_titles(
@@ -293,7 +304,7 @@ fn commit_titles(
     entry: Option<&ReviewEntry>,
     path: &str,
 ) -> Option<(String, String)> {
-    let commit = history.commit()?;
+    let commit = history.showing.as_ref()?;
     let renamed = entry.filter(|e| matches!(e.status, EntryStatus::Renamed | EntryStatus::Copied));
     let old_path = renamed
         .and_then(|e| e.old_path.as_ref())
@@ -366,12 +377,16 @@ impl App {
         }
     }
 
-    /// The hints of the focused region (D050, D063): the sidebar's open and filter, with restore on
-    /// a deleted file's row and discard on a recovered one; a conflict file's side and both; else
-    /// next with take in the right pane, put in the left one.
+    /// The hints of the focused region (D050, D063, D076): the sidebar's open and filter, with
+    /// restore on a deleted file's row and discard on a recovered one; the commit list's diff and
+    /// next commit; a conflict file's side and both; else next with take in the right pane, put in
+    /// the left one.
     fn context_hints(&self) -> String {
         let mut wanted = Vec::new();
         match self.focus {
+            Focus::CommitList => wanted.extend(hints::COMMIT_LIST),
+            // The story gives the message panel no hints of its own.
+            Focus::MessagePanel => {}
             Focus::Sidebar => {
                 wanted.extend(hints::SIDEBAR);
                 match self.model.selected().map(|entry| entry.status) {
@@ -385,7 +400,6 @@ impl App {
             }
             Focus::RightPane => wanted.extend(hints::RIGHT_PANE),
             Focus::LeftPane => wanted.extend(hints::LEFT_PANE),
-            Focus::CommitList | Focus::MessagePanel => {}
         }
         hints::context_hints(&self.hint_listing, &wanted, self.notation)
     }
@@ -414,11 +428,15 @@ impl App {
             ),
         };
         Position {
-            commit: self.history.as_ref().map(|history| CommitCount {
-                current: history.selected + 1,
-                loaded: history.commits.len(),
-                more: history.more,
-            }),
+            commit: self
+                .history
+                .as_ref()
+                .filter(|history| !history.commits.is_empty())
+                .map(|history| CommitCount {
+                    current: history.selected + 1,
+                    loaded: history.commits.len(),
+                    more: history.more,
+                }),
             file,
             files: rows.len(),
             counted,

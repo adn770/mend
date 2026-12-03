@@ -50,6 +50,8 @@ pub enum Notice {
     GitTimedOut,
     /// `no changes`.
     NoChanges,
+    /// `no commits`: history mode's walk holds none (D076).
+    NoCommits,
     /// `terminal too small`.
     TerminalTooSmall,
 }
@@ -134,6 +136,7 @@ impl Notice {
             Self::Loading => "loading…",
             Self::GitTimedOut => "git timed out",
             Self::NoChanges => "no changes",
+            Self::NoCommits => "no commits",
             Self::TerminalTooSmall => "terminal too small",
         }
     }

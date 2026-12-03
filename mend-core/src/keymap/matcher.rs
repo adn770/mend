@@ -89,6 +89,9 @@ struct MendBinding {
     /// Whether it applies with the sidebar focused: it is bound in the sidebar context, or it is
     /// a global action that also works there (D063). A global action has both flags.
     in_sidebar: bool,
+    /// Whether, among the regions that take the sidebar's keys, it applies only in the commit
+    /// list and the message panel (D076).
+    only_in_navigator: bool,
 }
 
 /// A command of the editor: its keys, whether it waits for a character argument and whether it
@@ -165,6 +168,7 @@ impl Matcher {
                     kitty_only: binding.kitty_only,
                     in_pane,
                     in_sidebar: !in_pane || action.applies_in_sidebar(),
+                    only_in_navigator: action.only_in_navigator(),
                 });
             }
         }
@@ -206,7 +210,8 @@ impl Matcher {
     /// Feeds one key; returns what to do with it and with any keys held before it. An empty
     /// result means the key was held or ignored.
     pub fn key(&mut self, event: KeyEvent, situation: Situation) -> Vec<Output> {
-        let in_sidebar = situation.focus == Focus::Sidebar;
+        // The sidebar and the commit navigator's panels are no editor (D063, D076).
+        let in_sidebar = !matches!(situation.focus, Focus::LeftPane | Focus::RightPane);
         if self.vim && !in_sidebar && situation.mode != VimMode::Normal {
             // mend binds nothing in vim's insert and visual modes (D055, D061).
             return self.replay(event, 1);
@@ -241,7 +246,8 @@ impl Matcher {
             Match::Neither => {}
         }
         if in_sidebar {
-            // The sidebar is no editor: keys without a binding there are ignored (D063).
+            // The sidebar and the navigator are no editor: keys without a binding there are
+            // ignored (D063, D076).
             self.state = MatcherState::default();
             return Vec::new();
         }
@@ -313,10 +319,11 @@ impl Matcher {
         let applies = |b: &&MendBinding| {
             (self.kitty || !b.kitty_only)
                 && match focus {
-                    Focus::Sidebar => b.in_sidebar,
+                    Focus::Sidebar => b.in_sidebar && !b.only_in_navigator,
                     Focus::LeftPane => b.in_pane && b.scope != Some(PaneScope::Right),
                     Focus::RightPane => b.in_pane && b.scope != Some(PaneScope::Left),
-                    Focus::CommitList | Focus::MessagePanel => todo!("S086"),
+                    // The navigator's panels take the sidebar's keys (D076).
+                    Focus::CommitList | Focus::MessagePanel => b.in_sidebar,
                 }
         };
         best_match(self.mend.iter().filter(applies), keys, |b| {
