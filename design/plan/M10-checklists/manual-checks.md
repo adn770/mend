@@ -1,9 +1,9 @@
 # Manual checks: what is automated and what the owner checks
 
-The record of D074. Every item of the owner checklists of S061, S066, S067, S068, S073 and S074
-is listed once. An **automated** item names the end-to-end tests that cover it. A **manual** item
-is what the harness cannot see; the owner ticks it once, and again only when a later story
-changes what it checks.
+The record of D074. Every item of the owner checklists of S061, S066, S067, S068, S073 and S074 is
+listed once, with the history mode items of S085 to S089 (M11). An **automated** item names the
+end-to-end tests that cover it. A **manual** item is what the harness cannot see; the owner ticks it
+once, and again only when a later story changes what it checks.
 
 ## Manual: for the owner
 
@@ -28,6 +28,8 @@ changes what it checks.
 | S074 AC2 | `AGENTS.md` lists the pytest, fixture and gallery commands | [ ] |
 | S074 AC3 | the README's Development section: `python3`, `git`, making a fixture by hand | [ ] |
 | D074 | `mend-e2e/tmux/readme.conf` holds the same lines as the README's tmux block | [ ] |
+| S089 AC1 | Use shows `mend --log`, a range and paths, and a paragraph on history mode (commit list, message and details, read-only diffs against the first parent, `toggle-history`) | [ ] |
+| S089 AC3 | the README's history paragraph reads well and matches what the owner sees in `mend --log` | [ ] |
 
 ## Automated
 
@@ -59,6 +61,10 @@ Each test's name starts with the criterion and the checklist item it covers, for
 | S068 AC5 | items 1, 2: the `⌘` mapping sequences | `s081_ac6_command_arrows.rs` |
 | S068 AC5 | item 3: the `fn` keys and their overlay forms | `s081_ac7_fn_keys.rs` |
 | S073 AC7 | steps 2, 4, 5, 6: download once, files, index, old and new, no gallery, offline skip | `s073_*.rs`, and `scripts/tests/test_gallery_fonts.py` |
+| S085 AC1 to AC10 | `--log` start, navigator, details, files, status, layout, control text, first screen | `s085_*.rs` |
+| S086 AC1 to AC12 | focus, walking, commit keys, paging, hiding, review keys, mouse, overlay, refresh | `s086_*.rs` |
+| S087 AC1 to AC6 | `toggle-history` both ways, kept edits, `--no-index`, reads on first open | `s087_*.rs` |
+| S088 AC1 to AC5 | the commit filter: subject, author, hash, `esc`/`enter`, paging, no match | `s088_ac5_filter.rs` |
 
 S081 found one defect, fixed there: the wheel over the open keys overlay also scrolled the panes
 behind it.
