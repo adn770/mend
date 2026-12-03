@@ -6,6 +6,7 @@ use std::ffi::OsStr;
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -65,6 +66,49 @@ impl GitRunner {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        let child = self.spawn(args, vars)?;
+        let (status, output) = Running::new(child).finish(self.timeout)?;
+        if status.success() {
+            Ok(output.stdout)
+        } else {
+            Err(GitError::Failed {
+                status,
+                stderr: output.stderr,
+            })
+        }
+    }
+
+    /// Starts `git --no-optional-locks --no-pager <args>` as [`GitRunner::run`] does, with its
+    /// standard output read as it comes instead of all at once (D076).
+    pub(super) fn stream<I, S>(&self, args: I) -> Result<GitStream, GitError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        // Held by `Running` from the start, so git is killed on any early exit from here on.
+        let mut running = Running::new(self.spawn(args, &[])?);
+        let stdout = running.child.stdout.take();
+        let stderr = Pipe::drain(running.child.stderr.take());
+        // The reader stays at most one chunk ahead, so between reads git waits on its full
+        // pipe instead of the walk holding all its output (D076).
+        let (sender, chunks) = mpsc::sync_channel(1);
+        if let Some(stdout) = stdout {
+            thread::spawn(move || forward(stdout, &sender));
+        }
+        Ok(GitStream {
+            running,
+            chunks,
+            stderr,
+            timeout: self.timeout,
+        })
+    }
+
+    /// Starts git with D034's options and environment, its pipes captured.
+    fn spawn<I, S>(&self, args: I, vars: &[(&str, &str)]) -> Result<Child, GitError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         // The caller's environment, locale included, is inherited untouched; only prompting
         // is switched off so git never waits for credentials behind mend's screen (D034).
         let mut command = Command::new("git");
@@ -81,18 +125,75 @@ impl GitRunner {
         // Its own process group, so cancelling kills the helpers git starts as well.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let child = match command.spawn() {
-            Ok(child) => child,
+        match command.spawn() {
+            Ok(child) => Ok(child),
             // A missing working directory also reports `NotFound`; only blame git when the
             // directory is there.
             Err(err) if err.kind() == io::ErrorKind::NotFound && self.dir.is_dir() => {
-                return Err(GitError::GitNotFound);
+                Err(GitError::GitNotFound)
             }
-            Err(err) => return Err(GitError::Io(err)),
+            Err(err) => Err(GitError::Io(err)),
+        }
+    }
+}
+
+/// How many bytes of git's output one chunk of a stream holds at most.
+const CHUNK_SIZE: usize = 64 * 1024;
+
+/// Sends what `reader` gives, chunk by chunk, until its end, a read error or the stream being
+/// dropped; the channel closing tells the end.
+fn forward(mut reader: impl Read, sender: &SyncSender<io::Result<Vec<u8>>>) {
+    let mut buf = vec![0; CHUNK_SIZE];
+    loop {
+        let chunk = match reader.read(&mut buf) {
+            Ok(0) => return,
+            Ok(n) => Ok(buf.get(..n).unwrap_or_default().to_vec()),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => Err(err),
         };
-        let (status, output) = Running::new(child).finish(self.timeout)?;
+        let failed = chunk.is_err();
+        if sender.send(chunk).is_err() || failed {
+            return;
+        }
+    }
+}
+
+/// A running git command whose standard output is read chunk by chunk. Its standard error is
+/// drained all along, so git never blocks on it. Dropping it before [`GitStream::finish`] kills
+/// git's process group and reaps it.
+#[derive(Debug)]
+pub(super) struct GitStream {
+    running: Running,
+    chunks: Receiver<io::Result<Vec<u8>>>,
+    stderr: Pipe,
+    timeout: Duration,
+}
+
+impl GitStream {
+    /// The next chunk of git's standard output, or `None` at its end. Fails as a timed-out
+    /// command (D034) when git sends nothing for the runner's timeout; only the time spent in
+    /// this call counts.
+    pub(super) fn read(&mut self) -> Result<Option<Vec<u8>>, GitError> {
+        match self.chunks.recv_timeout(self.timeout) {
+            Ok(Ok(chunk)) => Ok(Some(chunk)),
+            Ok(Err(err)) => Err(GitError::Io(err)),
+            Err(RecvTimeoutError::Timeout) => Err(GitError::TimedOut),
+            Err(RecvTimeoutError::Disconnected) => Ok(None),
+        }
+    }
+
+    /// Waits, within the timeout, for git to exit once its output has ended, and gives git's
+    /// failure as [`GitRunner::run`] does.
+    pub(super) fn finish(self) -> Result<(), GitError> {
+        let GitStream {
+            running,
+            stderr,
+            timeout,
+            ..
+        } = self;
+        let (status, output) = running.wait(Pipe::none(), stderr, timeout)?;
         if status.success() {
-            Ok(output.stdout)
+            Ok(())
         } else {
             Err(GitError::Failed {
                 status,
@@ -104,6 +205,7 @@ impl GitRunner {
 
 /// A started git process. Dropping it before it has been reaped kills its process group and
 /// reaps it, so no return path leaves a process running or as a zombie.
+#[derive(Debug)]
 struct Running {
     child: Child,
     status: Option<ExitStatus>,
@@ -120,10 +222,21 @@ impl Running {
     /// Waits until git has exited and both pipes are drained, or `timeout` passes; returns
     /// the exit status, standard output and standard error.
     fn finish(mut self, timeout: Duration) -> Result<(ExitStatus, Output), GitError> {
-        let deadline = Instant::now() + timeout;
         // Each pipe is drained on its own thread so a full pipe never blocks git.
         let stdout = Pipe::drain(self.child.stdout.take());
         let stderr = Pipe::drain(self.child.stderr.take());
+        self.wait(stdout, stderr, timeout)
+    }
+
+    /// Waits until git has exited and the pipes being drained have reached their end, or
+    /// `timeout` passes; returns the exit status and what the pipes held.
+    fn wait(
+        mut self,
+        stdout: Pipe,
+        stderr: Pipe,
+        timeout: Duration,
+    ) -> Result<(ExitStatus, Output), GitError> {
+        let deadline = Instant::now() + timeout;
         // Polls since git exited with a pipe still open.
         let mut open_after_exit = 0u32;
         loop {
@@ -173,9 +286,15 @@ struct Output {
 
 /// One of git's output pipes, read to its end on its own thread; `None` when the pipe was not
 /// captured, which reads as empty.
+#[derive(Debug)]
 struct Pipe(Option<JoinHandle<io::Result<Vec<u8>>>>);
 
 impl Pipe {
+    /// A pipe that was not captured; it reads as empty.
+    fn none() -> Self {
+        Pipe(None)
+    }
+
     /// Starts reading `reader`, if there is one, to its end on a new thread.
     fn drain(reader: Option<impl Read + Send + 'static>) -> Self {
         Pipe(reader.map(|mut reader| {

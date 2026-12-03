@@ -118,7 +118,7 @@ pub fn list_changes(
 }
 
 /// `fixed` followed by `paths`, as the arguments of one git call.
-fn os_args(fixed: &[&str], paths: &[PathBuf]) -> Vec<OsString> {
+pub(super) fn os_args(fixed: &[&str], paths: &[PathBuf]) -> Vec<OsString> {
     fixed
         .iter()
         .map(OsString::from)
@@ -129,7 +129,7 @@ fn os_args(fixed: &[&str], paths: &[PathBuf]) -> Vec<OsString> {
 /// The rename option `git diff` would derive from the user's `diff.renames`, which plumbing
 /// ignores (D020, D064): unset or true gives `-M`, `copies` or `copy` gives `-C`, false none.
 /// Git normalises the boolean spellings, so an empty value reads `false` and a bare key `true`.
-fn rename_option(runner: &GitRunner) -> Result<Option<&'static str>, GitError> {
+pub(super) fn rename_option(runner: &GitRunner) -> Result<Option<&'static str>, GitError> {
     let read = ["config", "--get", "--type=bool-or-str", "diff.renames"];
     let value = match runner.run(read) {
         Ok(out) => String::from_utf8_lossy(trim_newline(&out)).to_ascii_lowercase(),
@@ -175,12 +175,32 @@ struct RawHeader {
     new_mode: Option<u32>,
     /// Absent when all zeros: there is no left side.
     old_id: Option<String>,
+    /// Absent when all zeros: there is no right side, or it is the working tree.
+    new_id: Option<String>,
 }
 
 /// Reads the `-z --raw --numstat` output of `git diff-index`: every raw record, then every
 /// numstat record. A raw entry without a numstat record is a file touched but not changed and
 /// is dropped (D064); `-` for both counts marks a binary file (D021).
 fn parse_diff_index(out: &[u8]) -> Result<Vec<ChangedFile>, GitError> {
+    Ok(parse_raw_numstat(out)?
+        .into_iter()
+        .map(|entry| entry.file)
+        .collect())
+}
+
+/// One entry of `-z --raw --numstat` output.
+pub(super) struct RawEntry {
+    /// The file as a review lists it.
+    pub(super) file: ChangedFile,
+    /// The object id on the right side; `None` when all zeros (no right side, or the working
+    /// tree).
+    pub(super) new_id: Option<String>,
+}
+
+/// Reads `-z --raw --numstat` output, as [`parse_diff_index`] does, keeping each entry's object
+/// id on the right side.
+pub(super) fn parse_raw_numstat(out: &[u8]) -> Result<Vec<RawEntry>, GitError> {
     let mut raw = Vec::new();
     let mut binary: HashMap<PathBuf, bool> = HashMap::new();
     let mut fields = nul_fields(out);
@@ -196,7 +216,7 @@ fn parse_diff_index(out: &[u8]) -> Result<Vec<ChangedFile>, GitError> {
             };
             // Unmerged entries (`U`, under `--cached`) are read from `git status` (S015).
             if let Some(status) = header.status {
-                raw.push(ChangedFile {
+                let file = ChangedFile {
                     status,
                     path,
                     old_path,
@@ -204,6 +224,10 @@ fn parse_diff_index(out: &[u8]) -> Result<Vec<ChangedFile>, GitError> {
                     new_mode: header.new_mode,
                     old_id: header.old_id,
                     binary: false,
+                };
+                raw.push(RawEntry {
+                    file,
+                    new_id: header.new_id,
                 });
             }
         } else {
@@ -213,9 +237,12 @@ fn parse_diff_index(out: &[u8]) -> Result<Vec<ChangedFile>, GitError> {
     }
     Ok(raw
         .into_iter()
-        .filter_map(|entry| {
-            let binary = *binary.get(&entry.path)?;
-            Some(ChangedFile { binary, ..entry })
+        .filter_map(|RawEntry { file, new_id }| {
+            let binary = *binary.get(&file.path)?;
+            Some(RawEntry {
+                file: ChangedFile { binary, ..file },
+                new_id,
+            })
         })
         .collect())
 }
@@ -244,11 +271,12 @@ fn parse_numstat<'a>(
 /// Reads a `--raw` header, the part of the record between its `:` and its first path.
 fn parse_raw_header(header: &[u8]) -> Result<RawHeader, GitError> {
     let header = std::str::from_utf8(header).map_err(|_| malformed("raw header"))?;
-    let [old_mode, new_mode, old_id, _new_id, status] = header
+    let [old_mode, new_mode, old_id, new_id, status] = header
         .split(' ')
         .collect::<Vec<_>>()
         .try_into()
         .map_err(|_| malformed("raw header"))?;
+    let id = |id: &str| (!id.bytes().all(|b| b == b'0')).then(|| id.to_string());
     let mode = |m: &str| match u32::from_str_radix(m, 8) {
         Ok(0) => Ok(None),
         Ok(m) => Ok(Some(m)),
@@ -269,7 +297,8 @@ fn parse_raw_header(header: &[u8]) -> Result<RawHeader, GitError> {
         status,
         old_mode: mode(old_mode)?,
         new_mode: mode(new_mode)?,
-        old_id: (!old_id.bytes().all(|b| b == b'0')).then(|| old_id.to_string()),
+        old_id: id(old_id),
+        new_id: id(new_id),
     })
 }
 

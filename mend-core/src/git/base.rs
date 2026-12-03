@@ -112,6 +112,6 @@ fn find_merge_base(runner: &GitRunner, rev: &str, commit: &str) -> Result<String
 
 /// The id of the empty tree in the repository's hash function (D034). Standard input is
 /// closed, so `--stdin` hashes empty content without naming a platform's null device.
-fn empty_tree(runner: &GitRunner) -> Result<String, GitError> {
+pub(super) fn empty_tree(runner: &GitRunner) -> Result<String, GitError> {
     object_id(&runner.run(["hash-object", "-t", "tree", "--stdin"])?)
 }
