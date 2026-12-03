@@ -15,10 +15,12 @@ use ratatui::widgets::Block;
 use super::App;
 use crate::app::loader::GitLoader;
 use crate::ui::navigator::{
-    MessagePanel, NavigatorView, list_top, navigator_rows, panels, short_id, starts_hidden,
+    CommitFilter, MessagePanel, NavigatorView, list_top, navigator_rows, panels, short_id,
+    starts_hidden,
 };
 use crate::ui::status::Message;
 
+mod filter;
 mod walk;
 
 use walk::{Listing, Walk};
@@ -34,6 +36,12 @@ const READ_AHEAD: usize = 50;
 const LAST_COMMIT: &str = "last commit";
 /// The message of `previous-commit` on the first commit (S086 AC5).
 const FIRST_COMMIT: &str = "first commit";
+
+/// The rows inside the commit list's borders in a navigator drawn in `area`.
+fn list_height(area: Rect) -> usize {
+    let (list, _) = panels(area);
+    usize::from(Block::bordered().inner(list).height)
+}
 
 /// What history mode starts from: the first page of the walk (D076).
 pub struct HistoryRun {
@@ -69,6 +77,10 @@ pub(super) struct History {
     pub(super) moved_at: Option<Duration>,
     /// The zone the details' dates are shown in: the system's (D067).
     pub(super) zone: TimeZone,
+    /// The commit list's filter; empty without one (S088).
+    pub(super) filter: String,
+    /// The commit list's filter input is open and takes every key (S088; D059).
+    pub(super) filter_input: bool,
     /// The walk being read, once it is given (S086).
     walk: Option<Walk>,
     /// The commit whose files are being listed, to be shown once they arrive.
@@ -79,6 +91,28 @@ impl History {
     /// The selected commit.
     pub(super) fn commit(&self) -> Option<&Commit> {
         self.commits.get(self.selected)
+    }
+
+    /// The indices of the commits the list shows, in the walk's order: those the filter matches,
+    /// or every one without a filter (S088). A caller that needs them more than once per key or
+    /// frame keeps them.
+    pub(super) fn shown(&self) -> Vec<usize> {
+        if self.filter.is_empty() {
+            return (0..self.commits.len()).collect();
+        }
+        let filter = CommitFilter::new(&self.filter);
+        self.commits
+            .iter()
+            .enumerate()
+            .filter(|(_, commit)| filter.matches(commit))
+            .map(|(index, _)| index)
+            .collect()
+    }
+
+    /// Where the selected commit is among `shown`, the commits the list shows; `None` when the
+    /// filter hides it.
+    pub(super) fn position(&self, shown: &[usize]) -> Option<usize> {
+        shown.iter().position(|&index| index == self.selected)
     }
 
     /// The id of the commit the sidebar and the panes show, or are about to show once its files
@@ -133,6 +167,8 @@ impl App {
             message_scroll: 0,
             moved_at: None,
             zone: TimeZone::system(),
+            filter: String::new(),
+            filter_input: false,
             walk: None,
             listing: None,
         });
@@ -193,25 +229,42 @@ impl App {
         true
     }
 
-    /// The sidebar's keys in the commit list move the selection; `enter` focuses the right pane
-    /// (D076). The sidebar's other actions do nothing there: filtering the list comes with S088.
+    /// The sidebar's keys in the commit list move the selection among the commits shown; `enter`
+    /// focuses the right pane and `filter-files` opens the list's filter (D076, S088). The
+    /// sidebar's other actions do nothing there. The filter's input moves the selection with it
+    /// too ([`filter`]).
     fn commit_list_action(&mut self, action: Action) {
-        let Some(history) = self.history.as_ref() else {
-            return;
-        };
-        let last = history.commits.len().saturating_sub(1);
-        let to = match action {
-            Action::SidebarUp => history.selected.saturating_sub(1),
-            Action::SidebarDown => (history.selected + 1).min(last),
-            Action::SidebarFirst => 0,
-            Action::SidebarLast => last,
+        match action {
             Action::OpenFile => {
                 self.set_focus(Focus::RightPane);
                 return;
             }
+            Action::FilterFiles => {
+                if let Some(history) = self.history.as_mut() {
+                    history.filter_input = true;
+                }
+                return;
+            }
+            _ => {}
+        }
+        let Some(history) = self.history.as_ref() else {
+            return;
+        };
+        let shown = history.shown();
+        let Some(last) = shown.len().checked_sub(1) else {
+            return;
+        };
+        let at = history.position(&shown).unwrap_or(0);
+        let to = match action {
+            Action::SidebarUp => at.saturating_sub(1),
+            Action::SidebarDown => (at + 1).min(last),
+            Action::SidebarFirst => 0,
+            Action::SidebarLast => last,
             _ => return,
         };
-        self.select_commit(to, true);
+        if let Some(&index) = shown.get(to) {
+            self.select_commit(index, true);
+        }
     }
 
     /// The sidebar's keys in the message panel scroll the message (D076).
@@ -230,21 +283,27 @@ impl App {
         };
     }
 
-    /// `next-commit` (`forward`) and `previous-commit`: the commit beside the selected one is
-    /// selected and shown at once; at either end the status line says so (D076).
+    /// `next-commit` (`forward`) and `previous-commit`: the commit shown beside the selected one
+    /// is selected and shown at once; at either end, or with no commit shown, the status line
+    /// says so (D076, S088).
     fn step_commit(&mut self, forward: bool) {
         let Some(history) = self.history.as_ref() else {
             return;
         };
-        let selected = history.selected;
-        let to = if forward {
-            Some(selected + 1).filter(|&to| to < history.commits.len())
-        } else {
-            selected.checked_sub(1)
-        };
+        let shown = history.shown();
+        let to = history.position(&shown).and_then(|at| {
+            if forward {
+                shown.get(at + 1).copied()
+            } else {
+                at.checked_sub(1).and_then(|to| shown.get(to).copied())
+            }
+        });
         let Some(to) = to else {
-            // At the end of what is loaded, more may come: the page is on its way.
-            if !forward || !history.more {
+            // At the end of what is shown, more may come: the next page is asked for, which a
+            // filter's next match may be on (S088).
+            if forward && history.more {
+                self.request_page();
+            } else {
                 let message = if forward { LAST_COMMIT } else { FIRST_COMMIT };
                 self.status.show(Message::Info(message.to_string()));
             }
@@ -285,19 +344,18 @@ impl App {
     /// The navigator's area and its view as the screen draws it now: the list scrolled so that the
     /// selection stays in view unless the wheel moved it, the message's scroll kept within it
     /// (D063, D076). The scroll positions found are kept.
-    pub(super) fn navigator_view(&mut self) -> Option<(Rect, NavigatorView)> {
+    /// `shown` are the commits the list shows, as [`History::shown`] gives them.
+    pub(super) fn navigator_view(&mut self, shown: &[usize]) -> Option<(Rect, NavigatorView)> {
         let area = self.layout().navigator?;
         let max_scroll = self.message_max_scroll();
         let list_focused = self.focus == Focus::CommitList;
         let message_focused = self.focus == Focus::MessagePanel;
         let history = self.history.as_mut()?;
-        let (list, _) = panels(area);
-        let height = usize::from(Block::bordered().inner(list).height);
         history.list_top = list_top(
             history.list_top,
-            history.selected,
-            history.commits.len(),
-            height,
+            history.position(shown).unwrap_or(0),
+            shown.len(),
+            list_height(area),
             history.list_follows,
         );
         history.message_scroll = history.message_scroll.min(max_scroll);
@@ -344,8 +402,8 @@ impl App {
         let Some(history) = self.history.as_ref() else {
             return;
         };
-        let index = history.list_top + usize::from(row - inner.y);
-        if index < history.commits.len() {
+        let at = history.list_top + usize::from(row - inner.y);
+        if let Some(&index) = history.shown().get(at) {
             self.select_commit(index, false);
         }
     }
@@ -357,9 +415,15 @@ impl App {
         let Some(history) = self.history.as_mut() else {
             return;
         };
-        let last = history.commits.len().saturating_sub(height);
+        let last = history.shown().len().saturating_sub(height);
         history.list_top = history.list_top.saturating_add_signed(delta).min(last);
         history.list_follows = false;
+    }
+
+    /// The rows inside the commit list's borders on screen now; none while the navigator is
+    /// hidden.
+    pub(super) fn commit_list_height(&self) -> usize {
+        self.layout().navigator.map_or(0, list_height)
     }
 
     /// A wheel step of `delta` rows over the message panel: the message scrolls within itself

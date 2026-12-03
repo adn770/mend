@@ -163,16 +163,28 @@ impl App {
         self.read_ahead();
     }
 
-    /// Asks for the next page of the walk when the selection is within [`READ_AHEAD`] commits of
-    /// the end of what is loaded and more remain (D076).
+    /// Asks for the next page of the walk when more remain and the selection is within
+    /// [`READ_AHEAD`] commits of the end of what is loaded, or a filter shows fewer commits than
+    /// the commit list has rows (D076, S088).
     pub(super) fn read_ahead(&mut self) {
-        let Some(history) = self.history.as_mut() else {
+        let height = self.commit_list_height();
+        let Some(history) = self.history.as_ref() else {
             return;
         };
         let near_end = history.commits.len().saturating_sub(history.selected) <= READ_AHEAD;
+        let short = !history.filter.is_empty() && history.shown().len() < height;
+        if near_end || short {
+            self.request_page();
+        }
+    }
+
+    /// Asks for the next page of the walk, when more remain and none is on its way (D076).
+    pub(super) fn request_page(&mut self) {
+        let Some(history) = self.history.as_mut() else {
+            return;
+        };
         if let Some(walk) = history.walk.as_mut()
             && history.more
-            && near_end
         {
             walk.pages.request();
         }
@@ -208,6 +220,7 @@ impl App {
             Ok(page) => {
                 history.commits.extend(page.commits);
                 history.more = page.more;
+                self.keep_selection_shown();
                 self.read_ahead();
             }
             Err(error) => {
@@ -355,6 +368,7 @@ impl App {
         if history.commit().map(|commit| commit.id.as_str()) != history.target() {
             history.moved_at = Some(self.clock.now());
         }
+        self.keep_selection_shown();
         self.read_ahead();
     }
 

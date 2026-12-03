@@ -752,6 +752,10 @@ impl App {
             self.find_bar_key(event);
             return;
         }
+        if self.commit_filter_open() {
+            self.commit_filter_key(event);
+            return;
+        }
         if self.filter_input {
             self.filter_key(event);
             return;
@@ -1057,7 +1061,7 @@ impl App {
         }
     }
 
-    /// Whether a prompt, the command line, the find bar, the filter input or the keys overlay is
+    /// Whether a prompt, the command line, the find bar, a filter input or the keys overlay is
     /// open: it takes every key, and neither a click nor a paste changes anything behind it.
     fn input_open(&self) -> bool {
         self.keys_overlay.is_some()
@@ -1067,6 +1071,7 @@ impl App {
             || self.go_to_line_prompt.is_some()
             || self.find_bar.is_some()
             || self.filter_input
+            || self.commit_filter_open()
     }
 }
 

@@ -35,9 +35,11 @@ pub enum Counted {
 /// more commits remain to load (D076).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommitCount {
-    /// The number of the selected commit, from 1.
+    /// The number of the selected commit among the commits the list shows, from 1; 0 when a
+    /// filter hides it (S088).
     pub current: usize,
-    /// The number of commits loaded.
+    /// The number of commits the list shows: every one loaded, or those a filter matches among
+    /// them (S088).
     pub loaded: usize,
     /// More commits remain to load.
     pub more: bool,

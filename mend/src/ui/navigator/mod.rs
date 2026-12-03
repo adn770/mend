@@ -31,6 +31,13 @@ const DATE_FORMAT: &str = "%Y-%m-%d %H:%M";
 /// The left pane's title for a root commit's file (D076).
 const EMPTY: &str = "empty";
 
+/// What the commit list shows when no commit matches its filter (S088; D076).
+pub const NO_MATCHING_COMMITS: &str = "no matching commits";
+
+/// What the commit list shows while no loaded commit matches the filter but more remain to load
+/// (S088, Q304).
+pub const LOADING_COMMITS: &str = "loading\u{2026}";
+
 /// The rows of the navigator on a screen of `screen_rows` rows: `percent` of them, rounded down,
 /// and at least [`MIN_ROWS`] (D076).
 pub fn navigator_rows(screen_rows: u16, percent: u8) -> u16 {
@@ -223,6 +230,63 @@ pub fn pane_titles(
     (left, format!("{commit}:{right_path}"))
 }
 
+/// The commit list's filter, its text folded to lower case once so that it matches many commits
+/// without folding it again (S088; D059, D076).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommitFilter {
+    /// The filter's text, each character folded to lower case.
+    needle: Vec<char>,
+}
+
+impl CommitFilter {
+    /// The filter of `text`.
+    pub fn new(text: &str) -> CommitFilter {
+        CommitFilter {
+            needle: text.chars().flat_map(char::to_lowercase).collect(),
+        }
+    }
+
+    /// Whether the filter shows `commit`: its subject, its author's name or its full hash
+    /// contains the text, case ignored; the message body and the author's email are not searched
+    /// (S088; D059, D076).
+    pub fn matches(&self, commit: &Commit) -> bool {
+        [&commit.subject, &commit.author_name, &commit.id]
+            .iter()
+            .any(|field| contains_folded(field, &self.needle))
+    }
+}
+
+/// Whether `hay`, folded to lower case, contains `needle`, already folded; without allocating, as
+/// the list is filtered on every frame.
+fn contains_folded(hay: &str, needle: &[char]) -> bool {
+    needle.is_empty()
+        || hay.char_indices().any(|(start, _)| {
+            let mut folded = hay[start..].chars().flat_map(char::to_lowercase);
+            needle.iter().all(|&c| folded.next() == Some(c))
+        })
+}
+
+/// The commit list's border title: none, or `/<filter>` while a filter is active, as the
+/// sidebar's title shows its own (S088; D059, D063).
+fn list_title(filter: &str) -> String {
+    if filter.is_empty() {
+        String::new()
+    } else {
+        format!("/{filter}")
+    }
+}
+
+/// The commits the commit list shows and the filter that chose them (S088; D059, D076).
+#[derive(Debug, Clone, Copy)]
+pub struct ListRows<'a> {
+    /// The indices among the walk's commits of those the list shows, in the walk's order.
+    pub rows: &'a [usize],
+    /// The filter's text; empty without a filter.
+    pub filter: &'a str,
+    /// More commits remain to load.
+    pub more: bool,
+}
+
 /// The commit navigator: the commit list on the left, the message panel with the details
 /// subpanel at its bottom on the right (D076).
 pub struct Navigator<'a> {
@@ -242,7 +306,7 @@ pub struct Navigator<'a> {
 /// whether the details are shown and which panel has the focus (S086; D076).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavigatorView {
-    /// The first commit the list shows.
+    /// The first of the list's rows shown: an index among the commits the list shows.
     pub list_top: usize,
     /// The first row of the message shown.
     pub message_scroll: usize,
@@ -333,7 +397,7 @@ pub fn list_top(top: usize, selected: usize, len: usize, height: usize, follow: 
 
 impl Widget for Navigator<'_> {
     /// Draws the navigator with the selection on the list's last row at most, the message from its
-    /// top with the details, no focus.
+    /// top with the details, no focus, the list showing every commit.
     fn render(self, area: Rect, buf: &mut Buffer) {
         let (list, _) = panels(area.intersection(buf.area));
         let height = usize::from(Block::bordered().inner(list).height);
@@ -344,27 +408,55 @@ impl Widget for Navigator<'_> {
             list_focused: false,
             message_focused: false,
         };
-        self.render_as(view, area, buf);
+        let rows: Vec<usize> = (0..self.commits.len()).collect();
+        let list = ListRows {
+            rows: &rows,
+            filter: "",
+            more: false,
+        };
+        self.render_as(view, list, area, buf);
     }
 }
 
 impl Navigator<'_> {
-    /// Draws the navigator in `area` as `view` gives it.
-    pub fn render_as(&self, view: NavigatorView, area: Rect, buf: &mut Buffer) {
+    /// Draws the navigator in `area` as `view` gives it, the list showing the commits of `list`
+    /// and titled by its filter (S086, S088).
+    pub fn render_as(&self, view: NavigatorView, list: ListRows, area: Rect, buf: &mut Buffer) {
         let area = area.intersection(buf.area);
         Clear.render(area, buf);
-        let (list, message) = panels(area);
-        self.render_list(&view, list, buf);
+        let (list_area, message) = panels(area);
+        self.render_list(&view, list, list_area, buf);
         self.render_message(&view, message, buf);
     }
 
     /// The commit list: one subject per row from `view.list_top`, the selected row marked as the
-    /// sidebar marks its selected row (D063, D076).
-    fn render_list(&self, view: &NavigatorView, area: Rect, buf: &mut Buffer) {
-        let block = super::bordered("", view.list_focused, self.styles);
+    /// sidebar marks its selected row (D063, D076); when the filter shows none, `loading…` while
+    /// more commits remain to load and `no matching commits` once the walk is read (S088).
+    fn render_list(&self, view: &NavigatorView, list: ListRows, area: Rect, buf: &mut Buffer) {
+        let title = list_title(list.filter);
+        let block = super::bordered(&title, view.list_focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
-        let shown = self.commits.iter().enumerate().skip(view.list_top);
+        if list.rows.is_empty() && !list.filter.is_empty() && !inner.is_empty() {
+            let text = if list.more {
+                LOADING_COMMITS
+            } else {
+                NO_MATCHING_COMMITS
+            };
+            buf.set_stringn(
+                inner.x,
+                inner.y,
+                text,
+                usize::from(inner.width),
+                Style::new(),
+            );
+            return;
+        }
+        let shown = list
+            .rows
+            .iter()
+            .skip(view.list_top)
+            .filter_map(|&index| Some((index, self.commits.get(index)?)));
         for (y, (index, commit)) in (inner.y..inner.bottom()).zip(shown) {
             let row = Rect::new(inner.x, y, inner.width, 1);
             let text = subject_row(&commit.subject, inner.width, self.tab_width);

@@ -13,7 +13,7 @@ use super::history::History;
 use super::no_index::NoIndexFile;
 use super::{App, FileKey, Placeholder, SideNames, hints};
 use crate::ui::gutter::Gutter;
-use crate::ui::navigator::{Navigator, pane_titles, visible_text};
+use crate::ui::navigator::{ListRows, Navigator, pane_titles, visible_text};
 use crate::ui::pane::{ConflictTint, Pane, PaneTitle, TitleHead, TitleNotes};
 use crate::ui::screen::{Placement, Screen, ScreenLayout};
 use crate::ui::sidebar::Sidebar;
@@ -40,9 +40,11 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
     Clear.render(area, buf);
     app.cursor = None;
     // The navigator's scroll positions are settled for the screen before anything reads them.
-    let navigator_view = app.navigator_view();
+    // The commits the list shows, found once for the frame (S088).
+    let shown = app.history.as_ref().map(History::shown).unwrap_or_default();
+    let navigator_view = app.navigator_view(&shown);
     let bar = app.bar();
-    let position = app.position();
+    let position = app.position(&shown);
     let context_hints = app.context_hints();
     let status = StatusLine {
         mode: app.vim_mode(),
@@ -61,6 +63,11 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
     if let Some((navigator, view)) = navigator_view
         && let Some(history) = &app.history
     {
+        let list = ListRows {
+            rows: &shown,
+            filter: &history.filter,
+            more: history.more,
+        };
         Navigator {
             commits: &history.commits,
             selected: history.selected,
@@ -68,7 +75,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             tab_width: u8::try_from(app.tab_width).unwrap_or(u8::MAX),
             styles: &app.styles,
         }
-        .render_as(view, navigator, buf);
+        .render_as(view, list, navigator, buf);
     }
     let unsaved = app.unsaved_paths();
     let placement = app.sidebar.placement();
@@ -404,8 +411,9 @@ impl App {
         hints::context_hints(&self.hint_listing, &wanted, self.notation)
     }
 
-    /// `file i/n · change j/m`, the counter from the focused pane's cursor (D046, D061).
-    fn position(&self) -> Position {
+    /// `file i/n · change j/m`, the counter from the focused pane's cursor (D046, D061), after
+    /// `commit i/n` over `shown`, the commits the list shows, in history mode (D076, S088).
+    fn position(&self, shown: &[usize]) -> Position {
         let rows = self.model.rows();
         let file = self
             .open
@@ -431,10 +439,12 @@ impl App {
             commit: self
                 .history
                 .as_ref()
-                .filter(|history| !history.commits.is_empty())
+                .filter(|history| !history.commits.is_empty() && !shown.is_empty())
                 .map(|history| CommitCount {
-                    current: history.selected + 1,
-                    loaded: history.commits.len(),
+                    // A filter counts the commits it shows; with none shown, the counter is
+                    // left out (S088, Q305).
+                    current: history.position(shown).map_or(0, |at| at + 1),
+                    loaded: shown.len(),
                     more: history.more,
                 }),
             file,
