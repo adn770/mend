@@ -42,7 +42,7 @@ pub(super) struct DragStart {
 impl App {
     /// One mouse event. Nothing changes with `mouse = false`, while a prompt or an input line is
     /// open ([`App::input_open`]), or while only the `terminal too small` notice is drawn (D037,
-    /// D051).
+    /// D051). While the keys overlay is open the wheel scrolls it and nothing else (D063).
     pub(super) fn mouse(&mut self, event: MouseEvent) {
         if !self.mouse {
             return;
@@ -51,7 +51,16 @@ impl App {
         if press {
             self.matcher.interrupt(Interrupt::MouseClick);
         }
-        if self.input_open() || is_too_small(self.size.0, self.size.1) {
+        if is_too_small(self.size.0, self.size.1) {
+            return;
+        }
+        // The keys overlay scrolls with the wheel; nothing behind it moves (D063).
+        if let Some(overlay) = self.keys_overlay.as_mut() {
+            let screen = Rect::new(0, 0, self.size.0, self.size.1);
+            overlay.wheel(event.kind, screen);
+            return;
+        }
+        if self.input_open() {
             return;
         }
         let (column, row) = (event.column, event.row);
