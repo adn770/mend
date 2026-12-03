@@ -109,3 +109,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D073](D073.md) | The clipboard setting: the system's and the terminal's, or the terminal's only | Accepted |
 | [D074](D074.md) | The owner's manual checklists become end-to-end tests | Accepted |
 | [D075](D075.md) | The end-to-end suites give the same result on every machine | Accepted |
+| [D076](D076.md) | History mode: walk the commits of a repository and read each one's diff | Accepted |

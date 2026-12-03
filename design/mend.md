@@ -217,16 +217,41 @@ A mode change is noted in the right pane's title (`mode 644 → 755`); a symlink
 as one read-only line; a submodule shows a read-only summary of its old and new commits, noting
 uncommitted changes inside it. mend never changes modes, link targets or submodules ([D038]).
 
+### History mode
+
+`mend --log [<rev-range>] [--] [<path>...]` walks a repository's commits instead of reviewing a
+comparison, and `toggle-history` switches a review to the history view and back ([D076]). A
+**commit navigator** below the panes holds the commit list, one subject per row, beside the
+selected commit's message, whose details (hash, author, dates, parents, refs) sit in a subpanel at
+its bottom:
+
+```
+┌ files ──────┬ 9a8b7c6:src/a.rs ─────┬──┬ 3f2c1a9:src/a.rs ─────┐
+│ M src/a.rs  │  first parent         │gu│  commit               │
+│ A src/b.rs  ├ commits ──────────────┴──┴┬ message ─────────────┤
+│             │▸fix: wheel scrolls the ke…│ fix: wheel scrolls   │
+│             │ add: keys overlay by topic│ the keys overlay     │
+│             │                           ├──────────────────────┤
+│             │                           │ commit 3f2c1a9…      │
+└─────────────┴───────────────────────────┴──────────────────────┘
+ commit 1/240+ · file 1/2 · change 2/5               ⌃Q quit · ⌃P keys
+```
+
+The sidebar lists the selected commit's files and the panes show each one against the commit's
+first parent, both read-only. Moving through the commit list updates the message at once and the
+files and diff once the selection rests; `/` filters the list by subject, author or hash.
+
 ### Command line
 
 ```
 mend [options] [--] [<path>...]
+mend --log [<rev-range>] [options] [--] [<path>...]
 mend --no-index [options] <old> <new>
 ```
 
 The options are `--staged` (or `--cached`), `--base <rev>`, `--merge-base`, `--untracked`,
-`--no-index`, `--keymap vim|meld`, `--config <path>`, `-h`/`--help` and `-V`/`--version`. mend
-exits with `0` after a normal quit, `1` on a runtime error and `2` on a usage error; errors found
+`--log`, `--no-index`, `--keymap vim|meld`, `--config <path>`, `-h`/`--help` and
+`-V`/`--version`. mend exits with `0` after a normal quit, `1` on a runtime error and `2` on a usage error; errors found
 before the screen opens are printed as one line starting with `mend: `. With nothing to review,
 mend prints `mend: no changes` (mentioning untracked files if there are any) and exits with `0`.
 It needs a terminal on standard input and output, and below 40×8 it only says
@@ -550,6 +575,8 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 | [D072] | End-to-end tests drive the real binary in a pseudo-terminal |
 | [D073] | The clipboard setting: the system's and the terminal's, or the terminal's only |
 | [D074] | The owner's manual checklists become end-to-end tests |
+| [D075] | The end-to-end suites give the same result on every machine |
+| [D076] | History mode: walk the commits of a repository and read each one's diff |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -625,4 +652,6 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 [D072]: decisions/D072.md
 [D073]: decisions/D073.md
 [D074]: decisions/D074.md
+[D075]: decisions/D075.md
+[D076]: decisions/D076.md
 [edtui]: https://github.com/preiter93/edtui
