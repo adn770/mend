@@ -2,7 +2,9 @@
 //! navigator below the panes (S085; D076).
 
 use jiff::tz::TimeZone;
-use mend_core::git::Commit;
+use std::path::PathBuf;
+
+use mend_core::git::{Commit, CommitWalk, GitRunner};
 
 use super::App;
 use crate::ui::navigator::{navigator_rows, short_id, starts_hidden};
@@ -45,6 +47,20 @@ impl History {
 }
 
 impl App {
+    /// Gives history mode its walk, which reads on as the selection goes (D076).
+    #[allow(dead_code)] // main.rs calls it once the walk is implemented
+    pub fn set_walk(
+        &mut self,
+        walk: CommitWalk,
+        runner: GitRunner,
+        root: GitRunner,
+        range: Option<String>,
+        paths: Vec<PathBuf>,
+    ) {
+        let _ = (walk, runner, root, range, paths);
+        todo!("S086")
+    }
+
     /// Starts history mode on the first commit of `run`, whose files the review holds; both
     /// panes are read-only (D076).
     pub fn set_history(&mut self, run: HistoryRun) {

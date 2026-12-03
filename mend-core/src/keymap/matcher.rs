@@ -13,6 +13,10 @@ pub enum Focus {
     LeftPane,
     /// The right, editable pane.
     RightPane,
+    /// The commit list of history mode (S086; D076).
+    CommitList,
+    /// The message panel of history mode (S086; D076).
+    MessagePanel,
 }
 
 /// The vim mode of the focused pane; the meld keymap has no modes and is always `Normal`.
@@ -312,6 +316,7 @@ impl Matcher {
                     Focus::Sidebar => b.in_sidebar,
                     Focus::LeftPane => b.in_pane && b.scope != Some(PaneScope::Right),
                     Focus::RightPane => b.in_pane && b.scope != Some(PaneScope::Left),
+                    Focus::CommitList | Focus::MessagePanel => todo!("S086"),
                 }
         };
         best_match(self.mend.iter().filter(applies), keys, |b| {

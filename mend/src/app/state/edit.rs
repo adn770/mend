@@ -516,7 +516,7 @@ impl App {
         match self.focus {
             Focus::LeftPane => Some(Side::Left),
             Focus::RightPane => Some(Side::Right),
-            Focus::Sidebar => None,
+            Focus::Sidebar | Focus::CommitList | Focus::MessagePanel => None,
         }
     }
 

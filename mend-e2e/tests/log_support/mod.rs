@@ -228,3 +228,122 @@ pub fn cut(subject: &str, width: usize) -> String {
 pub fn status_line(screen: &Screen) -> String {
     screen.row_text(screen.size().1 - 1)
 }
+
+/// The top left corners of the regions on `screen`, in focus order, those that are shown:
+/// `(name, column, row)` for the sidebar, the commit list, the message panel, the left pane and
+/// the right pane (D076). The panes' corners are the `┌` of the top row after the sidebar's.
+pub fn region_corners(screen: &Screen) -> Vec<(&'static str, u16, u16)> {
+    let columns = screen.size().0;
+    let top: Vec<u16> = (0..columns)
+        .filter(|col| screen.cell(*col, 0).is_some_and(|c| c.ch == '┌'))
+        .collect();
+    let docked = top.len() == 3;
+    let mut corners = Vec::new();
+    let (sidebar, panes) = if docked {
+        (Some(top[0]), &top[1..])
+    } else {
+        (None, &top[..])
+    };
+    let left_of_nav = sidebar.map_or(0, |_| top[1]);
+    if let Some(col) = sidebar {
+        corners.push(("sidebar", col, 0));
+    }
+    if let Some(row) = nav_top(screen, left_of_nav) {
+        let nav = Navigator::find(screen, left_of_nav);
+        corners.push(("list", nav.left, row));
+        corners.push(("message", nav.middle, row));
+    }
+    corners.push(("left", panes[0], 0));
+    corners.push(("right", panes[1], 0));
+    corners
+}
+
+/// The names of the regions whose border is drawn in the focus style on `screen`: those whose
+/// top left corner differs from the style most corners share (D063, D076).
+pub fn focused_regions(screen: &Screen) -> Vec<&'static str> {
+    let corners = region_corners(screen);
+    let styles: Vec<_> = corners
+        .iter()
+        .map(|(_, col, row)| {
+            let c = cell(screen, *col, *row);
+            (c.fg, c.bg, c.attrs)
+        })
+        .collect();
+    let common = styles
+        .iter()
+        .max_by_key(|style| styles.iter().filter(|other| other == style).count())
+        .copied();
+    corners
+        .iter()
+        .zip(&styles)
+        .filter(|(_, style)| Some(**style) != common)
+        .map(|((name, _, _), _)| *name)
+        .collect()
+}
+
+/// Whether the regions drawn focused on `screen` are `want`: false, never a panic, on a screen
+/// that does not show every region yet, so that a `wait_for` predicate can use it while a
+/// commit loads.
+pub fn focused_are(screen: &Screen, want: &[&str]) -> bool {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        focused_regions(screen) == want
+    }))
+    .unwrap_or(false)
+}
+
+/// The border style of the corner of the region `name`.
+pub fn corner_style(
+    screen: &Screen,
+    name: &str,
+) -> (mend_e2e::Color, mend_e2e::Color, mend_e2e::Attrs) {
+    let (_, col, row) = *region_corners(screen)
+        .iter()
+        .find(|(region, _, _)| *region == name)
+        .unwrap_or_else(|| panic!("no region {name} on\n{}", screen.text()));
+    let c = cell(screen, col, row);
+    (c.fg, c.bg, c.attrs)
+}
+
+/// The text of the sidebar's rows inside its borders.
+pub fn sidebar_rows(screen: &Screen) -> Vec<String> {
+    let width = sidebar_width(screen);
+    let (_, rows) = screen.size();
+    (1..rows - 2)
+        .map(|row| slice(screen, row, 1, width - 1))
+        .collect()
+}
+
+/// The title row of the right pane: from its top left corner, the last `┌` of the top row, to
+/// the end of the row; empty while no pane is drawn.
+pub fn right_title(screen: &Screen) -> String {
+    let columns = screen.size().0;
+    match (0..columns)
+        .rev()
+        .find(|col| screen.cell(*col, 0).is_some_and(|c| c.ch == '┌'))
+    {
+        Some(col) => slice(screen, 0, col, columns),
+        None => String::new(),
+    }
+}
+
+/// `git <args>` in `repo` with a fixed identity, for the commands that make commits.
+pub fn git_commit(repo: &Path, args: &[&str]) -> String {
+    let mut all = vec![
+        "-c",
+        "user.name=Mend Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+    ];
+    all.extend(args);
+    git(repo, &all)
+}
+
+/// The short ids of the first `count` commits of the walk, newest first, as `git log` lists them
+/// (and the commit list does): the merge, `document the topic`, `greet the topic`, `rework how
+/// ...` and so on.
+pub fn walk_shorts(repo: &Path, count: usize) -> Vec<String> {
+    git(repo, &["log", "--format=%h", "-n", &count.to_string()])
+        .lines()
+        .map(str::to_string)
+        .collect()
+}

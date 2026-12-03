@@ -77,6 +77,17 @@ pub struct CommitWalk {
     state: WalkState,
 }
 
+/// Ends a walk from another thread, such as the one reading it (D076).
+#[derive(Debug, Clone)]
+pub struct WalkStopper;
+
+impl WalkStopper {
+    /// Stops the walk.
+    pub fn stop(&self) {
+        todo!("S086")
+    }
+}
+
 /// Where the reading of a walk stands.
 #[derive(Debug)]
 enum WalkState {
@@ -104,6 +115,11 @@ impl CommitWalk {
             paths: paths.to_vec(),
             state: WalkState::Unstarted,
         }
+    }
+
+    /// The stopper of this walk, to end it from another thread.
+    pub fn stopper(&self) -> WalkStopper {
+        todo!("S086")
     }
 
     /// Reads the next page; the first call starts git and reads the first one. A page fails as

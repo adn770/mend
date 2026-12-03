@@ -58,6 +58,8 @@ pub enum Topic {
     Undo,
     /// Focus, the sidebar and the keys overlay.
     View,
+    /// Switching to the history view and moving through it (S086; D076).
+    History,
     /// The meld editing moves.
     Cursor,
     /// The meld selection moves.
@@ -104,6 +106,7 @@ impl Topic {
             Topic::Find => "Find",
             Topic::Undo => "Undo",
             Topic::View => "View",
+            Topic::History => "History",
             Topic::Cursor => "Cursor",
             Topic::Selection => "Selection",
             Topic::Editing => "Editing",
@@ -206,6 +209,11 @@ actions! {
     Unindent => "unindent", "un-indent", Editing, Editing;
     ClearSelection => "clear-selection", "clear selection", Editing, Selection;
     DeleteLine => "delete-line", "delete line", Editing, Editing;
+    ToggleHistory => "toggle-history", "show history or review", Global, History;
+    NextCommit => "next-commit", "next commit", Global, History;
+    PreviousCommit => "previous-commit", "previous commit", Global, History;
+    ToggleNavigator => "toggle-navigator", "show or hide the navigator", Global, History;
+    ToggleDetails => "toggle-details", "show or hide the details", Global, History;
 }
 
 /// An action name that is not in the table.

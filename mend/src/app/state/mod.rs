@@ -73,6 +73,8 @@ mod edit_tests;
 #[cfg(test)]
 mod help_tests;
 #[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod mouse_tests;
 #[cfg(test)]
 mod no_index_tests;
@@ -829,7 +831,9 @@ impl App {
         let view = self.open_file();
         let state = match self.focus {
             Focus::LeftPane => view.map(|view| &view.left),
-            Focus::RightPane | Focus::Sidebar => view.map(|view| &view.right),
+            Focus::RightPane | Focus::Sidebar | Focus::CommitList | Focus::MessagePanel => {
+                view.map(|view| &view.right)
+            }
         };
         Some(match state.map(|state| state.mode) {
             Some(EditorMode::Insert) => VimMode::Insert,

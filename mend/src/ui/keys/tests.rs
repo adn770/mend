@@ -268,6 +268,8 @@ fn topic_of(action: Action) -> Option<&'static str> {
         "undo" | "redo" => "Undo",
         "focus-left" | "focus-right" | "focus-next" | "focus-previous" | "toggle-sidebar"
         | "show-keys" => "View",
+        "toggle-history" | "next-commit" | "previous-commit" | "toggle-navigator"
+        | "toggle-details" => "History",
         "copy" | "cut" | "paste" | "delete-before" | "delete-after" | "delete-word-before"
         | "indent" | "unindent" | "new-line" => "Editing",
         "open-file" | "close-sidebar" => "Sidebar list",
@@ -283,13 +285,14 @@ fn topic_of(action: Action) -> Option<&'static str> {
 const UNPLACED: [&str; 2] = ["clear selection", "delete line"];
 
 /// The topics of the meld keymap, in order.
-const MELD_TOPICS: [&str; 13] = [
+const MELD_TOPICS: [&str; 14] = [
     "Changes",
     "Conflicts",
     "Files",
     "Find",
     "Undo",
     "View",
+    "History",
     "Cursor",
     "Selection",
     "Editing",
@@ -300,13 +303,14 @@ const MELD_TOPICS: [&str; 13] = [
 ];
 
 /// The topics of the vim keymap, in order.
-const VIM_TOPICS: [&str; 11] = [
+const VIM_TOPICS: [&str; 12] = [
     "Changes",
     "Conflicts",
     "Files",
     "Find",
     "Undo",
     "View",
+    "History",
     "Sidebar list",
     "Prompts",
     "Find bar",
@@ -937,6 +941,7 @@ fn ac4_every_bound_action_is_listed_exactly_once() {
             "Find",
             "Undo",
             "View",
+            "History",
             "Cursor",
             "Selection",
             "Editing",

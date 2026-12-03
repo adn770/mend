@@ -186,7 +186,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
     let focused = match app.focus {
         Focus::LeftPane => Some(&view.left),
         Focus::RightPane => Some(&view.right),
-        Focus::Sidebar => None,
+        Focus::Sidebar | Focus::CommitList | Focus::MessagePanel => None,
     };
     let cursor = focused
         .filter(|_| !prompt_open)
@@ -385,6 +385,7 @@ impl App {
             }
             Focus::RightPane => wanted.extend(hints::RIGHT_PANE),
             Focus::LeftPane => wanted.extend(hints::LEFT_PANE),
+            Focus::CommitList | Focus::MessagePanel => {}
         }
         hints::context_hints(&self.hint_listing, &wanted, self.notation)
     }
@@ -399,7 +400,9 @@ impl App {
             .map_or(0, |index| index + 1);
         let side = match self.focus {
             Focus::LeftPane => Side::Left,
-            Focus::RightPane | Focus::Sidebar => Side::Right,
+            Focus::RightPane | Focus::Sidebar | Focus::CommitList | Focus::MessagePanel => {
+                Side::Right
+            }
         };
         // An unmerged file counts its conflict blocks instead of its changes (D061).
         let (counted, (current, total)) = match self.conflict_position() {

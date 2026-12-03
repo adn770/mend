@@ -3,8 +3,8 @@
 //!
 //! The `modified` fixture, meld keymap, 40 rows. At 120 columns the overlay has several columns
 //! and scrolls; at 200 it has four and the whole list shows: Changes, Conflicts, Files, Find,
-//! Undo; View, Cursor; Selection, Editing, Sidebar list; Prompts, Find bar, Quit (Command line has
-//! no binding in the meld keymap and is left out).
+//! Undo; View, History, Cursor; Selection, Editing, Sidebar list; Prompts, Find bar, Quit
+//! (Command line has no binding in the meld keymap and is left out).
 
 mod common;
 
@@ -24,13 +24,14 @@ fn overlay(columns: u16) -> Option<(Mend, Screen, OverlayBox)> {
 }
 
 /// The topics the meld keymap has, as the overlay at 200 columns lists them.
-const MELD_TOPICS: [&str; 13] = [
+const MELD_TOPICS: [&str; 14] = [
     "Changes",
     "Conflicts",
     "Files",
     "Find",
     "Undo",
     "View",
+    "History",
     "Cursor",
     "Selection",
     "Editing",

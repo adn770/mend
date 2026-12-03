@@ -416,13 +416,14 @@ pub fn cursor(mend: &Mend) -> (u16, u16) {
 }
 
 /// The topics of the keys overlay, in the order of D070.
-pub const TOPICS: [&str; 14] = [
+pub const TOPICS: [&str; 15] = [
     "Changes",
     "Conflicts",
     "Files",
     "Find",
     "Undo",
     "View",
+    "History",
     "Cursor",
     "Selection",
     "Editing",

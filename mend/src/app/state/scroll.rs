@@ -307,7 +307,9 @@ impl App {
     pub(super) fn driving_side(&self) -> Side {
         match self.focus {
             Focus::LeftPane => Side::Left,
-            Focus::RightPane | Focus::Sidebar => Side::Right,
+            Focus::RightPane | Focus::Sidebar | Focus::CommitList | Focus::MessagePanel => {
+                Side::Right
+            }
         }
     }
 

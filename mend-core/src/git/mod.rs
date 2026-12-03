@@ -26,7 +26,8 @@ pub use content::{
 };
 pub use discover::discover_repository;
 pub use history::{
-    COMMIT_PAGE_SIZE, Commit, CommitFile, CommitFiles, CommitPage, CommitWalk, list_commit_files,
+    COMMIT_PAGE_SIZE, Commit, CommitFile, CommitFiles, CommitPage, CommitWalk, WalkStopper,
+    list_commit_files,
 };
 pub use list::{ChangeStatus, ChangedFile, ReviewList, list_changes};
 pub use restore::{RestoreError, restore_deleted};
@@ -39,6 +40,8 @@ pub enum GitError {
     GitNotFound,
     /// The command ran longer than the timeout and was killed.
     TimedOut,
+    /// The command was stopped from another thread and killed (D076).
+    Stopped,
     /// The command exited non-zero; `stderr` is git's text, unchanged.
     Failed {
         /// The exit status of the command.
@@ -67,6 +70,7 @@ impl fmt::Display for GitError {
         match self {
             GitError::GitNotFound => f.write_str("git not found"),
             GitError::TimedOut => f.write_str("git timed out"),
+            GitError::Stopped => f.write_str("git stopped"),
             // Git's own wording, in the user's locale; only the final newline is dropped so
             // the message prints as one line.
             GitError::Failed { status, stderr } => {
