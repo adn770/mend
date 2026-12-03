@@ -139,6 +139,8 @@ pub struct Mend {
     env: BTreeMap<String, String>,
     timeout: Duration,
     profile: String,
+    /// The tmux mend runs in, when the profile runs it through tmux (D074).
+    tmux: Option<Tmux>,
 }
 
 impl Mend {
@@ -170,12 +172,20 @@ impl Mend {
         let env = folders::environment(&folders, &term);
         let mut args = vec!["--clipboard".to_string(), "terminal".to_string()];
         args.extend(options.args.iter().cloned());
-        let mend = Mend::launch(&binary, folders, &term, args, env);
-        mend.wait_until("the first screen", first_screen_drawn);
+        let mut mend = Mend::launch(&binary, folders, &term, args, env);
+        // tmux keeps the last row for its status line, below mend's screen.
+        let below = u16::from(mend.tmux.is_some());
+        mend.wait_until("the first screen", |screen| {
+            first_screen_drawn(screen, below)
+        });
+        if let Some(tmux) = &mut mend.tmux {
+            tmux.find_server();
+        }
         Some(mend)
     }
 
-    /// Starts `program` in `folders` as `term`, without waiting for anything.
+    /// Starts `program` in `folders` as `term`, through tmux when the profile says so, without
+    /// waiting for anything.
     fn launch(
         program: &Path,
         folders: Folders,
@@ -183,7 +193,16 @@ impl Mend {
         args: Vec<String>,
         env: BTreeMap<String, String>,
     ) -> Mend {
-        let session = session::spawn(program, &folders, term, &args, &env);
+        let tmux = term
+            .tmux_run()
+            .map(|command| Tmux::new(command, &folders.root));
+        let session = match &tmux {
+            None => session::spawn(program, &folders, term, &args, &env),
+            Some(tmux) => {
+                let (tmux_program, line) = tmux.command_line(program, &args, &folders.stderr);
+                session::spawn(&tmux_program, &folders, term, &line, &env)
+            }
+        };
         Mend {
             session,
             folders,
@@ -191,6 +210,7 @@ impl Mend {
             env,
             timeout: Mend::TIMEOUT,
             profile: term.name().to_string(),
+            tmux,
         }
     }
 
@@ -292,13 +312,20 @@ impl Mend {
         );
         self.input(report.into_bytes());
     }
-    /// Sends focus-out (`false`) or focus-in (`true`) as the outer terminal does.
-    pub fn focus(&mut self, _focused: bool) {
-        todo!("S077")
+    /// Sends focus-out (`false`) or focus-in (`true`) as the outer terminal does. Like a real
+    /// terminal, it sends nothing while the program has not asked for focus reports (mode
+    /// 1004), so a test that needs the report checks that it had an effect.
+    pub fn focus(&mut self, focused: bool) {
+        let mode = *lock(&self.session.shared.state).emulator.mode();
+        if mode.contains(TermMode::FOCUS_IN_OUT) {
+            let report: &[u8] = if focused { b"\x1b[I" } else { b"\x1b[O" };
+            self.input(report.to_vec());
+        }
     }
-    /// Test support: the socket of the run's tmux server; `None` without tmux.
+    /// Test support: the socket of the run's tmux server; `None` when mend does not run through
+    /// tmux.
     pub fn tmux_socket(&self) -> Option<&Path> {
-        todo!("S077")
+        self.tmux.as_ref().map(Tmux::socket)
     }
     /// Resizes the pseudo-terminal.
     pub fn resize(&mut self, columns: u16, rows: u16) {
@@ -501,10 +528,11 @@ fn quiet_step(seen: &Seen, now: Instant, deadline: Instant) -> Watch<Result<(), 
     })
 }
 
-/// Whether mend's first screen is drawn: the alternate screen holds its status line and no pane
-/// shows the `loading…` that stands in for a file still loading (D034).
-fn first_screen_drawn(screen: &Screen) -> bool {
-    let last = screen.size().1.saturating_sub(1);
+/// Whether mend's first screen is drawn: the alternate screen holds its status line, `below`
+/// rows above the bottom, and no pane shows the `loading…` that stands in for a file still
+/// loading (D034).
+fn first_screen_drawn(screen: &Screen, below: u16) -> bool {
+    let last = screen.size().1.saturating_sub(1 + below);
     screen.modes().alt_screen
         && !screen.row_text(last).is_empty()
         && !screen.text().contains(LOADING)
@@ -513,6 +541,10 @@ fn first_screen_drawn(screen: &Screen) -> bool {
 impl Drop for Mend {
     /// Waits for mend to exit, killing it after the timeout, and ends the writer thread.
     fn drop(&mut self) {
+        // The test's end ends tmux's server, and with it mend and the client the harness runs.
+        if let Some(tmux) = &self.tmux {
+            tmux.end(self.timeout);
+        }
         let shared = &self.session.shared;
         let running = lock(&shared.state).exit_code.is_none();
         // The end of a test closes the terminal mend runs in.

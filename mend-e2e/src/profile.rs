@@ -29,6 +29,10 @@ pub struct Term {
     kitty: bool,
     columns: u16,
     rows: u16,
+    /// mend runs inside a real tmux, the profile being the terminal around it (D074).
+    through_tmux: bool,
+    /// The command that runs tmux.
+    tmux_command: String,
 }
 
 impl Term {
@@ -45,6 +49,8 @@ impl Term {
             kitty,
             columns: 120,
             rows: 40,
+            through_tmux: false,
+            tmux_command: "tmux".to_string(),
         }
     }
 
@@ -138,13 +144,26 @@ impl Term {
             Term::mono(),
         ]
     }
-    /// The same profile with mend run inside a real tmux (D074).
+    /// The same profile with mend run inside a real tmux between the harness and mend (D074):
+    /// tmux on a private socket with `mend-e2e/tmux/readme.conf`, the harness as its outer
+    /// terminal.
     pub fn through_tmux(self) -> Term {
-        todo!("S077")
+        Term {
+            through_tmux: true,
+            ..self
+        }
     }
-    /// Test support: the same profile naming another command for tmux.
-    pub fn with_tmux_command(self, _command: &str) -> Term {
-        todo!("S077")
+    /// Test support: the same profile naming another command for tmux, which makes a machine
+    /// without `tmux`.
+    pub fn with_tmux_command(self, command: &str) -> Term {
+        Term {
+            tmux_command: command.to_string(),
+            ..self
+        }
+    }
+    /// The command that runs tmux when mend runs through it; `None` in a plain profile.
+    pub(crate) fn tmux_run(&self) -> Option<&str> {
+        self.through_tmux.then_some(self.tmux_command.as_str())
     }
     /// The profile's name as D072 writes it (`iterm2`, `apple_terminal`, ...).
     pub fn name(&self) -> &str {
@@ -190,18 +209,29 @@ impl Term {
         self
     }
     /// Why a test using this profile is skipped on this machine: the message names the profile
-    /// and the missing terminfo entry; `None` when the machine has the entry.
+    /// and the missing terminfo entry, or the missing `tmux` command of a profile run through
+    /// tmux; `None` when the machine has both.
     pub fn skip_reason(&self) -> Option<String> {
         let entry = self.terminfo_entry();
-        if has_terminfo_entry(&entry) {
-            None
-        } else {
-            Some(format!(
+        if !has_terminfo_entry(&entry) {
+            return Some(format!(
                 "skipped: the profile {} needs the terminfo entry {entry}, which this machine \
                  lacks",
                 self.name
-            ))
+            ));
         }
+        let command = self.tmux_run()?;
+        let runs = std::process::Command::new(command)
+            .arg("-V")
+            .output()
+            .is_ok();
+        (!runs).then(|| {
+            format!(
+                "skipped: the profile {} through tmux needs the tmux command {command}, which \
+                 this machine lacks",
+                self.name
+            )
+        })
     }
 }
 
