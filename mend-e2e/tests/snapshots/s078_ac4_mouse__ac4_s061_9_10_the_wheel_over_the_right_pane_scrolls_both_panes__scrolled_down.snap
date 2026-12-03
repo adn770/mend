@@ -1,0 +1,95 @@
+---
+source: mend-e2e/tests/s078_ac4_mouse.rs
+expression: screen.styled()
+---
+── 120x40 · cursor 84,19 block visible · modes alt-screen kitty=1 mouse paste ──
+┌files───────────────────────┐┌HEAD:large.txt──────────────────────────┐     ┌working tree─────────────────────────────┐
+│M large.txt                 ││   88 line 88                           │     │   88 line 88                            │
+│                            ││   89 line 89                           │     │   89 line 89                            │
+│                            ││   90 line 90                           │     │   90 line 90                            │
+│                            ││   91 line 91                           │     │   91 line 91                            │
+│                            ││   92 line 92                           │     │   92 line 92                            │
+│                            ││   93 line 93                           │     │   93 line 93                            │
+│                            ││   94 line 94                           │     │   94 line 94                            │
+│                            ││   95 line 95                           │     │   95 line 95                            │
+│                            ││   96 line 96                           │     │   96 line 96                            │
+│                            ││   97 line 97                           │     │   97 line 97                            │
+│                            ││   98 line 98                           │     │   98 line 98                            │
+│                            ││   99 line 99                           │     │   99 line 99                            │
+│                            ││  100~line 100                          │     │  100~line 100, changed                  │
+│                            ││  101 line 101                          │     │  101 line 101                           │
+│                            ││  102 line 102                          │     │  102 line 102                           │
+│                            ││  103 line 103                          │     │  103 line 103                           │
+│                            ││  104 line 104                          │     │  104 line 104                           │
+│                            ││  105 line 105                          │     │  105 line 105                           │
+│                            ││  106 line 106                          │     │  106 line 106                           │
+│                            ││  107 line 107                          │     │  107 line 107                           │
+│                            ││  108 line 108                          │     │  108 line 108                           │
+│                            ││  109 line 109                          │     │  109 line 109                           │
+│                            ││  110 line 110                          │     │  110 line 110                           │
+│                            ││  111 line 111                          │     │  111 line 111                           │
+│                            ││  112 line 112                          │     │  112 line 112                           │
+│                            ││  113 line 113                          │     │  113 line 113                           │
+│                            ││  114 line 114                          │     │  114 line 114                           │
+│                            ││  115 line 115                          │     │  115 line 115                           │
+│                            ││  116 line 116                          │     │  116 line 116                           │
+│                            ││  117 line 117                          │     │  117 line 117                           │
+│                            ││  118 line 118                          │     │  118 line 118                           │
+│                            ││  119 line 119                          │     │  119 line 119                           │
+│                            ││  120 line 120                          │     │  120 line 120                           │
+│                            ││  121 line 121                          │     │  121 line 121                           │
+│                            ││  122 line 122                          │     │  122 line 122                           │
+│                            ││  123 line 123                          │     │  123 line 123                           │
+│                            ││  124 line 124                          │     │  124 line 124                           │
+└────────────────────────────┘└────────────────────────────────────────┘     └─────────────────────────────────────────┘
+ file 1/1 · change 1/3                                                            ⌥↓ next · ⌥⇧→ take · ⌃Q quit · ⌃P keys
+── styles ──
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+acdddddddddddddddddddddddddddaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaffffffggggggggffffffffffffffffffffffffffafffffbffffffgggggggghhhhhhhhhffffffffffffffffffb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaeeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+── legend ──
+a  fg default  bg default
+b  fg p6  bg default  bold
+c  fg #6ea8fe  bg default  bold
+d  fg default  bg default  bold
+e  fg #f8f8f2  bg default
+f  fg default  bg #1f2f4a
+g  fg #f8f8f2  bg #1f2f4a
+h  fg #f8f8f2  bg #33507d

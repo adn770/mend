@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use mend_e2e::{Color, Mend, Screen, Term};
+use mend_e2e::{Color, Mend, MouseButton, MouseKind, Screen, Term};
 
 /// Starts mend on the `modified` fixture, or on the fixture given first, as `term`, or ends the
 /// calling test (a skip, noted on standard error by `Mend::start`) when the machine lacks the
@@ -122,6 +122,14 @@ pub fn notes_working_tree() -> String {
         }
     }
     lines.iter().map(|l| format!("{l}\n")).collect()
+}
+
+/// Clicks the cell at `col`, `row` with the left button and waits for the click to have been
+/// handled.
+pub fn click(mend: &mut Mend, col: u16, row: u16) {
+    mend.mouse(MouseKind::Down(MouseButton::Left), col, row);
+    mend.mouse(MouseKind::Up(MouseButton::Left), col, row);
+    mend.settle();
 }
 
 /// The text of `name` in the repository of `mend`, read from disk.

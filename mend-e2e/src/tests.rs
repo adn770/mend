@@ -334,3 +334,55 @@ fn ac2_ending_a_tmux_whose_server_was_not_looked_up_still_waits_for_its_end() {
     tmux.end(Mend::TIMEOUT);
     assert!(!tmux::alive(pid), "the server {pid} outlives the run");
 }
+
+/// The screen an emulator of `columns` x 2 shows once it has read `bytes`.
+fn screen_after(columns: usize, bytes: &[u8]) -> Screen {
+    let mut emulator = Emulator::new(
+        EmulatorConfig::default(),
+        &TermSize::new(columns, 2),
+        VoidListener,
+    );
+    let mut parser: Processor = Processor::new();
+    parser.advance(&mut emulator, bytes);
+    grid::snapshot(&emulator)
+}
+
+#[test]
+fn ac5_the_underline_colour_of_a_cell_is_read_from_sgr_58() {
+    // `a` underlined in 24-bit red, `b` underlined in the text colour, `c` plain.
+    let screen = screen_after(4, b"\x1b[4;58:2::255:0:0ma\x1b[59mb\x1b[0mc");
+    assert_eq!(screen.underline_color(0, 0), Some(Color::Rgb(255, 0, 0)));
+    assert!(screen.cell(1, 0).unwrap().attrs.underline);
+    assert_eq!(screen.underline_color(1, 0), None);
+    assert_eq!(screen.underline_color(2, 0), None);
+}
+
+#[test]
+fn ac5_the_underline_colour_outside_the_screen_is_none() {
+    let screen = screen_after(4, b"\x1b[4;58:2::255:0:0mabcd");
+    assert_eq!(screen.underline_color(3, 0), Some(Color::Rgb(255, 0, 0)));
+    assert_eq!(screen.underline_color(4, 0), None);
+    assert_eq!(screen.underline_color(0, 2), None);
+    assert_eq!(screen.underline_color(u16::MAX, u16::MAX), None);
+}
+
+#[test]
+fn ac5_a_screen_built_by_hand_has_no_underline_colour() {
+    let screen = Screen::new(
+        1,
+        1,
+        vec![Cell {
+            ch: 'a',
+            fg: Color::Default,
+            bg: Color::Default,
+            attrs: Attrs {
+                underline: true,
+                ..Attrs::default()
+            },
+            wide_continuation: false,
+        }],
+        screen_after(1, b"").cursor(),
+        screen_after(1, b"").modes(),
+    );
+    assert_eq!(screen.underline_color(0, 0), None);
+}

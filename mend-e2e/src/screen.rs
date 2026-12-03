@@ -124,6 +124,11 @@ impl Screen {
         let at = usize::from(row) * usize::from(self.columns) + usize::from(col);
         self.cells.get(at).copied()
     }
+    /// The colour of the underline of the cell at `col`, `row` (SGR 58); `None` when the cell
+    /// has no underline colour of its own, or lies outside the screen.
+    pub fn underline_color(&self, _col: u16, _row: u16) -> Option<Color> {
+        todo!("S078")
+    }
     /// Every cell, row by row.
     pub fn cells(&self) -> &[Cell] {
         &self.cells

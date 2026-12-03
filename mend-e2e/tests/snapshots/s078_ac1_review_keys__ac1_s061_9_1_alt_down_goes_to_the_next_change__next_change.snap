@@ -1,0 +1,104 @@
+---
+source: mend-e2e/tests/s078_ac1_review_keys.rs
+expression: screen.styled()
+---
+── 120x40 · cursor 81,10 block visible · modes alt-screen kitty=1 mouse paste ──
+┌files───────────────────────┐┌HEAD:notes.txt──────────────────────────┐     ┌working tree─────────────────────────────┐
+│M notes.txt                 ││ 1 line 1                               │     │ 1 line 1                                │
+│M src/app.py                ││ 2 line 2                               │     │ 2 line 2                                │
+│                            ││ 3 line 3                               │     │ 3 line 3                                │
+│                            ││ 4 line 4                               │     │ 4 line 4                                │
+│                            ││ 5~line 5                               │     │ 5~line 5, changed                       │
+│                            ││ 6 line 6                               │     │ 6 line 6                                │
+│                            ││ 7 line 7                               │     │ 7 line 7                                │
+│                            ││ 8 line 8                               │     │ 8 line 8                                │
+│                            ││ 9 line 9                               │     │ 9 line 9                                │
+│                            ││10 line 10                              │     │10 line 10                               │
+│                            ││11-line 11                              │ 🭝🬎🭜🬂│11 line 12                               │
+│                            ││12 line 12                              │     │12 line 13                               │
+│                            ││13 line 13                              │     │13 line 14                               │
+│                            ││14 line 14                              │     │14 line 15                               │
+│                            ││15 line 15                              │     │15 line 16                               │
+│                            ││16 line 16                              │ 🭈🭆🭂 │16+an inserted line                      │
+│                            ││17 line 17                              │🬂🬂🭘  │17 line 17                               │
+│                            ││18 line 18                              │     │18 line 18                               │
+│                            ││19 line 19                              │     │19 line 19                               │
+│                            ││20 line 20                              │     │20 line 20                               │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+│                            ││                                        │     │                                         │
+└────────────────────────────┘└────────────────────────────────────────┘     └─────────────────────────────────────────┘
+ file 1/2 · change 2/3                                                            ⌥↓ next · ⌥⇧→ take · ⌃Q quit · ⌃P keys
+── styles ──
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+acdddddddddddddddddddddddddddaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+afaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaggghhhhhhgggggggggggggggggggggggggggggggagggggbggghhhhhhiiiiiiiiigggggggggggggggggggggggb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabjjjkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalllmmmmmmmllllllllllllllllllllllllllllllalnnnnbaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajjjkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjaaooopbpppqqqqqqqqqqqqqqqqppppppppppppppppppppppb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaoooaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaeeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+── legend ──
+a  fg default  bg default
+b  fg p6  bg default  bold
+c  fg #6ea8fe  bg default  bold
+d  fg default  bg default  bold
+e  fg #f8f8f2  bg default
+f  fg #6ea8fe  bg default
+g  fg default  bg #1f2f4a
+h  fg #f8f8f2  bg #1f2f4a
+i  fg #f8f8f2  bg #33507d
+j  fg default  bg default  underline
+k  fg #f8f8f2  bg default  underline
+l  fg default  bg #3a1f3a
+m  fg #f8f8f2  bg #3a1f3a
+n  fg #3a1f3a  bg default
+o  fg #1e3a28  bg default
+p  fg default  bg #1e3a28
+q  fg #f8f8f2  bg #1e3a28
