@@ -7,10 +7,10 @@
 //!
 //! - the four sections are the `##` headings `Installation`, `Use`, `Configuration` and
 //!   `Terminal setup`, in that order (other headings may sit between or under them);
-//! - the key tables are three, under the `####` headings `Review`, `Editing` and `Sidebar`, each
-//!   with the header `| Action | Meld | Vim |` and one row per action of that kind in S033 (review,
-//!   editing, sidebar actions), with the action's kebab-case name as the first
-//!   cell's code span, and each key sequence of the keymap's default bindings (every context) as
+//! - the key tables are four, under the `####` headings `Review`, `Editing`, `Sidebar` and
+//!   `History`, each with the header `| Action | Meld | Vim |` and one row per action of that kind
+//!   in S033 (review, editing, sidebar actions) and D076 (the five history actions, S089), with the
+//!   action's kebab-case name as the first cell's code span, and each key sequence of the keymap's default bindings (every context) as
 //!   one code span in the cell; a cell without code spans (`-`) means no default key; vim's own
 //!   motions and the vim command-line commands are text below the tables, not rows; any column
 //!   after `Vim` (the README's `What it does`) is free text for the reader and is not tested;
@@ -183,8 +183,18 @@ fn key_table_text(title: &str) -> String {
 
 type KeyRow = (String, BTreeSet<String>, BTreeSet<String>);
 
-/// The three key tables of the README: Review, Editing and Sidebar.
-const KEY_TABLES: [&str; 3] = ["Review", "Editing", "Sidebar"];
+/// The four key tables of the README: Review, Editing, Sidebar and History (S089 moved the five
+/// history actions out of the Sidebar table into their own).
+const KEY_TABLES: [&str; 4] = ["Review", "Editing", "Sidebar", "History"];
+
+/// The five history actions (D076), the rows of the README's History table.
+const HISTORY_ACTIONS: [&str; 5] = [
+    "toggle-history",
+    "next-commit",
+    "previous-commit",
+    "toggle-navigator",
+    "toggle-details",
+];
 
 /// The README's key tables, all rows.
 fn readme_key_rows() -> Vec<KeyRow> {
@@ -230,14 +240,15 @@ fn actions_of(title: &str) -> Vec<Action> {
         .filter(|a| match title {
             "Review" => a.is_review(),
             "Editing" => a.is_editing(),
-            _ => !a.is_review() && !a.is_editing(),
+            "History" => HISTORY_ACTIONS.contains(&a.name()),
+            _ => !a.is_review() && !a.is_editing() && !HISTORY_ACTIONS.contains(&a.name()),
         })
         .collect()
 }
 
-/// AC2 (D003, D036, D050, D063; Q245): each of the three key tables, Review, Editing and
-/// Sidebar, has one row per action of its kind in S033, and each row's meld and vim keys equal the
-/// default tables' keys.
+/// AC2 (D003, D036, D050, D063, D076; Q245): each of the four key tables, Review, Editing,
+/// Sidebar and History, has one row per action of its kind in S033 and D076, and each row's meld
+/// and vim keys equal the default tables' keys.
 #[test]
 fn ac2_key_tables_match_default_tables() {
     let mut problems = Vec::new();
@@ -325,7 +336,7 @@ fn ac15_key_tables_show_example_notation() {
 }
 
 /// The settings of `design/mend.md` §9, as the configuration file names them.
-const SETTINGS: [&str; 14] = [
+const SETTINGS: [&str; 15] = [
     "keymap",
     "theme_dark",
     "theme_light",
@@ -340,6 +351,7 @@ const SETTINGS: [&str; 14] = [
     "indent_width",
     "tab_width",
     "mouse",
+    "navigator_height",
 ];
 
 /// The key sections' rows: `[keys.meld]`, and the vim modes either as the one generic row
@@ -480,6 +492,7 @@ fn ac4_options_table_lists_every_option_and_help_shows_each() {
         "--merge-base",
         "--untracked",
         "--no-index",
+        "--log",
         "--keymap",
         "--band-style",
         "--clipboard",
@@ -739,4 +752,76 @@ fn ac12_readme_default_of_key_symbols_is_the_code_default() {
         &default_value(&row[1]),
         &defaults
     ));
+}
+
+/// AC2 (D076; Q300): the README has a `History` key table of exactly the five history actions,
+/// and the Sidebar table no longer lists them.
+#[test]
+fn ac2_history_table_holds_the_five_actions_and_sidebar_table_none_of_them() {
+    let history: Vec<String> = readme_key_rows_of("History")
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect();
+    assert_eq!(
+        history, HISTORY_ACTIONS,
+        "the History table's rows, in order"
+    );
+    let sidebar: Vec<String> = readme_key_rows_of("Sidebar")
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect();
+    for action in HISTORY_ACTIONS {
+        assert!(
+            !sidebar.iter().any(|n| n == action),
+            "the Sidebar table still lists `{action}`"
+        );
+    }
+}
+
+/// AC2 (D076): the options table lists `--log [<rev-range>]` (that `mend --help` shows it is
+/// AC4's test).
+#[test]
+fn ac2_options_table_lists_log_with_its_range() {
+    let table = table_with_header(readme(), &["Option", "Meaning"]);
+    let row = table
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s.starts_with("--log")))
+        .expect("the options table has a row for `--log`");
+    assert!(
+        code_spans(&row[0])
+            .iter()
+            .any(|s| s == "--log [<rev-range>]"),
+        "the option is written `--log [<rev-range>]`: {row:?}"
+    );
+}
+
+/// AC2 (D076): the settings table lists `navigator_height` with the default of the code, 33, and
+/// the range the configuration parser accepts (20 to 80) in the row.
+#[test]
+fn ac2_settings_table_lists_navigator_height_with_its_default() {
+    let table = table_with_header(readme(), &["Setting", "Default"]);
+    let row = table
+        .rows
+        .iter()
+        .find(|r| code_spans(&r[0]).iter().any(|s| s == "navigator_height"))
+        .expect("the settings table has a row for `navigator_height`");
+    let defaults = defaults_from(None).expect("the defaults");
+    assert_eq!(defaults.navigator_height, 33, "the code default");
+    assert_eq!(default_value(&row[1]), "33", "its default: `{}`", row[1]);
+    assert!(
+        is_code_default("navigator_height", &default_value(&row[1]), &defaults),
+        "the README default is the code default"
+    );
+    let accepted: Vec<u8> = (0..=u8::MAX)
+        .filter(|n| defaults_from(Some(&format!("navigator_height = {n}"))).is_ok())
+        .collect();
+    let (Some(low), Some(high)) = (accepted.first(), accepted.last()) else {
+        panic!("the parser accepts some `navigator_height`");
+    };
+    let text = row.join(" ");
+    assert!(
+        text.contains(&format!("{low} to {high}")),
+        "the row gives the range {low} to {high}: {row:?}"
+    );
 }
