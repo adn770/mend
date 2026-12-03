@@ -254,3 +254,83 @@ fn ac2_a_missing_source_folder_makes_nothing_stale() {
 fn stale(binary: &Path, source: &Path) -> Option<PathBuf> {
     folders::stale_source(binary, &[source.to_path_buf()])
 }
+
+/// Whether this machine runs `tmux`; the tests through tmux return early otherwise.
+fn has_tmux() -> bool {
+    std::process::Command::new("tmux")
+        .arg("-V")
+        .output()
+        .is_ok()
+}
+
+#[test]
+fn ac2_through_tmux_the_process_gets_the_harness_environment() {
+    // S077: the program tmux runs in its pane gets the variables of D072; tmux adds its own.
+    if !has_tmux() {
+        return;
+    }
+    let term = Term::iterm2().size(1000, 60).through_tmux();
+    let folders = folders_with_repo();
+    let env = folders::environment(&folders, &term);
+    let args = ["-c", "/usr/bin/env; echo END-OF-ENV; exec cat"].map(String::from);
+    let mut probe = Mend::launch(
+        Path::new("/bin/sh"),
+        folders,
+        &term,
+        args.to_vec(),
+        env.clone(),
+    );
+    probe.wait_for_text("END-OF-ENV");
+    let text = probe.screen().text();
+    let got: BTreeMap<String, String> = text
+        .lines()
+        .take_while(|line| *line != "END-OF-ENV")
+        .filter_map(|line| line.split_once('='))
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    for name in [
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME",
+        "TMPDIR",
+        "TZ",
+        "PATH",
+    ] {
+        assert_eq!(got.get(name), env.get(name), "{name} in\n{text}");
+    }
+    assert_eq!(got["HOME"], probe.home().to_str().unwrap());
+    assert_eq!(got["TZ"], "UTC");
+    // Inside tmux, the terminal is tmux's.
+    assert!(got.contains_key("TMUX"), "{text}");
+}
+
+#[test]
+fn ac2_ending_a_tmux_whose_server_was_not_looked_up_still_waits_for_its_end() {
+    // A start that times out before its first screen never looks the server up; the end of the
+    // run must still leave no server behind.
+    if !has_tmux() {
+        return;
+    }
+    let folders = Folders::create();
+    let tmux = Tmux::new("tmux", &folders.root);
+    let socket = tmux.socket().to_path_buf();
+    let conf = Path::new(env!("CARGO_MANIFEST_DIR")).join("tmux/readme.conf");
+    let started = std::process::Command::new("tmux")
+        .arg("-S")
+        .arg(&socket)
+        .arg("-f")
+        .arg(&conf)
+        .args(["new-session", "-d", "exec cat"])
+        .status()
+        .unwrap();
+    assert!(started.success());
+    let pid = std::process::Command::new("tmux")
+        .arg("-S")
+        .arg(&socket)
+        .args(["display-message", "-p", "#{pid}"])
+        .output()
+        .unwrap();
+    let pid: u32 = String::from_utf8_lossy(&pid.stdout).trim().parse().unwrap();
+    tmux.end(Mend::TIMEOUT);
+    assert!(!tmux::alive(pid), "the server {pid} outlives the run");
+}

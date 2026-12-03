@@ -4,6 +4,7 @@
 use std::ops::Range;
 use std::path::Path;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use mend_e2e::{Color, Mend, Screen, Term};
 
@@ -305,4 +306,82 @@ pub mod build {
         let cells = rows.iter().flat_map(|row| row.chars().map(plain)).collect();
         screen(columns, cells)
     }
+}
+
+/// iTerm2 with mend run through a real tmux (S077).
+pub fn tmux_term() -> Term {
+    Term::iterm2().through_tmux()
+}
+
+/// Runs `tmux -S <socket of mend> <args>` and gives its standard output, trimmed, when tmux
+/// succeeds. The command is `tmux`, as in [`tmux_term`]; the harness runs the same command from
+/// the profile, which these suites never change.
+pub fn try_tmux(mend: &Mend, args: &[&str]) -> Option<String> {
+    let socket = mend.tmux_socket().expect("mend runs through tmux");
+    let output = Command::new("tmux")
+        .arg("-S")
+        .arg(socket)
+        .args(args)
+        .output()
+        .unwrap_or_else(|e| panic!("tmux does not run: {e}"));
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// As [`try_tmux`]; panics when tmux fails.
+pub fn tmux(mend: &Mend, args: &[&str]) -> String {
+    try_tmux(mend, args).unwrap_or_else(|| panic!("tmux {args:?} failed"))
+}
+
+/// The process id of mend's tmux server.
+pub fn tmux_server(mend: &Mend) -> u32 {
+    let pid = tmux(mend, &["display-message", "-p", "#{pid}"]);
+    pid.parse()
+        .unwrap_or_else(|e| panic!("tmux gave the pid {pid:?}: {e}"))
+}
+
+/// The size of tmux's client, the harness's terminal, as `<columns>x<rows>`.
+pub fn client_size(mend: &Mend) -> String {
+    tmux(
+        mend,
+        &["list-clients", "-F", "#{client_width}x#{client_height}"],
+    )
+}
+
+/// Waits until tmux's client flags (`#{client_flags}`) satisfy `holds`, up to
+/// [`Mend::TIMEOUT`]: tmux handles what the harness sends on its own time.
+pub fn wait_client_flags(mend: &Mend, holds: impl Fn(&str) -> bool) {
+    let deadline = Instant::now() + Mend::TIMEOUT;
+    loop {
+        let flags = tmux(mend, &["list-clients", "-F", "#{client_flags}"]);
+        if holds(&flags) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "tmux's client flags stay {flags:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Whether the process `pid` exists, by `kill -0`.
+pub fn alive(pid: u32) -> bool {
+    Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// Presses `select` then copies, and returns once the copy is made: input is handled in order,
+/// so once the overlay that `ctrl+p` opens shows, the copy before it has been made.
+pub fn copy(mend: &mut Mend, select: &str) {
+    mend.press(select);
+    mend.press("ctrl+c");
+    mend.press("ctrl+p");
+    mend.wait_for_text("⎋ or ⌃P to close");
+    mend.settle();
 }

@@ -18,6 +18,7 @@ mod session;
 mod snapshot;
 #[cfg(test)]
 mod tests;
+mod tmux;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -31,6 +32,7 @@ use portable_pty::PtySize;
 
 use folders::Folders;
 use session::{Session, Watch, lock};
+use tmux::Tmux;
 
 pub use profile::{Options, Term};
 pub use screen::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
@@ -289,6 +291,14 @@ impl Mend {
             u32::from(row) + 1
         );
         self.input(report.into_bytes());
+    }
+    /// Sends focus-out (`false`) or focus-in (`true`) as the outer terminal does.
+    pub fn focus(&mut self, _focused: bool) {
+        todo!("S077")
+    }
+    /// Test support: the socket of the run's tmux server; `None` without tmux.
+    pub fn tmux_socket(&self) -> Option<&Path> {
+        todo!("S077")
     }
     /// Resizes the pseudo-terminal.
     pub fn resize(&mut self, columns: u16, rows: u16) {

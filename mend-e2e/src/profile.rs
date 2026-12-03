@@ -138,6 +138,14 @@ impl Term {
             Term::mono(),
         ]
     }
+    /// The same profile with mend run inside a real tmux (D074).
+    pub fn through_tmux(self) -> Term {
+        todo!("S077")
+    }
+    /// Test support: the same profile naming another command for tmux.
+    pub fn with_tmux_command(self, _command: &str) -> Term {
+        todo!("S077")
+    }
     /// The profile's name as D072 writes it (`iterm2`, `apple_terminal`, ...).
     pub fn name(&self) -> &str {
         self.name
