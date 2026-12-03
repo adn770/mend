@@ -985,3 +985,12 @@ fn ac2_the_loaded_configuration_carries_the_clipboard_option() {
         ClipboardMode::Auto
     );
 }
+
+/// S087: the status line shows an exit's message without the `mend: ` of its line.
+#[test]
+fn an_exits_message_is_its_line_without_the_mend_prefix() {
+    let exit = Exit::runtime("not a git repository\n(or any parent)");
+    assert_eq!(exit.message(), "not a git repository (or any parent)");
+    assert_eq!(exit.line(), "mend: not a git repository (or any parent)");
+    assert_eq!(Exit::no_commits().message(), "no commits");
+}

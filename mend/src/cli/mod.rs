@@ -154,6 +154,12 @@ impl Exit {
         &self.line
     }
 
+    /// The message alone, without the `mend: ` its line starts with: what the status line shows
+    /// when the error comes after the start (D076).
+    pub fn message(&self) -> &str {
+        todo!("S087")
+    }
+
     /// Control characters, line ends included, become spaces: whatever the message quotes (a
     /// path, an argument, a library's text), the result stays one line (D051).
     fn with_code(code: i32, message: &str) -> Exit {

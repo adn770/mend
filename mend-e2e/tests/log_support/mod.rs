@@ -347,3 +347,23 @@ pub fn walk_shorts(repo: &Path, count: usize) -> Vec<String> {
         .map(str::to_string)
         .collect()
 }
+
+/// The rows of `screen` above the status line, joined: the comparison area, the sidebar and the
+/// navigator, as `toggle-history` must restore them (D076).
+pub fn above_status(screen: &Screen) -> String {
+    (0..screen.size().1 - 1)
+        .map(|row| screen.row_text(row))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The names of the regions drawn focused, or `None` on a screen whose regions are not all
+/// drawn yet, so that a `wait_for` predicate never panics.
+pub fn focus_of(screen: &Screen) -> Option<Vec<&'static str>> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| focused_regions(screen))).ok()
+}
+
+/// Whether `screen` is the history view: its status line counts commits (D076).
+pub fn is_history(screen: &Screen) -> bool {
+    status_line(screen).contains("commit ")
+}

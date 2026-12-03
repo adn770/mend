@@ -310,6 +310,12 @@ def test_ac4_working_tree_and_index_are_clean(repo, home):
     assert out(repo, home, "status", "--porcelain=v2", "-uall", "--ignored") == ""
 
 
+def test_ac4_index_is_refreshed_so_diff_index_sees_no_change(repo, home):
+    # Without a refresh the index still holds the times before `finish` set them, so git
+    # commands that read the index without refreshing it (as mend does) see stat changes.
+    assert out(repo, home, "diff-index", "--numstat", "HEAD") == ""
+
+
 # ---- AC5: speed ----------------------------------------------------------------------------
 
 
