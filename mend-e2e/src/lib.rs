@@ -166,8 +166,8 @@ impl Mend {
         let binary = folders::mend_binary();
         let folders = Folders::create();
         folders::make_fixture(fixture, &folders.repo);
-        if let Some(text) = &options.config {
-            folders::write_config(&folders, text);
+        if let Some(text) = folders::run_config(&term, options.config.as_deref()) {
+            folders::write_config(&folders, &text);
         }
         let env = folders::environment(&folders, &term);
         let mut args = vec!["--clipboard".to_string(), "terminal".to_string()];

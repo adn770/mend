@@ -87,11 +87,15 @@ impl Tmux {
     /// Ends the server, which ends mend and the client, and waits up to `timeout` for the
     /// server's process to be gone.
     pub(crate) fn end(&self, timeout: Duration) {
-        // `kill-server` returns once the server has gone, so a server never looked up (a start
-        // that timed out before its first screen) is not left behind either; a start waits the
-        // whole timeout before failing, so its server has made its socket by then.
+        // `kill-server` can return before the server has gone (on Linux), so a server never
+        // looked up (a start that timed out before its first screen) is looked up now; a start
+        // waits the whole timeout before failing, so its server has made its socket by then.
+        let server = self.server.or_else(|| {
+            self.run(&["display-message", "-p", "#{pid}"])
+                .and_then(|pid| pid.parse().ok())
+        });
         let _ = self.run(&["kill-server"]);
-        let Some(pid) = self.server else {
+        let Some(pid) = server else {
             return;
         };
         // The server runs as a daemon, not as a child of the harness: nothing signals its end,

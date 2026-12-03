@@ -91,22 +91,12 @@ impl Drop for Folders {
     }
 }
 
-/// The `mend` binary built from the workspace, beside the test executable's `deps` folder;
-/// refused when a source of mend changed after it was built, as happens when
+/// The `mend` binary built from the workspace, in the first folder above the test executable
+/// that holds one; refused when a source of mend changed after it was built, as happens when
 /// `cargo test -p mend-e2e` runs without `cargo build -p mend`.
 pub(crate) fn mend_binary() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_else(|e| panic!("no test executable: {e}"));
-    let mut dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
-    if dir.ends_with("deps") {
-        dir.pop();
-    }
-    let binary = dir.join(format!("mend{}", std::env::consts::EXE_SUFFIX));
-    if !binary.is_file() {
-        panic!(
-            "{} is missing: build it with `cargo build -p mend`",
-            binary.display()
-        );
-    }
+    let binary = locate_binary(&exe);
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let sources = [
         "Cargo.lock",
@@ -128,16 +118,59 @@ pub(crate) fn mend_binary() -> PathBuf {
     binary
 }
 
-/// The `mend` binary for the test executable `exe` (D075).
+/// The `mend` binary for the test executable `exe` (D075): the one in the first folder above it
+/// that holds one, whatever folder layout Cargo uses (`target/debug/deps/` or
+/// `target/debug/build/<package>/<hash>/out/`). The search stops at Cargo's build folder, the
+/// nearest folder above holding `CACHEDIR.TAG`, whatever `CARGO_TARGET_DIR` names it (Q286); it
+/// panics, as `mend_binary` does when the binary is missing, when no folder up to there holds
+/// one, or when no build folder is above `exe`.
 pub(crate) fn locate_binary(exe: &Path) -> PathBuf {
-    let _ = exe;
-    todo!("S082")
+    let name = format!("mend{}", std::env::consts::EXE_SUFFIX);
+    let folders: Vec<&Path> = exe.ancestors().skip(1).collect();
+    let build_folder = folders
+        .iter()
+        .position(|dir| dir.join("CACHEDIR.TAG").is_file());
+    let found = build_folder.and_then(|last| {
+        folders[..=last]
+            .iter()
+            .map(|dir| dir.join(&name))
+            .find(|binary| binary.is_file())
+    });
+    found.unwrap_or_else(|| {
+        // Named where the binary of the usual layout would be, beside the `deps` folder.
+        let mut dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        if dir.ends_with("deps") {
+            dir.pop();
+        }
+        panic!(
+            "{} is missing: build it with `cargo build -p mend`",
+            dir.join(&name).display()
+        )
+    })
 }
 
-/// The text of the configuration file a run of `term` gets (D075).
+/// The text of the configuration file a run of `term` gets (D075): the test's own `config`, with
+/// `key_symbols = "plain"` in front for the profiles that pin plain key names, unless the test
+/// sets `key_symbols` itself or its text is invalid; `None` when the run needs no file.
 pub(crate) fn run_config(term: &Term, config: Option<&str>) -> Option<String> {
-    let _ = (term, config);
-    todo!("S082")
+    if !term.pins_plain_keys() {
+        return config.map(str::to_string);
+    }
+    let text = config.unwrap_or_default();
+    let parses =
+        |text: &str| mend_core::config::parse_config(Path::new("config.toml"), Some(text)).is_ok();
+    // An invalid text is kept as written, so the error mend reports names the test's own line.
+    if !parses(text) {
+        return Some(text.to_string());
+    }
+    // In front of the test's text, so the setting stays outside its tables. A valid text that no
+    // longer parses with it sets `key_symbols` itself, whose value wins.
+    let pinned = format!("key_symbols = \"plain\"\n{text}");
+    Some(if parses(&pinned) {
+        pinned
+    } else {
+        text.to_string()
+    })
 }
 
 /// The first file under `sources` (files or folders, walked through) changed after `binary`

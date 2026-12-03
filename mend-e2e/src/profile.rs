@@ -19,6 +19,15 @@ const TERMINFO_DIRS: [&str; 6] = [
 /// The colour every dark profile answers (D072, Q272).
 const DARK: (u8, u8, u8) = (0x1e, 0x1e, 0x1e);
 
+/// Who decides how keys are written on screen in a profile's runs (D075).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KeyNotation {
+    /// Left to mend's automatic choice, which reads the terminal's environment.
+    LeftToMend,
+    /// Pinned to plain key names with `key_symbols = "plain"` in the run's configuration.
+    PinnedPlain,
+}
+
 /// A named terminal profile (D072): its environment, its answers to mend's queries and its
 /// size.
 #[derive(Clone, Debug)]
@@ -33,6 +42,8 @@ pub struct Term {
     through_tmux: bool,
     /// The command that runs tmux.
     tmux_command: String,
+    /// Who decides the key notation in the profile's runs (D075).
+    key_notation: KeyNotation,
 }
 
 impl Term {
@@ -41,6 +52,7 @@ impl Term {
         vars: &[(&'static str, &str)],
         background: Option<(u8, u8, u8)>,
         kitty: bool,
+        key_notation: KeyNotation,
     ) -> Term {
         Term {
             name,
@@ -51,6 +63,7 @@ impl Term {
             rows: 40,
             through_tmux: false,
             tmux_command: "tmux".to_string(),
+            key_notation,
         }
     }
 
@@ -62,9 +75,11 @@ impl Term {
                 ("TERM", "xterm-256color"),
                 ("COLORTERM", "truecolor"),
                 ("TERM_PROGRAM", "iTerm.app"),
+                ("LC_TERMINAL", "iTerm2"),
             ],
             Some(DARK),
             true,
+            KeyNotation::LeftToMend,
         )
     }
     /// iTerm2 with a light background.
@@ -85,6 +100,7 @@ impl Term {
             ],
             Some(DARK),
             false,
+            KeyNotation::LeftToMend,
         )
     }
     /// A Linux shell over SSH from iTerm2.
@@ -98,6 +114,7 @@ impl Term {
             ],
             Some(DARK),
             true,
+            KeyNotation::LeftToMend,
         )
     }
     /// tmux: no background answer, no kitty keys.
@@ -107,6 +124,7 @@ impl Term {
             &[("TERM", "tmux-256color"), ("COLORTERM", "truecolor")],
             None,
             false,
+            KeyNotation::PinnedPlain,
         )
     }
     /// kitty.
@@ -116,11 +134,18 @@ impl Term {
             &[("TERM", "xterm-kitty"), ("COLORTERM", "truecolor")],
             Some(DARK),
             true,
+            KeyNotation::PinnedPlain,
         )
     }
     /// A basic 16-colour `xterm`.
     pub fn basic16() -> Term {
-        Term::profile("basic16", &[("TERM", "xterm")], None, false)
+        Term::profile(
+            "basic16",
+            &[("TERM", "xterm")],
+            None,
+            false,
+            KeyNotation::PinnedPlain,
+        )
     }
     /// A terminal run with `NO_COLOR=1`.
     pub fn mono() -> Term {
@@ -129,6 +154,7 @@ impl Term {
             &[("TERM", "xterm-256color"), ("NO_COLOR", "1")],
             None,
             false,
+            KeyNotation::PinnedPlain,
         )
     }
     /// The eight profiles, in the order of D072's table.
@@ -160,6 +186,12 @@ impl Term {
             tmux_command: command.to_string(),
             ..self
         }
+    }
+    /// Whether the profile's runs pin plain key names (`tmux`, `kitty`, `basic16`, `mono` and the
+    /// profiles made from them); the others leave the notation to mend's automatic choice
+    /// (D075).
+    pub(crate) fn pins_plain_keys(&self) -> bool {
+        self.key_notation == KeyNotation::PinnedPlain
     }
     /// The command that runs tmux when mend runs through it; `None` in a plain profile.
     pub(crate) fn tmux_run(&self) -> Option<&str> {

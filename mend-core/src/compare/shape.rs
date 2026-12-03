@@ -131,7 +131,8 @@ type Samples = [BandOwner; SAMPLES_X * SAMPLES_Y];
 /// Who covers each sample of the cell at `row` and `column`, in the order of the mask's bits.
 fn owners(bands: &[(usize, Edges)], row: usize, column: usize, width: usize) -> Samples {
     let mut samples: Samples = [None; SAMPLES_X * SAMPLES_Y];
-    for (j, line) in samples.chunks_exact_mut(SAMPLES_X).enumerate() {
+    let (lines, _) = samples.as_chunks_mut::<SAMPLES_X>();
+    for (j, line) in lines.iter_mut().enumerate() {
         let y = row as f64 + (j as f64 + 0.5) / SAMPLES_Y as f64;
         for (i, sample) in line.iter_mut().enumerate() {
             let x = column as f64 + (i as f64 + 0.5) / SAMPLES_X as f64;
