@@ -8,6 +8,7 @@
 //! harness's own tests can check what it does: the run's folders, the bytes it sent, a shorter
 //! timeout, and starting with arguments and a configuration file.
 
+pub mod film;
 mod folders;
 pub mod gallery;
 mod grid;

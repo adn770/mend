@@ -13,3 +13,4 @@ mend-core = { path = "../mend-core" }
 insta = "1"
 ab_glyph = "0.2"
 png = "0.18"
+gif = "0.14"
