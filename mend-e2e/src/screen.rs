@@ -45,6 +45,20 @@ pub struct Cell {
     pub attrs: Attrs,
 }
 
+impl Cell {
+    /// A cell holding `ch` in the terminal's own colours, with no attribute; `wide_continuation`
+    /// marks the second cell of a wide character.
+    pub(crate) fn plain(ch: char, wide_continuation: bool) -> Cell {
+        Cell {
+            ch,
+            wide_continuation,
+            fg: Color::Default,
+            bg: Color::Default,
+            attrs: Attrs::default(),
+        }
+    }
+}
+
 /// The shape of the cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CursorShape {

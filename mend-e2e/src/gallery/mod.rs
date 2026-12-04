@@ -19,6 +19,7 @@ use ab_glyph::FontArc;
 use crate::screen::Screen;
 use crate::snapshot::Snapshot;
 
+pub(crate) use draw::draw_screen;
 pub use draw::{Picture, changed_cells, draw};
 pub use files::{default_folder, snapshot_name, stored_body, stored_snapshot, test_name};
 pub use host::{Host, VarFn, find_fonts};

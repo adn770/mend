@@ -3,8 +3,50 @@
 use ab_glyph::{Font, FontArc, GlyphId, PxScale, ScaleFont, point};
 
 use super::{CELL_HEIGHT, CELL_WIDTH, Fonts};
-use crate::screen::{Cell, Color, CursorShape};
+use crate::screen::{Cell, Color, Cursor, CursorShape, Screen};
 use crate::snapshot::Snapshot;
+
+/// The cells a picture is drawn from: a snapshot, or a screen read as its snapshot would be.
+trait Grid {
+    /// Columns and rows.
+    fn size(&self) -> (u16, u16);
+    /// The cell at `col`, `row`; `None` outside the grid.
+    fn cell(&self, col: u16, row: u16) -> Option<Cell>;
+    /// The cursor.
+    fn cursor(&self) -> Cursor;
+}
+
+impl Grid for Snapshot {
+    fn size(&self) -> (u16, u16) {
+        Snapshot::size(self)
+    }
+    fn cell(&self, col: u16, row: u16) -> Option<Cell> {
+        Snapshot::cell(self, col, row)
+    }
+    fn cursor(&self) -> Cursor {
+        Snapshot::cursor(self)
+    }
+}
+
+impl Grid for Screen {
+    fn size(&self) -> (u16, u16) {
+        Screen::size(self)
+    }
+    /// The second cell of a wide character reads back from a snapshot with no letter, the
+    /// default colours and no attribute; it is read so here too, so that both draw the same.
+    fn cell(&self, col: u16, row: u16) -> Option<Cell> {
+        Screen::cell(self, col, row).map(|cell| {
+            if cell.wide_continuation {
+                Cell::plain(' ', true)
+            } else {
+                cell
+            }
+        })
+    }
+    fn cursor(&self) -> Cursor {
+        Screen::cursor(self)
+    }
+}
 
 /// The default background of the dark profiles and of those that do not answer the colour
 /// query, and the default foreground of every profile but `iterm2_light` (owner, Q277).
@@ -118,8 +160,28 @@ impl Picture {
         self.fill(x, y, 1, height, colour);
         self.fill(x + width - 1, y, 1, height, colour);
     }
+    /// The picture with `below` added under it; a part narrower than the other is padded on the
+    /// right with `background`.
+    pub(crate) fn above(self, below: &Picture, background: [u8; 3]) -> Picture {
+        let width = self.width.max(below.width);
+        let mut joined = Picture::new(width, self.height + below.height, background);
+        let stride = width as usize;
+        for (part, top) in [(&self, 0), (below, self.height)] {
+            let part_width = part.width as usize;
+            if part_width == 0 {
+                continue;
+            }
+            for (y, row) in part.pixels.chunks_exact(part_width).enumerate() {
+                let from = (top as usize + y) * stride;
+                if let Some(target) = joined.pixels.get_mut(from..from + part_width) {
+                    target.copy_from_slice(row);
+                }
+            }
+        }
+        joined
+    }
     /// The picture as RGBA bytes, row by row.
-    pub(super) fn rgba(&self) -> Vec<u8> {
+    pub(crate) fn rgba(&self) -> Vec<u8> {
         self.pixels
             .iter()
             .flat_map(|[r, g, b]| [*r, *g, *b, 255])
@@ -201,7 +263,7 @@ struct Placed {
 }
 
 /// Every cell of `snapshot`, row by row, as it is drawn.
-fn place(snapshot: &Snapshot, defaults: (Rgb, Rgb)) -> Vec<Placed> {
+fn place(snapshot: &impl Grid, defaults: (Rgb, Rgb)) -> Vec<Placed> {
     let (columns, rows) = snapshot.size();
     let cursor = Some(snapshot.cursor()).filter(|c| c.visible);
     let mut placed = Vec::with_capacity(usize::from(columns) * usize::from(rows));
@@ -250,6 +312,21 @@ fn place(snapshot: &Snapshot, defaults: (Rgb, Rgb)) -> Vec<Placed> {
 /// Draws `snapshot` in `fonts` for `profile`, which gives the default colours, with the cells
 /// in `outlined` (column, row) outlined.
 pub fn draw(snapshot: &Snapshot, fonts: &Fonts, profile: &str, outlined: &[(u16, u16)]) -> Picture {
+    draw_grid(snapshot, fonts, profile, outlined)
+}
+
+/// Draws `screen` as [`draw`] draws its snapshot, for screens of any number of styles, which a
+/// snapshot cannot hold.
+pub(crate) fn draw_screen(screen: &Screen, fonts: &Fonts, profile: &str) -> Picture {
+    draw_grid(screen, fonts, profile, &[])
+}
+
+fn draw_grid(
+    snapshot: &impl Grid,
+    fonts: &Fonts,
+    profile: &str,
+    outlined: &[(u16, u16)],
+) -> Picture {
     let defaults = defaults(profile);
     let (columns, rows) = snapshot.size();
     let mut picture = Picture::new(
