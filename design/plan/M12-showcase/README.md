@@ -12,7 +12,7 @@ history in the README ([D078]).
 
 | Story | Title | Depends on | Status |
 |---|---|---|---|
-| [S095](S095.md) | Filming a scene: frames, captions and a GIF | S094 | to do |
+| [S095](S095.md) | Filming a scene: frames, captions and a GIF | S094 | done |
 | [S096](S096.md) | The three scenes and the README | S095 | to do |
 
 [D078]: ../../decisions/D078.md
