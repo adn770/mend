@@ -1,7 +1,7 @@
 //! Listing the files that differ between the two sides of a comparison (D034, D064).
 
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -112,7 +112,11 @@ pub fn list_changes(
     args.push(base.into());
     args.push("--".into());
     args.extend(paths.iter().map(|p| p.as_os_str().to_owned()));
-    let mut entries = parse_diff_index(&runner.run(&args)?)?;
+    let mut entries = parse_raw_numstat(&runner.run(&args)?)?;
+    if !staged {
+        drop_unchanged_binaries(runner, &mut entries)?;
+    }
+    let mut entries: Vec<ChangedFile> = entries.into_iter().map(|entry| entry.file).collect();
     entries.extend(list_untracked(runner, paths)?);
     Ok(ReviewList { entries })
 }
@@ -179,14 +183,107 @@ struct RawHeader {
     new_id: Option<String>,
 }
 
-/// Reads the `-z --raw --numstat` output of `git diff-index`: every raw record, then every
-/// numstat record. A raw entry without a numstat record is a file touched but not changed and
-/// is dropped (D064); `-` for both counts marks a binary file (D021).
-fn parse_diff_index(out: &[u8]) -> Result<Vec<ChangedFile>, GitError> {
-    Ok(parse_raw_numstat(out)?
+/// Whether `entry`, listed against the working tree, may be a binary file touched but not
+/// changed: modified, binary, the same mode on both sides and an all-zero worktree id (D064).
+fn maybe_touched_binary(entry: &RawEntry) -> bool {
+    let file = &entry.file;
+    file.status == ChangeStatus::Modified
+        && file.binary
+        && entry.new_id.is_none()
+        && file.old_id.is_some()
+        && file.old_mode == file.new_mode
+}
+
+/// Whether `git hash-object --stdin-paths` reads `path` back unchanged from its line: it ends
+/// a path at a newline, strips a carriage return before it and unquotes a line starting with
+/// `"`. Other paths are hashed alone with `--path` (D064).
+fn fits_stdin_paths(path: &[u8]) -> bool {
+    !path.contains(&b'\n') && !path.ends_with(b"\r") && !path.starts_with(b"\"")
+}
+
+/// Drops the binary files touched but not changed from `entries`, telling them apart by
+/// hashing their content as `git add` would, without writing anything (D064). A file that
+/// cannot be hashed keeps its entry: when the one `--stdin-paths` call fails, as it does for a
+/// single file gone or unreadable, its files are hashed again one by one, so only those that
+/// still fail keep their entries. A call that times out keeps the entries of all its files.
+fn drop_unchanged_binaries(
+    runner: &GitRunner,
+    entries: &mut Vec<RawEntry>,
+) -> Result<(), GitError> {
+    let candidates: Vec<usize> = (0..entries.len())
+        .filter(|&i| maybe_touched_binary(&entries[i]))
+        .collect();
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let path_of = |i: usize| entries[i].file.path.as_os_str();
+    let (batch, mut alone): (Vec<usize>, Vec<usize>) = candidates
         .into_iter()
-        .map(|entry| entry.file)
-        .collect())
+        .partition(|&i| fits_stdin_paths(path_of(i).as_encoded_bytes()));
+    // The listed paths are relative to the root, where hash-object must run.
+    let root = runner.in_dir(show_toplevel(runner)?);
+    let mut hashed: Vec<(usize, String)> = Vec::new();
+    if !batch.is_empty() {
+        let mut input = Vec::new();
+        for &i in &batch {
+            input.extend_from_slice(path_of(i).as_encoded_bytes());
+            input.push(b'\n');
+        }
+        match root.run_with_input(["hash-object", "--stdin-paths"], input) {
+            Ok(out) => hashed.extend(batch.into_iter().zip(object_ids(&out))),
+            Err(GitError::Failed { .. }) if batch.len() > 1 => alone.extend(batch),
+            Err(err) => cannot_hash(err)?,
+        }
+    }
+    for i in alone {
+        match hash_alone(&root, path_of(i)) {
+            Ok(id) => hashed.extend(id.map(|id| (i, id))),
+            Err(err) => cannot_hash(err)?,
+        }
+    }
+    let unchanged: HashSet<usize> = hashed
+        .into_iter()
+        .filter(|(i, id)| entries[*i].file.old_id.as_deref() == Some(id.as_str()))
+        .map(|(i, _)| i)
+        .collect();
+    let mut index = 0;
+    entries.retain(|_| {
+        index += 1;
+        !unchanged.contains(&(index - 1))
+    });
+    Ok(())
+}
+
+/// Hashes one file with `git hash-object --path=<path> -- <path>`, for a path that a
+/// `--stdin-paths` line cannot carry (D064).
+fn hash_alone(root: &GitRunner, path: &OsStr) -> Result<Option<String>, GitError> {
+    let mut with_path = OsString::from("--path=");
+    with_path.push(path);
+    let args = [
+        OsString::from("hash-object"),
+        with_path,
+        "--".into(),
+        path.to_owned(),
+    ];
+    Ok(object_ids(&root.run(&args)?).into_iter().next())
+}
+
+/// Accepts a `git hash-object` error that only means its files could not be hashed (gone,
+/// unreadable, or too slow to hash within the timeout), so their entries are kept (D064); any
+/// other error is the listing's.
+fn cannot_hash(err: GitError) -> Result<(), GitError> {
+    match err {
+        GitError::Failed { .. } | GitError::TimedOut => Ok(()),
+        other => Err(other),
+    }
+}
+
+/// The object ids `git hash-object` printed, one per line, in the order of its paths.
+fn object_ids(out: &[u8]) -> Vec<String> {
+    out.split(|&b| b == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .collect()
 }
 
 /// One entry of `-z --raw --numstat` output.
@@ -198,8 +295,10 @@ pub(super) struct RawEntry {
     pub(super) new_id: Option<String>,
 }
 
-/// Reads `-z --raw --numstat` output, as [`parse_diff_index`] does, keeping each entry's object
-/// id on the right side.
+/// Reads the `-z --raw --numstat` output of `git diff-index`: every raw record, then every
+/// numstat record, keeping each entry's object id on the right side. A raw entry without a
+/// numstat record is a file touched but not changed and is dropped (D064); `-` for both counts
+/// marks a binary file (D021).
 pub(super) fn parse_raw_numstat(out: &[u8]) -> Result<Vec<RawEntry>, GitError> {
     let mut raw = Vec::new();
     let mut binary: HashMap<PathBuf, bool> = HashMap::new();
@@ -407,7 +506,7 @@ mod tests {
             b":100644 100644 abc 000 M\0",
             b"1\t0\0",
         ] {
-            let result = parse_diff_index(out);
+            let result = parse_raw_numstat(out).map(|entries| entries.len());
             assert!(
                 matches!(result, Err(GitError::UnexpectedOutput(_))),
                 "{out:?}: {result:?}"

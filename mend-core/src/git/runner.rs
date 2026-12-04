@@ -1,9 +1,9 @@
-//! Running one git command: global options, environment, closed standard input, captured output
-//! and the cancellation timeout (D034). The process handling, with its one `unsafe` call, is
-//! kept in this module.
+//! Running one git command: global options, environment, standard input closed or given,
+//! captured output and the cancellation timeout (D034). The process handling, with its one
+//! `unsafe` call, is kept in this module.
 
 use std::ffi::OsStr;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::Arc;
@@ -58,6 +58,24 @@ impl GitRunner {
         self.run_with_env(args, &[])
     }
 
+    /// Like [`GitRunner::run`], with `input` given to git on its standard input, which is
+    /// closed once written; for the commands that read their arguments from it (D064).
+    pub(super) fn run_with_input<I, S>(&self, args: I, input: Vec<u8>) -> Result<Vec<u8>, GitError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        let mut child = self.spawn(args, &[], Stdio::piped())?;
+        if let Some(mut stdin) = child.stdin.take() {
+            // Written on its own thread so git never blocks on a full output pipe meanwhile. A
+            // write error means git stopped reading, which its exit status reports.
+            thread::spawn(move || {
+                let _ = stdin.write_all(&input);
+            });
+        }
+        self.output(child)
+    }
+
     /// Like [`GitRunner::run`], with `vars` set in git's environment on top of the caller's.
     pub(super) fn run_with_env<I, S>(
         &self,
@@ -68,7 +86,12 @@ impl GitRunner {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let child = self.spawn(args, vars)?;
+        let child = self.spawn(args, vars, Stdio::null())?;
+        self.output(child)
+    }
+
+    /// Waits for `child` within the timeout and gives its standard output, or its failure.
+    fn output(&self, child: Child) -> Result<Vec<u8>, GitError> {
         let (status, output) = Running::new(child).finish(self.timeout)?;
         if status.success() {
             Ok(output.stdout)
@@ -88,7 +111,7 @@ impl GitRunner {
         S: AsRef<OsStr>,
     {
         // Held by `Running` from the start, so git is killed on any early exit from here on.
-        let mut running = Running::new(self.spawn(args, &[])?);
+        let mut running = Running::new(self.spawn(args, &[], Stdio::null())?);
         let stdout = running.child.stdout.take();
         let stderr = Pipe::drain(running.child.stderr.take());
         // The reader stays at most one chunk ahead, so between reads git waits on its full
@@ -106,8 +129,9 @@ impl GitRunner {
         })
     }
 
-    /// Starts git with D034's options and environment, its pipes captured.
-    fn spawn<I, S>(&self, args: I, vars: &[(&str, &str)]) -> Result<Child, GitError>
+    /// Starts git with D034's options and environment, its output pipes captured and its
+    /// standard input from `stdin`.
+    fn spawn<I, S>(&self, args: I, vars: &[(&str, &str)], stdin: Stdio) -> Result<Child, GitError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
@@ -122,7 +146,7 @@ impl GitRunner {
             .current_dir(&self.dir)
             .env("GIT_TERMINAL_PROMPT", "0")
             .envs(vars.iter().copied())
-            .stdin(Stdio::null())
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         // Its own process group, so cancelling kills the helpers git starts as well.
