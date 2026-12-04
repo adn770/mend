@@ -17,6 +17,6 @@ the core is built ([D063]).
 | [S067](S067.md) | Keys overlay by topic, in columns, with Mac key symbols | S066 | done |
 | [S068](S068.md) | Keys a MacBook types with fn | S067 | done |
 | [S090](S090.md) | A touched but unchanged binary file is not listed | S089 | done |
-| [S091](S091.md) | A walk cut short by a failed page says so | S090 | to do |
+| [S091](S091.md) | A walk cut short by a failed page says so | S090 | done |
 
 [D063]: ../../decisions/D063.md
