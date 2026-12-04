@@ -2,5 +2,9 @@
 resolver = "3"
 members = ["mend-core", "mend", "mend-e2e"]
 
+# The minimum Rust: the highest rust-version among the dependencies (D077).
+[workspace.package]
+rust-version = "1.89"
+
 [workspace.dependencies]
 edtui = { path = "../edtui" }

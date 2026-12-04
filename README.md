@@ -19,16 +19,14 @@ Stack: Rust, ratatui, a fork of edtui, syntect, imara-diff and the `git` command
 
 mend builds from source. It depends on a fork of [edtui](https://github.com/preiter93/edtui)
 whose changes are not yet contributed upstream, so mend and the fork must be cloned side by side,
-in the same parent folder, with the fork's `mend` branch checked out:
+in the same parent folder, with the fork's `mend` branch checked out. One command checks the
+tools, clones both (into `~/src` by default), builds and installs mend:
 
 ```sh
-git clone https://github.com/adn770/mend.git
-git clone -b mend https://github.com/adn770/edtui.git
-cd mend
-cargo install --path mend
+/bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)"
 ```
 
-This is the only route to install mend until the fork's changes are contributed upstream.
+[BUILD.md](BUILD.md) gives the script's options and the same route by hand.
 
 ## Use
 
