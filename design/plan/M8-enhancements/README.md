@@ -16,5 +16,6 @@ the core is built ([D063]).
 | [S066](S066.md) | Band styles: smooth wedges and improved blocks | S062 | done |
 | [S067](S067.md) | Keys overlay by topic, in columns, with Mac key symbols | S066 | done |
 | [S068](S068.md) | Keys a MacBook types with fn | S067 | done |
+| [S090](S090.md) | A touched but unchanged binary file is not listed | S089 | to do |
 
 [D063]: ../../decisions/D063.md
