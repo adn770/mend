@@ -231,7 +231,7 @@ its bottom:
 │ A src/b.rs  ├ commits ──────────────┴──┴┬ message ─────────────┤
 │             │▸fix: wheel scrolls the ke…│ fix: wheel scrolls   │
 │             │ add: keys overlay by topic│ the keys overlay     │
-│             │                           ├──────────────────────┤
+│             │                           │──────────────────────│
 │             │                           │ commit 3f2c1a9…      │
 └─────────────┴───────────────────────────┴──────────────────────┘
  commit 1/240+ · file 1/2 · change 2/5               ⌃Q quit · ⌃P keys
