@@ -98,17 +98,7 @@ pub(crate) fn mend_binary() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_else(|e| panic!("no test executable: {e}"));
     let binary = locate_binary(&exe);
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let sources = [
-        "Cargo.lock",
-        "mend/Cargo.toml",
-        "mend/src",
-        "mend-core/Cargo.toml",
-        "mend-core/src",
-        "../edtui/Cargo.toml",
-        "../edtui/src",
-    ]
-    .map(|source| workspace.join(source));
-    if let Some(source) = stale_source(&binary, &sources) {
+    if let Some(source) = stale_binary(&binary, &workspace) {
         panic!(
             "{} is older than {}: build it with `cargo build -p mend`",
             binary.display(),
@@ -118,14 +108,64 @@ pub(crate) fn mend_binary() -> PathBuf {
     binary
 }
 
-/// The files a dep-info file lists, or `None` when it is malformed (S092, AC1 and AC2).
-pub(crate) fn parse_dep_info(_text: &str) -> Option<Vec<PathBuf>> {
-    todo!("S092")
+/// The files a dep-info file (`mend.d`, as Cargo writes it: `target: file file ...` on one line,
+/// a space inside a path written `\ `) lists, or `None` when the text is not a dep-info file
+/// (S092, AC1 and AC2).
+pub(crate) fn parse_dep_info(text: &str) -> Option<Vec<PathBuf>> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut chars = text.lines().next()?.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some(' ') => word.push(' '),
+                Some(other) => {
+                    word.push('\\');
+                    word.push(other);
+                }
+                None => word.push('\\'),
+            },
+            ' ' => words.push(std::mem::take(&mut word)),
+            _ => word.push(c),
+        }
+    }
+    words.push(word);
+    let mut words = words.into_iter().filter(|word| !word.is_empty());
+    words.next()?.strip_suffix(':')?;
+    let files: Vec<PathBuf> = words.map(PathBuf::from).collect();
+    (!files.is_empty()).then_some(files)
 }
 
-/// The first file `binary` is older than, by its dep-info file or the source folders (S092).
-pub(crate) fn stale_binary(_binary: &Path, _workspace: &Path) -> Option<PathBuf> {
-    todo!("S092")
+/// The first file `binary` is older than, among the files its dep-info file lists (a relative
+/// path read from `workspace`) and the workspace's `Cargo.lock` and `Cargo.toml` files (mend,
+/// mend-core, the edtui fork beside the workspace); the walk of the source folders when the
+/// dep-info file is missing, unreadable or malformed (S092, AC1 and AC2).
+pub(crate) fn stale_binary(binary: &Path, workspace: &Path) -> Option<PathBuf> {
+    let listed = std::fs::read_to_string(binary.with_extension("d"))
+        .ok()
+        .and_then(|text| parse_dep_info(&text));
+    let manifests = [
+        "Cargo.lock",
+        "mend/Cargo.toml",
+        "mend-core/Cargo.toml",
+        "../edtui/Cargo.toml",
+    ]
+    .iter()
+    .map(|manifest| workspace.join(manifest));
+    let sources: Vec<PathBuf> = match listed {
+        Some(files) => manifests
+            .chain(files.iter().map(|file| workspace.join(file)))
+            .collect(),
+        // Without a dep-info file, every file of the source folders counts, unit tests included.
+        None => manifests
+            .chain(
+                ["mend/src", "mend-core/src", "../edtui/src"]
+                    .iter()
+                    .map(|folder| workspace.join(folder)),
+            )
+            .collect(),
+    };
+    stale_source(binary, &sources)
 }
 
 /// The `mend` binary for the test executable `exe` (D075): the one in the first folder above it
