@@ -13,4 +13,4 @@ mend is verified in real terminals and documented.
 | Story | Title | Depends on | Status |
 |---|---|---|---|
 | [S061](S061.md) | Documentation and final acceptance in real terminals | all | done |
-| [S093](S093.md) | BUILD.md and the build script | S092 | to do |
+| [S093](S093.md) | BUILD.md and the build script | S092 | done |
