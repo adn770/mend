@@ -19,6 +19,6 @@ the core is built ([D063]).
 | [S090](S090.md) | A touched but unchanged binary file is not listed | S089 | done |
 | [S091](S091.md) | A walk cut short by a failed page says so | S090 | done |
 | [S092](S092.md) | Test tooling cleanup | S091 | done |
-| [S094](S094.md) | The binary check names a rebuild that works | S093 | to do |
+| [S094](S094.md) | The binary check names a rebuild that works | S093 | done |
 
 [D063]: ../../decisions/D063.md
