@@ -108,6 +108,19 @@ pub(crate) fn mend_binary() -> PathBuf {
     binary
 }
 
+/// Why `binary` cannot be used, built from `workspace`: the stale message naming the first
+/// source changed after it, or `None` when the binary is up to date (S094, AC1).
+pub(crate) fn stale_failure(binary: &Path, workspace: &Path) -> Option<String> {
+    let _ = (binary, workspace);
+    todo!("S094")
+}
+
+/// The panic text for a stale `binary` that is older than `source` (S094, AC1).
+pub(crate) fn stale_message(binary: &Path, source: &Path) -> String {
+    let _ = (binary, source);
+    todo!("S094")
+}
+
 /// The files a dep-info file (`mend.d`, as Cargo writes it: `target: file file ...` on one line,
 /// a space inside a path written `\ `) lists, or `None` when the text is not a dep-info file
 /// (S092, AC1 and AC2).

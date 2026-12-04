@@ -841,3 +841,55 @@ fn ac1_a_relative_path_mend_d_lists_is_read_from_the_workspace() {
     let path = ws.touch("mend/src/main.rs");
     assert_eq!(ws.stale(), Some(path));
 }
+
+#[test]
+fn ac1_the_stale_message_names_the_binary_and_the_newer_file() {
+    let message = folders::stale_message(
+        Path::new("/w/target/debug/mend"),
+        Path::new("/w/mend/Cargo.toml"),
+    );
+    assert!(
+        message.starts_with("/w/target/debug/mend is older than /w/mend/Cargo.toml: "),
+        "{message}"
+    );
+}
+
+#[test]
+fn ac1_the_stale_message_gives_the_command_that_relinks_the_binary() {
+    let message = folders::stale_message(
+        Path::new("/w/target/debug/mend"),
+        Path::new("/w/mend/Cargo.toml"),
+    );
+    assert!(
+        message.ends_with("build it with `touch mend/src/main.rs && cargo build -p mend`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn ac1_a_stale_binary_fails_with_the_stale_message() {
+    let ws = Workspace::new();
+    ws.touch("mend/Cargo.toml");
+    let source = folders::stale_binary(&ws.binary, &ws.workspace).unwrap();
+    assert_eq!(
+        folders::stale_failure(&ws.binary, &ws.workspace),
+        Some(folders::stale_message(&ws.binary, &source))
+    );
+}
+
+#[test]
+fn ac1_an_up_to_date_binary_has_no_stale_failure() {
+    let ws = Workspace::new();
+    assert_eq!(folders::stale_failure(&ws.binary, &ws.workspace), None);
+}
+
+#[test]
+fn ac3_the_missing_binary_message_stays_the_plain_build_command() {
+    let (_folders, exe) = target_with_binaries(&[], "target/debug/deps/e2e-1a2b");
+    let message = locate_failure(&exe);
+    assert!(
+        message.ends_with("mend is missing: build it with `cargo build -p mend`"),
+        "{message}"
+    );
+    assert!(!message.contains("touch"), "{message}");
+}
