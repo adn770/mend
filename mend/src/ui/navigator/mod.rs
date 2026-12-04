@@ -38,7 +38,8 @@ pub const NO_MATCHING_COMMITS: &str = "no matching commits";
 /// (S088, Q304).
 pub const LOADING_COMMITS: &str = "loading\u{2026}";
 
-/// The row that ends the commit list of a walk cut short by a failed page (S091).
+/// The row that ends the commit list of a walk cut short by a failed page, and that a filter
+/// with no match shows instead of [`NO_MATCHING_COMMITS`] (S091; D076, Q309).
 pub const COMMITS_NOT_LOADED: &str = "commits not loaded: refresh to retry";
 
 /// The rows of the navigator on a screen of `screen_rows` rows: `percent` of them, rounded down,
@@ -288,6 +289,8 @@ pub struct ListRows<'a> {
     pub filter: &'a str,
     /// More commits remain to load.
     pub more: bool,
+    /// The walk was cut short by a failed page: the list ends with [`COMMITS_NOT_LOADED`].
+    pub cut: bool,
 }
 
 /// The commit navigator: the commit list on the left, the message panel with the details
@@ -416,6 +419,7 @@ impl Widget for Navigator<'_> {
             rows: &rows,
             filter: "",
             more: false,
+            cut: false,
         };
         self.render_as(view, list, area, buf);
     }
@@ -434,14 +438,18 @@ impl Navigator<'_> {
 
     /// The commit list: one subject per row from `view.list_top`, the selected row marked as the
     /// sidebar marks its selected row (D063, D076); when the filter shows none, `loading…` while
-    /// more commits remain to load and `no matching commits` once the walk is read (S088).
+    /// more commits remain to load and `no matching commits` once the walk is read (S088). A walk
+    /// cut short ends the list with [`COMMITS_NOT_LOADED`], drawn as `loading…` is, which a filter
+    /// with no match shows alone (S091).
     fn render_list(&self, view: &NavigatorView, list: ListRows, area: Rect, buf: &mut Buffer) {
         let title = list_title(list.filter);
         let block = super::bordered(&title, view.list_focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
         if list.rows.is_empty() && !list.filter.is_empty() && !inner.is_empty() {
-            let text = if list.more {
+            let text = if list.cut {
+                COMMITS_NOT_LOADED
+            } else if list.more {
                 LOADING_COMMITS
             } else {
                 NO_MATCHING_COMMITS
@@ -467,6 +475,27 @@ impl Navigator<'_> {
             if index == self.selected {
                 buf.set_style(row, selected_row_style(view.list_focused));
             }
+        }
+        if !list.cut {
+            return;
+        }
+        // The row follows the last commit, when the list is scrolled to show it.
+        let cut_row = list
+            .rows
+            .len()
+            .checked_sub(view.list_top)
+            .and_then(|offset| u16::try_from(offset).ok())
+            .map(|offset| inner.y.saturating_add(offset));
+        if let Some(y) = cut_row
+            && y < inner.bottom()
+        {
+            buf.set_stringn(
+                inner.x,
+                y,
+                COMMITS_NOT_LOADED,
+                usize::from(inner.width),
+                Style::new(),
+            );
         }
     }
 

@@ -55,7 +55,9 @@ a line wider than the panel wraps, so the full hash stays whole. The sidebar lis
 files, and the panes show each file's diff against the commit's first parent (a root commit
 against the empty tree), both sides read-only: `save` says `read-only: commit`. `/` in the commit
 list filters it by subject, author or hash; while nothing matches, the list says `loading…` as
-long as more commits remain to load, then `no matching commits`. `toggle-history` switches an
+long as more commits remain to load, then `no matching commits`. When git fails to send a later
+page of commits, the list ends with `commits not loaded: refresh to retry` and the commit count is
+followed by `!` instead of `+`, until `refresh` reads the walk again. `toggle-history` switches an
 ordinary review to the history and back, each keeping its place and its unsaved edits. A walk
 with no commit prints `mend: no commits`; after `refresh` empties the walk, the panes say
 `no commits`.

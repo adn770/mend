@@ -32,7 +32,7 @@ pub enum Counted {
 }
 
 /// Where the selected commit is in history mode's walk: `commit i/n`, with `+` after `n` while
-/// more commits remain to load (D076).
+/// more commits remain to load, or `!` once a page has failed (D076, S091).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommitCount {
     /// The number of the selected commit among the commits the list shows, from 1; 0 when a
@@ -43,7 +43,7 @@ pub struct CommitCount {
     pub loaded: usize,
     /// More commits remain to load.
     pub more: bool,
-    /// A page of the walk failed (S091).
+    /// A page of the walk failed: `!` follows `n` instead of `+` (S091; D076).
     pub cut: bool,
 }
 
@@ -165,7 +165,8 @@ fn mode_word(mode: VimMode) -> &'static str {
 
 impl Position {
     /// `file i/n · change j/m`, or `conflict j/k`, with `–` before the first (D061); in history
-    /// mode after `commit i/n`, `+` following `n` while more commits remain to load (D076).
+    /// mode after `commit i/n`, `+` following `n` while more commits remain to load and `!` once a
+    /// page has failed (D076, S091).
     fn text(&self) -> String {
         let counted = match self.counted {
             Counted::Changes => "change",
@@ -175,7 +176,13 @@ impl Position {
             .current
             .map_or_else(|| "\u{2013}".to_string(), |n| n.to_string());
         let commit = self.commit.map_or_else(String::new, |commit| {
-            let more = if commit.more { "+" } else { "" };
+            let more = if commit.cut {
+                "!"
+            } else if commit.more {
+                "+"
+            } else {
+                ""
+            };
             format!("commit {}/{}{more} \u{b7} ", commit.current, commit.loaded)
         });
         format!(

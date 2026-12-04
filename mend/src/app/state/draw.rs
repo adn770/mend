@@ -67,6 +67,7 @@ fn render_screen(app: &mut App, buf: &mut Buffer) {
             rows: &shown,
             filter: &history.filter,
             more: history.more,
+            cut: history.cut,
         };
         Navigator {
             commits: &history.commits,
@@ -446,7 +447,7 @@ impl App {
                     current: history.position(shown).map_or(0, |at| at + 1),
                     loaded: shown.len(),
                     more: history.more,
-                    cut: false,
+                    cut: history.cut,
                 }),
             file,
             files: rows.len(),

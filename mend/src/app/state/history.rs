@@ -6,7 +6,7 @@ use std::io;
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use mend_core::git::{Commit, CommitFile, GitRunner};
+use mend_core::git::{Commit, CommitFile, GitError, GitRunner};
 use mend_core::keymap::{Action, Focus};
 use mend_core::review::ReviewModel;
 use ratatui::layout::Rect;
@@ -57,6 +57,9 @@ pub(super) struct History {
     pub(super) commits: Vec<Commit>,
     /// Commits remain to load after these.
     pub(super) more: bool,
+    /// A page after the first failed: the list says it was cut short, and no page is read
+    /// again until `refresh` reads on (S091; D076, Q309).
+    pub(super) cut: bool,
     /// The index of the selected commit, which the commit list marks and the message panel shows.
     pub(super) selected: usize,
     /// The commit whose files the sidebar lists and the panes show; it follows the selection once
@@ -115,6 +118,22 @@ impl History {
         shown.iter().position(|&index| index == self.selected)
     }
 
+    /// The rows of the commit list showing `shown`: one per commit, and the row that ends the list
+    /// of a walk cut short (S091).
+    fn list_rows(&self, shown: &[usize]) -> usize {
+        shown.len() + usize::from(self.cut)
+    }
+
+    /// A page of the walk failed with `error`: nothing more is read (D034), and the list says it
+    /// was cut short unless the walk was stopped on purpose, by being replaced or dropped (S091;
+    /// D076).
+    fn page_failed(&mut self, error: &GitError) {
+        self.more = false;
+        if !matches!(error, GitError::Stopped) {
+            self.cut = true;
+        }
+    }
+
     /// The id of the commit the sidebar and the panes show, or are about to show once its files
     /// have been listed.
     fn target(&self) -> Option<&str> {
@@ -159,6 +178,7 @@ impl App {
             showing: run.commits.first().cloned(),
             commits: run.commits,
             more: run.more,
+            cut: false,
             selected: 0,
             shown: !starts_hidden(self.size.1),
             details: true,
@@ -351,10 +371,17 @@ impl App {
         let list_focused = self.focus == Focus::CommitList;
         let message_focused = self.focus == Focus::MessagePanel;
         let history = self.history.as_mut()?;
+        let at = history.position(shown).unwrap_or(0);
+        // The row of a walk cut short follows the last commit, and comes into view with it.
+        let follow_at = if history.cut && at + 1 == shown.len() {
+            at + 1
+        } else {
+            at
+        };
         history.list_top = list_top(
             history.list_top,
-            history.position(shown).unwrap_or(0),
-            shown.len(),
+            follow_at,
+            history.list_rows(shown),
             list_height(area),
             history.list_follows,
         );
@@ -409,13 +436,14 @@ impl App {
     }
 
     /// A wheel step of `delta` rows over the commit list drawn in `area`: the list scrolls, never
-    /// past its last commit, leaving the selection where it is (D037, D063, D076).
+    /// past its last commit or the row of a walk cut short, leaving the selection where it is
+    /// (D037, D063, D076).
     pub(super) fn wheel_commit_list(&mut self, area: Rect, delta: isize) {
         let height = usize::from(Block::bordered().inner(area).height);
         let Some(history) = self.history.as_mut() else {
             return;
         };
-        let last = history.shown().len().saturating_sub(height);
+        let last = history.list_rows(&history.shown()).saturating_sub(height);
         history.list_top = history.list_top.saturating_add_signed(delta).min(last);
         history.list_follows = false;
     }

@@ -178,13 +178,15 @@ impl App {
         }
     }
 
-    /// Asks for the next page of the walk, when more remain and none is on its way (D076).
+    /// Asks for the next page of the walk, when more remain, none is on its way and the walk was
+    /// not cut short (D076, S091).
     pub(super) fn request_page(&mut self) {
         let Some(history) = self.history.as_mut() else {
             return;
         };
         if let Some(walk) = history.walk.as_mut()
             && history.more
+            && !history.cut
         {
             walk.pages.request();
         }
@@ -224,8 +226,7 @@ impl App {
                 self.read_ahead();
             }
             Err(error) => {
-                // A walk that failed reads nothing more (D034).
-                history.more = false;
+                history.page_failed(&error);
                 self.status.show(Message::Error(error.to_string()));
             }
         }
@@ -319,7 +320,9 @@ impl App {
     }
 
     /// Takes the page of a refresh's walk that has arrived; the new walk replaces the list once
-    /// it holds the selected commit, has ended, or holds as many commits as the list.
+    /// it holds the selected commit, has ended, or holds as many commits as the list. Its first
+    /// page clears the mark of a walk cut short, and a page of it that fails leaves the list cut
+    /// short (S091).
     fn take_refresh(&mut self) {
         let Some(history) = self.history.as_mut() else {
             return;
@@ -334,12 +337,20 @@ impl App {
         let page = match refresh.pages.arrived() {
             Some(Ok(page)) => page,
             Some(Err(error)) => {
+                // The list stays, cut short as a failed page of its own walk leaves it (S091).
                 walk.refresh = None;
+                history.page_failed(&error);
                 self.status.show(Message::Error(error.to_string()));
                 return;
             }
             None => return,
         };
+        if history.cut {
+            // The refresh reads on: the row and `!` go, and `+` comes back while more commits
+            // remain, before the refresh replaces the list (S091 AC5).
+            history.cut = false;
+            history.more = page.more;
+        }
         refresh.commits.extend(page.commits);
         let found = refresh
             .commits
