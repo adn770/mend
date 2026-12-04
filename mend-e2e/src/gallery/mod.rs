@@ -22,7 +22,7 @@ use crate::snapshot::Snapshot;
 pub(crate) use draw::draw_screen;
 pub use draw::{Picture, changed_cells, draw};
 pub use files::{default_folder, snapshot_name, stored_body, stored_snapshot, test_name};
-pub use host::{Host, VarFn, find_fonts};
+pub use host::{Host, VarFn, find_fonts, process_host};
 
 /// The width in pixels of one cell of a picture.
 pub const CELL_WIDTH: u32 = 10;

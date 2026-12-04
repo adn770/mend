@@ -67,7 +67,8 @@ pub(super) fn fonts_for(host: &Host) -> Option<Fonts> {
 
 /// The host of the test process: its environment, the font script run at most once, and lines
 /// written past the test harness's capture.
-pub(super) fn process_host() -> Host {
+#[doc(hidden)]
+pub fn process_host() -> Host {
     Host {
         var: Box::new(|name| std::env::var(name).ok()),
         ensure: Box::new(|| {

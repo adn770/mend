@@ -73,6 +73,11 @@ impl Step {
             millis,
         }
     }
+    /// How long the frames [`play`] films for this step stay on screen in all, in
+    /// milliseconds: its hold, and for a typing step 250 ms more for each word but the last.
+    pub fn duration(&self) -> u32 {
+        todo!("S096")
+    }
 }
 
 /// The key caption of pressing `keys` (S031 notation, one key or a sequence): the keys in the
@@ -337,6 +342,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("a scratch folder");
         dir
+    }
+
+    #[test]
+    fn a_steps_duration_is_its_hold_plus_250_ms_per_typed_word_but_the_last() {
+        assert_eq!(Step::press("down", "next row", "s", 400).duration(), 400);
+        assert_eq!(Step::wait_for("x", "s", "c", 700).duration(), 700);
+        assert_eq!(Step::type_text("greet", "s", 900).duration(), 900);
+        assert_eq!(
+            Step::type_text(" to every user", "s", 2000).duration(),
+            2500
+        );
+        assert_eq!(Step::type_text("", "s", 100).duration(), 100);
     }
 
     #[test]
