@@ -38,6 +38,9 @@ pub const NO_MATCHING_COMMITS: &str = "no matching commits";
 /// (S088, Q304).
 pub const LOADING_COMMITS: &str = "loading\u{2026}";
 
+/// The row that ends the commit list of a walk cut short by a failed page (S091).
+pub const COMMITS_NOT_LOADED: &str = "commits not loaded: refresh to retry";
+
 /// The rows of the navigator on a screen of `screen_rows` rows: `percent` of them, rounded down,
 /// and at least [`MIN_ROWS`] (D076).
 pub fn navigator_rows(screen_rows: u16, percent: u8) -> u16 {

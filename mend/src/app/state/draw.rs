@@ -446,6 +446,7 @@ impl App {
                     current: history.position(shown).map_or(0, |at| at + 1),
                     loaded: shown.len(),
                     more: history.more,
+                    cut: false,
                 }),
             file,
             files: rows.len(),

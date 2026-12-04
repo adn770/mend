@@ -949,6 +949,7 @@ fn history_position(
             current: commit,
             loaded: commits,
             more,
+            cut: false,
         }),
         file,
         files,
@@ -973,6 +974,37 @@ fn ac6_history_position_adds_a_plus_while_more_commits_remain() {
         history_position((1, 500, true), (1, 3), (Some(1), 4)),
         "commit 1/500+ \u{b7} file 1/3 \u{b7} change 1/4"
     );
+}
+
+/// S091: the position in history mode with a walk cut short by a failed page.
+fn cut_position(commit: Option<CommitCount>) -> String {
+    Position {
+        commit,
+        file: 1,
+        files: 1,
+        counted: Counted::Changes,
+        current: Some(1),
+        total: 1,
+    }
+    .text()
+}
+
+#[test]
+fn ac2_history_position_follows_n_with_a_bang_once_the_walk_is_cut_short() {
+    assert_eq!(
+        cut_position(Some(CommitCount {
+            current: 500,
+            loaded: 500,
+            more: false,
+            cut: true,
+        })),
+        "commit 500/500! \u{b7} file 1/1 \u{b7} change 1/1"
+    );
+}
+
+#[test]
+fn ac4_history_position_leaves_out_the_commit_part_when_no_commit_is_shown() {
+    assert_eq!(cut_position(None), "file 1/1 \u{b7} change 1/1");
 }
 
 #[test]

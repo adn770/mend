@@ -43,6 +43,8 @@ pub struct CommitCount {
     pub loaded: usize,
     /// More commits remain to load.
     pub more: bool,
+    /// A page of the walk failed (S091).
+    pub cut: bool,
 }
 
 /// The position in the review: `file i/n · change j/m` (D014, D061), after `commit i/n` in

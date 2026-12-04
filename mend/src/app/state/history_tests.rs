@@ -51,6 +51,7 @@ use crate::app::loader::GitLoader;
 use crate::app::test_repo::Repo;
 use crate::ui::navigator::split_width;
 
+mod cut_short;
 mod filter;
 
 const BOTH: [KeymapName; 2] = [KeymapName::Meld, KeymapName::Vim];
@@ -205,6 +206,9 @@ fn long_history(repo: &Repo, count: usize) {
 
 /// History mode over a throwaway repository, as `mend --log` starts it.
 struct Fx {
+    /// A `git` on `PATH` that stalls or delays the walk, for the tests of S091; it is dropped
+    /// before `repo`, which holds the environment lock its `PATH` change needs.
+    wrap: Option<cut_short::WrapGit>,
     repo: Repo,
     app: App,
     keymap: KeymapName,
@@ -226,12 +230,28 @@ impl Fx {
 
     /// History mode on the repository `repo`, walking from `HEAD`.
     fn over(repo: Repo, keymap: KeymapName, width: u16, height: u16) -> Fx {
+        Fx::over_with(repo, keymap, width, height, None, None)
+    }
+
+    /// As [`Fx::over`], the walk's runner with `timeout` when given, and `wrap` kept until the
+    /// application is dropped.
+    fn over_with(
+        repo: Repo,
+        keymap: KeymapName,
+        width: u16,
+        height: u16,
+        timeout: Option<Duration>,
+        wrap: Option<cut_short::WrapGit>,
+    ) -> Fx {
         let shorts = repo
             .git(&["log", "--format=%h"])
             .lines()
             .map(str::to_string)
             .collect();
-        let runner = GitRunner::new(repo.root());
+        let runner = match timeout {
+            Some(timeout) => GitRunner::new(repo.root()).with_timeout(timeout),
+            None => GitRunner::new(repo.root()),
+        };
         let mut walk = CommitWalk::new(None, &[]);
         let page = walk.next_page(&runner).expect("the first page");
         let files = list_commit_files(&runner, &page.commits[0], &[]).expect("the first files");
@@ -265,6 +285,7 @@ impl Fx {
             more: page.more,
         });
         let mut fx = Fx {
+            wrap,
             repo,
             app,
             keymap,
