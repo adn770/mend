@@ -638,3 +638,206 @@ fn ac3_a_configuration_broken_on_purpose_is_kept_as_written() {
         );
     }
 }
+
+// ---- S092 AC1 and AC2: the binary check reads the dep-info file ----
+
+/// A scratch workspace laid out as mend's: `Cargo.lock`, the `Cargo.toml` and `src` of mend and
+/// mend-core, the edtui fork beside it, and a `target/debug/mend` binary built after all of
+/// them, with a `mend.d` listing the sources that are compiled into it (not `unit_tests.rs`).
+struct Workspace {
+    _folders: Folders,
+    workspace: PathBuf,
+    binary: PathBuf,
+}
+
+impl Workspace {
+    fn new() -> Workspace {
+        let folders = Folders::create();
+        let workspace = folders.root.join("workspace");
+        let edtui = folders.root.join("edtui");
+        let write = |path: PathBuf| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"text").unwrap();
+            age(&path, Duration::from_secs(120));
+        };
+        write(workspace.join("Cargo.lock"));
+        write(workspace.join("mend/Cargo.toml"));
+        write(workspace.join("mend/src/main.rs"));
+        write(workspace.join("mend/src/unit_tests.rs"));
+        write(workspace.join("mend-core/Cargo.toml"));
+        write(workspace.join("mend-core/src/lib.rs"));
+        write(edtui.join("Cargo.toml"));
+        write(edtui.join("src/lib.rs"));
+        let binary = workspace.join("target/debug/mend");
+        std::fs::create_dir_all(binary.parent().unwrap()).unwrap();
+        std::fs::write(&binary, b"binary").unwrap();
+        age(&binary, Duration::from_secs(60));
+        let listed = [
+            workspace.join("mend/src/main.rs"),
+            workspace.join("mend-core/src/lib.rs"),
+            edtui.join("src/lib.rs"),
+        ];
+        let line: Vec<String> = listed
+            .iter()
+            .map(|path| path.to_string_lossy().replace(' ', "\\ "))
+            .collect();
+        std::fs::write(
+            workspace.join("target/debug/mend.d"),
+            format!("{}: {}\n", binary.display(), line.join(" ")),
+        )
+        .unwrap();
+        Workspace {
+            _folders: folders,
+            workspace,
+            binary,
+        }
+    }
+
+    /// Marks `path` (relative to the workspace folder) as changed after the binary was built.
+    fn touch(&self, path: &str) -> PathBuf {
+        let path = self.workspace.join(path);
+        age(&path, Duration::from_secs(10));
+        path.canonicalize().unwrap()
+    }
+
+    /// What the check names, with `..` and links resolved so that it compares with `touch`.
+    fn stale(&self) -> Option<PathBuf> {
+        folders::stale_binary(&self.binary, &self.workspace)
+            .map(|path| path.canonicalize().unwrap())
+    }
+}
+
+#[test]
+fn ac1_a_workspace_with_nothing_changed_is_not_stale() {
+    assert_eq!(Workspace::new().stale(), None);
+}
+
+#[test]
+fn ac1_a_change_to_a_unit_test_file_not_in_mend_d_does_not_make_the_binary_stale() {
+    let ws = Workspace::new();
+    ws.touch("mend/src/unit_tests.rs");
+    assert_eq!(ws.stale(), None);
+}
+
+#[test]
+fn ac1_a_change_to_a_file_mend_d_lists_makes_it_stale_and_names_it() {
+    for listed in [
+        "mend/src/main.rs",
+        "mend-core/src/lib.rs",
+        "../edtui/src/lib.rs",
+    ] {
+        let ws = Workspace::new();
+        let path = ws.touch(listed);
+        assert_eq!(ws.stale(), Some(path), "{listed}");
+    }
+}
+
+#[test]
+fn ac1_a_change_to_cargo_lock_or_a_cargo_toml_makes_it_stale_and_names_it() {
+    for manifest in [
+        "Cargo.lock",
+        "mend/Cargo.toml",
+        "mend-core/Cargo.toml",
+        "../edtui/Cargo.toml",
+    ] {
+        let ws = Workspace::new();
+        let path = ws.touch(manifest);
+        assert_eq!(ws.stale(), Some(path), "{manifest}");
+    }
+}
+
+#[test]
+fn ac2_a_missing_mend_d_falls_back_to_the_walk_of_the_source_folders() {
+    let ws = Workspace::new();
+    std::fs::remove_file(ws.binary.with_file_name("mend.d")).unwrap();
+    assert_eq!(ws.stale(), None);
+    // The walk sees the unit-test file that mend.d would have left out.
+    let path = ws.touch("mend/src/unit_tests.rs");
+    assert_eq!(ws.stale(), Some(path));
+}
+
+#[test]
+fn ac2_an_unreadable_mend_d_falls_back_to_the_walk() {
+    let ws = Workspace::new();
+    // A folder where the file should be: it exists but cannot be read as text.
+    let dep = ws.binary.with_file_name("mend.d");
+    std::fs::remove_file(&dep).unwrap();
+    std::fs::create_dir(&dep).unwrap();
+    let path = ws.touch("mend/src/unit_tests.rs");
+    assert_eq!(ws.stale(), Some(path));
+}
+
+#[test]
+fn ac2_a_malformed_mend_d_falls_back_to_the_walk() {
+    for text in ["", "no separator on this line\n", "\u{0}\u{1}\u{2}"] {
+        let ws = Workspace::new();
+        std::fs::write(ws.binary.with_file_name("mend.d"), text).unwrap();
+        assert_eq!(ws.stale(), None, "{text:?}");
+        let path = ws.touch("mend/src/unit_tests.rs");
+        assert_eq!(ws.stale(), Some(path), "{text:?}");
+    }
+}
+
+#[test]
+fn ac2_a_listed_file_with_an_escaped_space_in_its_path_is_checked() {
+    let ws = Workspace::new();
+    let spaced = ws.workspace.join("mend/src/with space.rs");
+    std::fs::write(&spaced, b"text").unwrap();
+    age(&spaced, Duration::from_secs(120));
+    let dep = ws.binary.with_file_name("mend.d");
+    let text = std::fs::read_to_string(&dep).unwrap();
+    let escaped = spaced.to_string_lossy().replace(' ', "\\ ");
+    std::fs::write(&dep, format!("{} {escaped}\n", text.trim_end())).unwrap();
+    assert_eq!(ws.stale(), None);
+    age(&spaced, Duration::from_secs(10));
+    assert_eq!(ws.stale(), Some(spaced.canonicalize().unwrap()));
+}
+
+#[test]
+fn ac2_dep_info_text_is_read_as_cargo_writes_it() {
+    let text = "/t/target/debug/mend: /a/main.rs /b/with\\ space/lib.rs /c.rs\n";
+    assert_eq!(
+        folders::parse_dep_info(text),
+        Some(vec![
+            PathBuf::from("/a/main.rs"),
+            PathBuf::from("/b/with space/lib.rs"),
+            PathBuf::from("/c.rs"),
+        ])
+    );
+}
+
+#[test]
+fn ac2_dep_info_text_with_a_space_in_the_target_path_is_read() {
+    let text = "/my\\ t/mend: /a.rs\n";
+    assert_eq!(
+        folders::parse_dep_info(text),
+        Some(vec![PathBuf::from("/a.rs")])
+    );
+}
+
+#[test]
+fn ac2_dep_info_text_without_a_target_and_its_files_is_malformed() {
+    for text in ["", "\n", "no separator\n", "/t/mend:\n"] {
+        assert_eq!(folders::parse_dep_info(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn ac2_dep_info_text_reads_only_the_first_line_of_cargos_file() {
+    // Cargo follows the target's line with one empty-target stanza per listed file.
+    let text = "/t/target/debug/mend: /a.rs /b\\ c.rs\n\n/a.rs:\n\n/b\\ c.rs:\n";
+    assert_eq!(
+        folders::parse_dep_info(text),
+        Some(vec![PathBuf::from("/a.rs"), PathBuf::from("/b c.rs")])
+    );
+}
+
+#[test]
+fn ac1_a_relative_path_mend_d_lists_is_read_from_the_workspace() {
+    let ws = Workspace::new();
+    let dep = ws.binary.with_file_name("mend.d");
+    std::fs::write(&dep, format!("{}: mend/src/main.rs\n", ws.binary.display())).unwrap();
+    assert_eq!(ws.stale(), None);
+    let path = ws.touch("mend/src/main.rs");
+    assert_eq!(ws.stale(), Some(path));
+}

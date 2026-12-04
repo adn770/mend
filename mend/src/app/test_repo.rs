@@ -112,3 +112,6 @@ impl Drop for Repo {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

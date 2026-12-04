@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -638,4 +638,13 @@ pub fn keys_of(lines: &[Line], label: &str) -> Vec<String> {
 /// The text of the last row of a screen without its trailing spaces: mend's status line.
 pub fn status_line(screen: &Screen) -> String {
     screen.row_text(screen.size().1 - 1).trim_end().to_string()
+}
+
+/// The real `git`: the first one on this process's `PATH`.
+pub(crate) fn real_git() -> PathBuf {
+    let path = std::env::var_os("PATH").expect("PATH");
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .expect("git on PATH")
 }

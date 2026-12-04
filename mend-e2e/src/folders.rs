@@ -118,6 +118,16 @@ pub(crate) fn mend_binary() -> PathBuf {
     binary
 }
 
+/// The files a dep-info file lists, or `None` when it is malformed (S092, AC1 and AC2).
+pub(crate) fn parse_dep_info(_text: &str) -> Option<Vec<PathBuf>> {
+    todo!("S092")
+}
+
+/// The first file `binary` is older than, by its dep-info file or the source folders (S092).
+pub(crate) fn stale_binary(_binary: &Path, _workspace: &Path) -> Option<PathBuf> {
+    todo!("S092")
+}
+
 /// The `mend` binary for the test executable `exe` (D075): the one in the first folder above it
 /// that holds one, whatever folder layout Cargo uses (`target/debug/deps/` or
 /// `target/debug/build/<package>/<hash>/out/`). The search stops at Cargo's build folder, the

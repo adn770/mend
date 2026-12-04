@@ -23,18 +23,29 @@ use mend_core::git::GitRunner;
 use super::{BOTH, Fx, Keys, Repo, long_history};
 use crate::ui::navigator::{COMMITS_NOT_LOADED as CUT, NO_MATCHING_COMMITS as NO_MATCH};
 
+/// The fake git, shared with the end-to-end test of S091 (S092): it finds its control folder in
+/// `MEND_TEST_STALL_DIR` and the real git in `MEND_TEST_REAL_GIT`.
+const SCRIPT: &str = include_str!("../../../../../test-support/stalling-git.sh");
+
+/// The variable naming the control folder.
+const STALL_DIR: &str = "MEND_TEST_STALL_DIR";
+
+/// The variable naming the real git.
+const REAL_GIT: &str = "MEND_TEST_REAL_GIT";
+
 /// What the status line says of the failed page (D034).
 const TIMED_OUT: &str = "git timed out";
 
 /// A `git` first on `PATH` that runs the real git, except for the walk's `git log -z` (the one
 /// that reads the walk, the only one that passes `-z`): with the file `stall` in its directory it
 /// writes the first commits, as many as the file says or 501 when it is empty, and then keeps its
-/// output open without a word, and with the file
-/// `delay` it first sleeps that many seconds. Each walk's git appends its pid to `walks`. Dropping
-/// it restores `PATH`; the caller holds the environment lock ([`Repo`]).
+/// output open without a word, and with the file `delay` it first sleeps that many seconds. Each
+/// walk's git appends its pid to `walks`. Dropping it restores `PATH` and the two variables of
+/// [`SCRIPT`]; the caller holds the environment lock ([`Repo`]).
 pub(super) struct WrapGit {
     dir: PathBuf,
     saved: Option<std::ffi::OsString>,
+    saved_vars: Vec<(&'static str, Option<std::ffi::OsString>)>,
 }
 
 impl WrapGit {
@@ -50,40 +61,25 @@ impl WrapGit {
         let dir = std::env::temp_dir().join(format!("mend-s091-wrap-{}", std::process::id()));
         let bin = dir.join("bin");
         std::fs::create_dir_all(&bin).expect("create bin");
-        let script = format!(
-            r#"#!/bin/sh
-d="{dir}"
-case " $* " in
-  *" log "*" -z "*)
-    echo "$$" >> "$d/walks"
-    if [ -e "$d/delay" ]; then /bin/sleep "$(/bin/cat "$d/delay")"; fi
-    if [ -e "$d/stall" ]; then
-      n="$(/bin/cat "$d/stall")"; [ -n "$n" ] || n=501
-      count=$#; i=0; done=
-      while [ $i -lt $count ]; do
-        a="$1"; shift
-        set -- "$@" "$a"
-        if [ "$a" = log ] && [ -z "$done" ]; then set -- "$@" -n "$n"; done=1; fi
-        i=$((i + 1))
-      done
-      "{real}" "$@"
-      exec /bin/sleep 30
-    fi
-    ;;
-esac
-exec "{real}" "$@"
-"#,
-            dir = dir.display(),
-            real = real.display()
-        );
         let git = bin.join("git");
-        std::fs::write(&git, script).expect("write wrapper");
+        std::fs::write(&git, SCRIPT).expect("write wrapper");
         std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         let mut paths = vec![bin];
         paths.extend(std::env::split_paths(&path));
+        let saved_vars = [STALL_DIR, REAL_GIT]
+            .map(|name| (name, std::env::var_os(name)))
+            .to_vec();
         // SAFETY: the caller holds the environment lock for as long as this value lives.
-        unsafe { std::env::set_var("PATH", std::env::join_paths(paths).expect("join PATH")) };
-        WrapGit { dir, saved }
+        unsafe {
+            std::env::set_var("PATH", std::env::join_paths(paths).expect("join PATH"));
+            std::env::set_var(STALL_DIR, &dir);
+            std::env::set_var(REAL_GIT, &real);
+        }
+        WrapGit {
+            dir,
+            saved,
+            saved_vars,
+        }
     }
 
     /// Switches the mode file `name` on, with `contents`.
@@ -112,9 +108,49 @@ impl Drop for WrapGit {
                 Some(path) => std::env::set_var("PATH", path),
                 None => std::env::remove_var("PATH"),
             }
+            for (name, value) in std::mem::take(&mut self.saved_vars) {
+                match value {
+                    Some(value) => std::env::set_var(name, value),
+                    None => std::env::remove_var(name),
+                }
+            }
         }
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+#[test]
+fn ac5_the_wrapper_sets_its_two_variables_while_it_lives_and_restores_them_after() {
+    let repo = Repo::new();
+    let names = ["PATH", STALL_DIR, REAL_GIT];
+    let original = [STALL_DIR, REAL_GIT].map(|name| (name, std::env::var_os(name)));
+    // SAFETY: the repository holds the environment lock.
+    unsafe {
+        std::env::set_var(STALL_DIR, "/before/stall");
+        std::env::remove_var(REAL_GIT);
+    }
+    let before: Vec<_> = names.iter().map(std::env::var_os).collect();
+    let wrap = WrapGit::install(&repo);
+    assert_eq!(
+        std::env::var_os(STALL_DIR).map(PathBuf::from),
+        Some(wrap.dir.clone())
+    );
+    let real = std::env::var_os(REAL_GIT)
+        .map(PathBuf::from)
+        .expect("real git set");
+    assert!(real.ends_with("git") && real.is_file(), "{real:?}");
+    drop(wrap);
+    let after: Vec<_> = names.iter().map(std::env::var_os).collect();
+    for (name, value) in original {
+        // SAFETY: as above.
+        unsafe {
+            match value {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+    assert_eq!(after, before);
 }
 
 /// The long history, walking, whose walk goes silent after its first page.

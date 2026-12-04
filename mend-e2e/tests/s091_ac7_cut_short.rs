@@ -16,50 +16,42 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use common::start_with;
+use common::{real_git, start_with};
 use log_support::{Navigator, sidebar_width, status_line};
 use mend_e2e::{Options, Term};
 
 const CUT: &str = "commits not loaded: refresh to retry";
 
+/// The fake git shared with the unit tests of S091 (S092): it finds its control folder in
+/// `MEND_TEST_STALL_DIR` and the real git in `MEND_TEST_REAL_GIT`.
+const SCRIPT: &str = include_str!("../../test-support/stalling-git.sh");
+
 /// Puts a `git` first on `PATH` that runs the real git, except that while the file `stall` is in
 /// the returned folder the walk's `git log -z` writes its first 501 commits and then keeps its
 /// output open without a word. Gives the folder.
+///
+/// The harness gives mend only its own environment (D072), so the two variables cannot be set in
+/// this process: the `git` on `PATH` is a two-line shim that sets them and runs the shared script,
+/// which is written out beside it.
 fn wrap_git() -> PathBuf {
     let path = std::env::var_os("PATH").expect("PATH");
-    let real = std::env::split_paths(&path)
-        .map(|dir| dir.join("git"))
-        .find(|git| git.is_file())
-        .expect("git on PATH");
+    let real = real_git();
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("s091-wrap");
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).expect("create bin");
-    let script = format!(
-        r#"#!/bin/sh
-d="{dir}"
-case " $* " in
-  *" log "*" -z "*)
-    if [ -e "$d/stall" ]; then
-      count=$#; i=0; done=
-      while [ $i -lt $count ]; do
-        a="$1"; shift
-        set -- "$@" "$a"
-        if [ "$a" = log ] && [ -z "$done" ]; then set -- "$@" -n 501; done=1; fi
-        i=$((i + 1))
-      done
-      "{real}" "$@"
-      exec /bin/sleep 60
-    fi
-    ;;
-esac
-exec "{real}" "$@"
-"#,
+    let script = bin.join("stalling-git.sh");
+    std::fs::write(&script, SCRIPT).expect("write the script");
+    let shim = format!(
+        "#!/bin/sh\n\
+         MEND_TEST_STALL_DIR=\"{dir}\" MEND_TEST_REAL_GIT=\"{real}\" \
+         exec /bin/sh \"{script}\" \"$@\"\n",
         dir = dir.display(),
-        real = real.display()
+        real = real.display(),
+        script = script.display()
     );
     let git = bin.join("git");
-    std::fs::write(&git, script).expect("write wrapper");
+    std::fs::write(&git, shim).expect("write wrapper");
     std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&path));

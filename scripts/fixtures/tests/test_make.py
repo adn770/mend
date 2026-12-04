@@ -17,6 +17,8 @@ from conftest import (
     MAKE, REPOS, REQUIRED, git, isolated_env, load_make, make_ok, run_make, snapshot, tree_files,
 )
 
+from pycache_guard import changes as cache_changes, snapshot as snapshot_caches
+
 AUTHOR = "mend fixture <fixture@example.invalid>"
 
 
@@ -455,13 +457,95 @@ def test_ac6_writes_only_inside_target_and_work_area(tmp_path):
     env.pop("GIT_CONFIG_GLOBAL", None)
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     target = parent / "repo"
+    scripts = MAKE.parent
+    caches_before = snapshot_caches(scripts)
     make_ok("conflict", target, env=env)
     assert sorted(os.listdir(parent)) == ["repo"], "wrote beside the target folder"
     assert sorted(os.listdir(sentinel_home)) == ["keep"], "wrote into the user's HOME"
     assert os.listdir(tmpdir) == [], "the work area was left behind"
-    scripts = MAKE.parent
-    caches = [p for p in scripts.rglob("__pycache__") if scripts / "tests" not in p.parents]
+    caches = cache_changes(caches_before, snapshot_caches(scripts))
     assert caches == [], "wrote bytecode beside the scripts"
+
+
+# ---- S092 AC4: the bytecode check ignores what other runs left --------------------------------
+
+
+def make_cache(root: Path, rel: str, *files: str) -> Path:
+    folder = root / rel / "__pycache__"
+    folder.mkdir(parents=True)
+    for name in files:
+        (folder / name).write_bytes(b"\0")
+    return folder
+
+
+def test_ac4_a_leftover_empty_pycache_folder_is_not_a_change(tmp_path):
+    make_cache(tmp_path, "scenarios")
+    before = snapshot_caches(tmp_path)
+    assert cache_changes(before, snapshot_caches(tmp_path)) == []
+
+
+def test_ac4_leftover_folders_with_bytecode_are_not_a_change(tmp_path):
+    make_cache(tmp_path, ".", "lib.cpython-312.pyc")
+    make_cache(tmp_path, "scenarios", "a.cpython-312.pyc")
+    before = snapshot_caches(tmp_path)
+    assert len(before) == 4
+    assert cache_changes(before, snapshot_caches(tmp_path)) == []
+
+
+def test_ac4_a_bytecode_file_written_by_the_run_is_a_change(tmp_path):
+    folder = make_cache(tmp_path, "scenarios")
+    before = snapshot_caches(tmp_path)
+    written = folder / "new.cpython-312.pyc"
+    written.write_bytes(b"\0")
+    # The folder's own time moves with the new entry, so it may be named too.
+    assert written in cache_changes(before, snapshot_caches(tmp_path))
+
+
+def test_ac4_a_new_pycache_folder_is_a_change(tmp_path):
+    before = snapshot_caches(tmp_path)
+    folder = make_cache(tmp_path, "scenarios")
+    assert cache_changes(before, snapshot_caches(tmp_path)) == [folder]
+
+
+def test_ac4_a_rewritten_bytecode_file_is_a_change(tmp_path):
+    folder = make_cache(tmp_path, ".", "lib.cpython-312.pyc")
+    file = folder / "lib.cpython-312.pyc"
+    before = snapshot_caches(tmp_path)
+    stamp = file.stat().st_mtime_ns + 5_000_000_000
+    os.utime(file, ns=(stamp, stamp))
+    assert cache_changes(before, snapshot_caches(tmp_path)) == [file]
+
+
+def test_ac4_the_tests_folder_is_not_recorded(tmp_path):
+    make_cache(tmp_path, "tests", "t.pyc")
+    assert snapshot_caches(tmp_path) == {}
+
+
+def test_ac4_an_entry_that_vanishes_while_recorded_is_skipped(tmp_path, monkeypatch):
+    # A parallel run may remove a folder or file between its listing and its stat: here both
+    # are listed, and their stat finds them gone.
+    kept = make_cache(tmp_path, "scenarios", "a.cpython-312.pyc")
+    gone_folder = make_cache(tmp_path, "gone")
+    gone_file = kept / "gone.cpython-312.pyc"
+    gone_file.write_bytes(b"\0")
+    gone = {gone_folder, gone_file}
+    real_stat = Path.stat
+
+    def stat(self, *args, **kwargs):
+        if self in gone:
+            raise FileNotFoundError(self)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    found = snapshot_caches(tmp_path)
+    assert sorted(found) == [kept, kept / "a.cpython-312.pyc"]
+
+
+def test_ac4_other_files_and_folders_are_not_recorded(tmp_path):
+    (tmp_path / "scenarios").mkdir()
+    (tmp_path / "scenarios" / "a.py").write_text("x")
+    (tmp_path / "make.py").write_text("x")
+    assert snapshot_caches(tmp_path) == {}
 
 
 @pytest.mark.parametrize("scenario", REQUIRED)
