@@ -578,6 +578,7 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 | [D075] | The end-to-end suites give the same result on every machine |
 | [D076] | History mode: walk the commits of a repository and read each one's diff |
 | [D077] | BUILD.md and a build script that clones, checks, refreshes, builds and installs |
+| [D078] | Animated GIFs of mend at work, made by the end-to-end harness |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -656,4 +657,5 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 [D075]: decisions/D075.md
 [D076]: decisions/D076.md
 [D077]: decisions/D077.md
+[D078]: decisions/D078.md
 [edtui]: https://github.com/preiter93/edtui

@@ -64,6 +64,7 @@ each milestone's README: `todo`, `doing`, `done` (committed).
 | [M9-e2e](M9-e2e/README.md) | End-to-end tests | S069–S075 (7) |
 | [M10-checklists](M10-checklists/README.md) | The owner's checklists as end-to-end tests | S076–S082 (7) |
 | [M11-history](M11-history/README.md) | History mode | S083–S089 (7) |
+| [M12-showcase](M12-showcase/README.md) | Animated GIFs in the README | S095–S096 (2) |
 
 S049 (linked scrolling) belongs to M4 so that the viewer scrolls both panes from the start. S063, an
 edtui fork change found while building the pane, belongs to M4 because S039 needs it. S064 (an

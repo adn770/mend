@@ -111,3 +111,4 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D075](D075.md) | The end-to-end suites give the same result on every machine | Accepted |
 | [D076](D076.md) | History mode: walk the commits of a repository and read each one's diff | Accepted |
 | [D077](D077.md) | BUILD.md and a build script that clones, checks, refreshes, builds and installs | Accepted |
+| [D078](D078.md) | Animated GIFs of mend at work, made by the end-to-end harness | Accepted |
