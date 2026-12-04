@@ -18,5 +18,6 @@ the core is built ([D063]).
 | [S068](S068.md) | Keys a MacBook types with fn | S067 | done |
 | [S090](S090.md) | A touched but unchanged binary file is not listed | S089 | done |
 | [S091](S091.md) | A walk cut short by a failed page says so | S090 | done |
+| [S092](S092.md) | Test tooling cleanup | S091 | to do |
 
 [D063]: ../../decisions/D063.md
