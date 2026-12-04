@@ -1,12 +1,12 @@
 # M12: Showcase
 
-Three animated GIFs, filmed by the end-to-end harness, show mend reviewing, editing and walking
-history in the README ([D078]).
+Four animated GIFs, filmed by the end-to-end harness, show mend reviewing, editing, walking
+history and scrolling its bands in the README ([D078]).
 
 ## Exit criteria
 
 - Every story of this milestone is committed.
-- The README shows the three GIFs and the owner has watched them on GitHub.
+- The README shows the four GIFs and the owner has watched them on GitHub.
 
 ## Stories
 
@@ -14,5 +14,6 @@ history in the README ([D078]).
 |---|---|---|---|
 | [S095](S095.md) | Filming a scene: frames, captions and a GIF | S094 | done |
 | [S096](S096.md) | The three scenes and the README | S095 | done |
+| [S097](S097.md) | The bands scene | S096 | to do |
 
 [D078]: ../../decisions/D078.md
