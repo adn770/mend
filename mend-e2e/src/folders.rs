@@ -98,12 +98,8 @@ pub(crate) fn mend_binary() -> PathBuf {
     let exe = std::env::current_exe().unwrap_or_else(|e| panic!("no test executable: {e}"));
     let binary = locate_binary(&exe);
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    if let Some(source) = stale_binary(&binary, &workspace) {
-        panic!(
-            "{} is older than {}: build it with `cargo build -p mend`",
-            binary.display(),
-            source.display()
-        );
+    if let Some(message) = stale_failure(&binary, &workspace) {
+        panic!("{message}");
     }
     binary
 }
@@ -111,14 +107,18 @@ pub(crate) fn mend_binary() -> PathBuf {
 /// Why `binary` cannot be used, built from `workspace`: the stale message naming the first
 /// source changed after it, or `None` when the binary is up to date (S094, AC1).
 pub(crate) fn stale_failure(binary: &Path, workspace: &Path) -> Option<String> {
-    let _ = (binary, workspace);
-    todo!("S094")
+    stale_binary(binary, workspace).map(|source| stale_message(binary, &source))
 }
 
-/// The panic text for a stale `binary` that is older than `source` (S094, AC1).
+/// The panic text for a stale `binary` that is older than `source`: names both and the command
+/// that relinks it even when Cargo sees no change, as after a `Cargo.toml` edit that does not
+/// alter the build (S094, AC1).
 pub(crate) fn stale_message(binary: &Path, source: &Path) -> String {
-    let _ = (binary, source);
-    todo!("S094")
+    format!(
+        "{} is older than {}: build it with `touch mend/src/main.rs && cargo build -p mend`",
+        binary.display(),
+        source.display()
+    )
 }
 
 /// The files a dep-info file (`mend.d`, as Cargo writes it: `target: file file ...` on one line,
