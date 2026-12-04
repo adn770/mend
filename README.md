@@ -2,6 +2,10 @@
 
 A terminal side-by-side diff viewer and editor, in the spirit of [Meld](https://meldmerge.org/).
 
+![mend reviewing a project: sidebar, side-by-side panes with bands, next change, file][review-gif]
+
+*Reviewing changes: the next change, the next file and the file filter.*
+
 ```sh
 mend .          # review every change in the current git repository
 ```
@@ -45,6 +49,10 @@ The left pane is read-only. Only working-tree files are edited and saved: under 
 panes are read-only, and mend never writes to the index. Paths limit the review as `git diff`'s
 paths do. Untracked files appear with `--untracked`.
 
+![mend rewording a comment in the working-tree pane, saving it, restoring a deleted file][edit-gif]
+
+*Editing in place: reword a comment, save it, restore a deleted file.*
+
 `--log` starts in history mode, walking the commits of a range, or of `HEAD`, as `git log` does;
 paths limit the walk to the commits that touch them. A commit navigator below the panes lists one
 commit per row by its subject, and beside it shows the selected commit's whole message with its
@@ -59,6 +67,10 @@ followed by `!` instead of `+`, until `refresh` reads the walk again. `toggle-hi
 ordinary review to the history and back, each keeping its place and its unsaved edits. A walk
 with no commit prints `mend: no commits`; after `refresh` empties the walk, the panes say
 `no commits`.
+
+![mend in history mode: walking commits, a file diff, the filtered list, the review][history-gif]
+
+*History mode: walk the commits, filter them, switch back to the review.*
 
 ### Options
 
@@ -312,6 +324,13 @@ cargo build -p mend
 `MEND_E2E_GALLERY=1 cargo test -p mend-e2e` also draws the suites' screens as pictures in
 `target/e2e-gallery/index.html`.
 
+The README's animated GIFs are filmed by the end-to-end harness on fixture repositories; after a
+change to what mend shows, remake them with:
+
+```sh
+MEND_DEMOS=1 cargo test -p mend-e2e --test demos
+```
+
 ## Layout
 
 - [`design/`](design/README.md): the design document and its decision records.
@@ -322,3 +341,7 @@ cargo build -p mend
 ## Licence
 
 MIT; see [`LICENSE`](LICENSE).
+
+[review-gif]: docs/demos/review.gif
+[edit-gif]: docs/demos/edit.gif
+[history-gif]: docs/demos/history.gif

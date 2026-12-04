@@ -76,7 +76,13 @@ impl Step {
     /// How long the frames [`play`] films for this step stay on screen in all, in
     /// milliseconds: its hold, and for a typing step 250 ms more for each word but the last.
     pub fn duration(&self) -> u32 {
-        todo!("S096")
+        match &self.action {
+            Action::Type(text) => {
+                let held = u32::try_from(words(text).len().saturating_sub(1)).unwrap_or(u32::MAX);
+                WORD_MILLIS.saturating_mul(held).saturating_add(self.millis)
+            }
+            Action::Press(_) | Action::WaitFor(_) => self.millis,
+        }
     }
 }
 
