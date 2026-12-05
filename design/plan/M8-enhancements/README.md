@@ -23,6 +23,6 @@ the core is built ([D063]).
 | [S098](S098.md) | A rule above the commit details, and bold keys | S097 | done |
 | [S102](S102.md) | A smoke set of end-to-end tests, the full suite on demand | S101 | done |
 | [S103](S103.md) | The keys overlay looks focused | S102 | done |
-| [S104](S104.md) | Converting syntax colours on upstream's multiline highlighter | S103 | to do |
+| [S104](S104.md) | Converting syntax colours on upstream's multiline highlighter | S103 | done |
 
 [D063]: ../../decisions/D063.md
