@@ -23,8 +23,15 @@ place.
 Design it with the owner (`design-interview`): it is a decision record of its own. What mend's
 harness settled, as a starting point for a terminal program:
 
-- **A separate test crate or package** in the workspace, whose suites run in the normal
-  whole-suite command, so every story and every bisect step runs them.
+- **A separate test crate or package** in the workspace, whose suites run with the rest of the
+  tests, so every story checks them.
+- **A smoke set and the full suite**, once the end-to-end tests slow the cycle (mend's took over a
+  minute): one test per area under one profile runs by default, in a few seconds, and every
+  other end-to-end test is marked to be skipped unless asked for (`#[ignore]` and
+  `--include-ignored` in Rust). The pipeline runs the smoke set at red and green with the
+  story's own tests, and the full suite once at the end; a bisect runs the smoke set and is
+  given the full command for a bug only the full suite shows. A test that re-runs its own
+  binary to run one sibling test must pass the flag that includes skipped tests.
 - **The real binary** in a pseudo-terminal, its output parsed by a real terminal emulator
   library into a grid of cells with styles. The binary is the one the build just made; the
   harness refuses a stale one and says how to rebuild it.

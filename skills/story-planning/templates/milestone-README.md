@@ -5,7 +5,7 @@
 ## Exit criteria
 
 - Every story of this milestone is committed.
-- <the whole suite passes on ...>
+- <the full suite passes on ...>
 - <the owner tries ... in ...>
 
 ## Stories

@@ -9,7 +9,7 @@ description: Write a project's AGENTS.md, the primary directive every implementi
 habits. Start from [`templates/AGENTS.md`](templates/AGENTS.md) and fill in the placeholders
 (`<project>`, the commands, the code standards). Copy
 [`scripts/bisect-skip-red.sh`](scripts/bisect-skip-red.sh) to the project's `scripts/` and set its
-default command to the project's whole suite.
+default command to the project's smoke run.
 
 ## What the directive must say
 
@@ -59,6 +59,8 @@ gained this way:
 - tests that slept a fixed time were flaky: tests now wait for the condition with a deadline;
 - a test read the README to check a sentence: documentation-only criteria are manual, unless the
   owner rules a documented table may be checked against the program;
-- an agent could hand-write a well-known format to avoid a dependency: that is a stop instead.
+- an agent could hand-write a well-known format to avoid a dependency: that is a stop instead;
+- the end-to-end tests made every run slow: a small smoke set runs at red and green, the full
+  suite once per story at the end (see `checklists-to-e2e`).
 
 Commit directive changes on their own, with the topic `docs` or `plan`.

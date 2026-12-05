@@ -124,20 +124,28 @@ findings in the green commit's message body.
 Save the output of every phase under `debug/pipeline/S###/` (untracked):
 
 - `red.txt`: the new tests run before implementation, showing each failing as expected;
-- `green.txt`: the whole suite passing after implementation;
+- `green.txt`: the smoke run passing after implementation, with the story's own tests;
 - `review-<angle>.md`: each reviewer's findings;
-- `final.txt`: the whole suite, the linter and the formatter check after fixes;
+- `final.txt`: the full suite, the linter and the formatter check after fixes;
 - `checklist.md`: the manual items, if any;
 - `owner-notes.md`: the owner's rulings, written by the orchestrator.
 
 Commands, from the repository root:
 
 ```sh
-<whole test suite>            # e.g. cargo test --workspace
+<smoke run>                   # e.g. cargo test --workspace
+<full suite>                  # e.g. cargo test --workspace -- --include-ignored
 <linter, warnings as errors>  # e.g. cargo clippy --workspace --all-targets -- -D warnings
 <formatter check>             # e.g. cargo fmt --all -- --check
 <script tests>                # e.g. .venv/bin/pytest scripts
 ```
+
+The smoke run is every fast test plus a small set of end-to-end tests, one per area; every other
+end-to-end test is marked to be skipped by default (e.g. `#[ignore = "full e2e suite"]`). Red and
+green use the smoke run, plus the story's own tests with the skipped ones included; `final.txt`
+uses the full suite, so every story is fully checked once before it is committed. A new
+end-to-end test is skipped by default unless the story adds it to the smoke set. Until the
+project has slow tests, the smoke run and the full suite are the same command.
 
 ## 6. Commits
 
@@ -151,7 +159,7 @@ Each story ends as **two commits**, made by the committer after review.
    or delete files in the main working tree to build the red commit**: first copy every modified
    and untracked file to `debug/pipeline/S###/green-backup/` and check each copy with `cmp`. The
    message ends with the trailer `TDD: red`.
-2. **Green commit**: the implementation; with it the whole suite passes, the linter and formatter
+2. **Green commit**: the implementation; with it the full suite passes, the linter and formatter
    are clean. The message ends with the trailer `TDD: green`.
 
 Write each message to a file under `debug/pipeline/S###/` and commit with
@@ -169,7 +177,7 @@ is:
 Red commits fail their own tests on purpose, so `git bisect` must skip them:
 
 ```sh
-git bisect run scripts/bisect-skip-red.sh            # runs the whole suite
+git bisect run scripts/bisect-skip-red.sh            # runs the smoke run
 git bisect run scripts/bisect-skip-red.sh <command>  # runs <command>
 ```
 

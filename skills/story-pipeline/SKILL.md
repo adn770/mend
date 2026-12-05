@@ -45,7 +45,7 @@ Pass the arguments as a JSON object to the Workflow tool with `scriptPath`.
    run again after a ruling, start `story-from-review.js` (it reads the owner notes); after an
    approval of unfixed minors, pass `commitOnly: true` so it only commits.
 6. **After `done`**: `git log --oneline -4`, `git status --short`, `git worktree list`. Run the
-   whole suite once more if the committer did not. Clean up what agents could not (a leftover
+   full suite once more if the committer did not. Clean up what agents could not (a leftover
    verify worktree), or give the owner the command if you are not allowed to.
 7. **Report** to the owner: what is committed (ids), what it changed in plain words, the test
    counts, what the review changed, what waits for them (manual checklist items), and the next
@@ -91,7 +91,7 @@ test checks, it is a question for the owner.
 
 ## Closing a milestone
 
-When the last story of a milestone is committed: run the whole suite, list the manual checks
+When the last story of a milestone is committed: run the full suite, list the manual checks
 waiting for the owner, record the milestone done in your memory with its question range, then list
 what was deferred during the milestone and ask the owner which to take next.
 
