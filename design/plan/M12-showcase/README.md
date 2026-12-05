@@ -14,6 +14,6 @@ history and scrolling its bands in the README ([D078]).
 |---|---|---|---|
 | [S095](S095.md) | Filming a scene: frames, captions and a GIF | S094 | done |
 | [S096](S096.md) | The three scenes and the README | S095 | done |
-| [S097](S097.md) | The bands scene | S096 | to do |
+| [S097](S097.md) | The bands scene | S096 | done |
 
 [D078]: ../../decisions/D078.md
