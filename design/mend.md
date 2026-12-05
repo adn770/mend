@@ -103,7 +103,8 @@ The right end of the status line always shows how to quit and how to list the ke
 (`ctrl+q quit · ctrl+p keys`, or `:q quit · ? keys` in the vim keymap), preceded by hints for
 the current context when there is room. The keys overlay lists every action of the active keymap
 once, under a topic, with all its keys on one line, including the user's overrides; the topics
-flow into as many columns as the screen holds. Information messages last until the next key
+flow into as many columns as the screen holds; its border and topic headings take the focused
+border's style. Information messages last until the next key
 press; errors stay until Esc ([D050]). Keys on screen are written with the Mac's symbols (`⌥⇧↓`,
 `⌃D`) where the keyboard is a Mac's, and in the configuration notation otherwise
 (`key_symbols`, [D070]); Home, End, Page Up, Page Down and Delete are written as a MacBook types
