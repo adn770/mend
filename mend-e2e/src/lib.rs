@@ -35,6 +35,8 @@ use folders::Folders;
 use session::{Session, Watch, lock};
 use tmux::Tmux;
 
+// Test support: a scene reads a fixture's files before mend starts on it (S097).
+pub use folders::make_fixture;
 pub use profile::{Options, Term};
 pub use screen::{Attrs, Cell, Color, Cursor, CursorShape, Modes, Screen};
 pub use snapshot::{Snapshot, SnapshotError};

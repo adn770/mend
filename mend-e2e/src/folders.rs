@@ -261,8 +261,8 @@ fn newer_file(path: &Path, time: SystemTime) -> Option<PathBuf> {
     }
 }
 
-/// Makes `fixture` in `repo` with `scripts/fixtures/make.py`.
-pub(crate) fn make_fixture(fixture: &str, repo: &Path) {
+/// Makes `fixture` in `repo` with `scripts/fixtures/make.py`; panics when the script fails.
+pub fn make_fixture(fixture: &str, repo: &Path) {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/fixtures/make.py");
     let output = std::process::Command::new("python3")
         .arg(&script)

@@ -1,12 +1,20 @@
-//! S096: the three scenes filmed for the README, played as end-to-end tests in every run and, with
-//! `MEND_DEMOS=1`, written as `docs/demos/review.gif`, `edit.gif` and `history.gif` (D078, D072).
+//! S096, S097: the four scenes filmed for the README, played as end-to-end tests in every run and,
+//! with `MEND_DEMOS=1`, written as `docs/demos/review.gif`, `edit.gif`, `history.gif` and
+//! `bands.gif` (D078, D072).
 //!
 //! Every terminal is iterm2 at 120 x 40, meld keymap. The `demo` fixture (S096 AC1) holds
 //! `src/app.py` (modified: the comment `# say hi` is `# say hello` in the working tree, the
-//! `world` of the last line is `everyone`: two changes), `src/extra.py` (added to the index),
-//! `src/legacy.py` (deleted from the working tree) and `web/site.js` (modified: two changes,
-//! `Welcome` is `Welcome back`). The sidebar lists them in that order; the first file shows at
-//! start with the cursor in the working-tree pane on the first change, the comment line.
+//! `world` of the last line is `everyone`: two changes), `src/config.rs` (S097 AC1: a Rust file
+//! of 140 to 160 lines, modified, six to eight changes, the first within its first 19 lines),
+//! `src/extra.py` (added to the index), `src/legacy.py` (deleted from the working tree) and
+//! `web/site.js` (modified: two changes, `Welcome` is `Welcome back`). The sidebar lists them in
+//! that order; the first file shows at start with the cursor in the working-tree pane on the
+//! first change, the comment line.
+//!
+//! The bands scene (S097) opens `src/config.rs` and turns the mouse wheel over the working-tree
+//! pane, 3 lines a step (D061); each step waits for the pane's top line to be the one expected,
+//! so that its frame is never taken before the view has moved. At 120 x 40 a pane shows 37 lines
+//! (rows 1 to 37) and the view stops with the file's last line on row 37.
 //!
 //! A scene is a list of beats: steps played together, then what the screen must show (or not) and
 //! what the disk must hold. The status line of a pane that is still loading is not checked:
@@ -20,15 +28,19 @@
 mod common;
 mod log_support;
 
+use std::cell::RefCell;
 use std::fs::File;
 use std::io::BufReader;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::OnceLock;
 
-use common::start_with;
+use common::{gutter, start_with};
 use log_support::{Navigator, sidebar_width};
 use mend_e2e::film::{Film, Step, key_caption, play, type_caption};
 use mend_e2e::gallery::process_host;
-use mend_e2e::{Color, Mend, Options, Screen, Term};
+use mend_e2e::{Color, Mend, MouseKind, Options, Screen, Term, make_fixture};
 
 /// The hold of a step played off film: it adds no frame.
 const OFF_FILM: u32 = 0;
@@ -36,6 +48,9 @@ const OFF_FILM: u32 = 0;
 fn term() -> Term {
     Term::iterm2().size(120, 40)
 }
+
+/// A check of the screen and the repository on disk.
+type Check = Box<dyn Fn(&Mend)>;
 
 /// What a beat leaves on the screen and on the disk.
 struct Beat {
@@ -45,7 +60,19 @@ struct Beat {
     /// Texts the screen must not hold.
     hides: Vec<&'static str>,
     /// A check of the screen and the repository on disk, beyond the texts.
-    check: Option<fn(&Mend)>,
+    check: Option<Check>,
+    /// A turn of the mouse wheel, played before the steps (S097).
+    wheel: Option<Wheel>,
+}
+
+/// One step of the mouse wheel over the working-tree pane, filmed once the view has moved.
+struct Wheel {
+    /// The line the pane's top row must show once the view has moved.
+    top: usize,
+    scene: &'static str,
+    caption: &'static str,
+    /// How long its frame stays, in milliseconds.
+    millis: u32,
 }
 
 impl Beat {
@@ -55,15 +82,23 @@ impl Beat {
             shows: shows.to_vec(),
             hides: Vec::new(),
             check: None,
+            wheel: None,
         }
     }
     fn hides(mut self, hides: &[&'static str]) -> Beat {
         self.hides = hides.to_vec();
         self
     }
-    fn checks(mut self, check: fn(&Mend)) -> Beat {
-        self.check = Some(check);
+    fn checks(mut self, check: impl Fn(&Mend) + 'static) -> Beat {
+        self.check = Some(Box::new(check));
         self
+    }
+    /// A beat that only turns the mouse wheel one step (S097).
+    fn wheel_step(wheel: Wheel) -> Beat {
+        Beat {
+            wheel: Some(wheel),
+            ..Beat::new(Vec::new(), &[])
+        }
     }
 }
 
@@ -102,6 +137,14 @@ fn typed(word: &str, scene: &str, shown: &[&str], millis: u32) -> Vec<Step> {
 /// Plays `beats` on `mend` and checks each as it ends; a step held [`OFF_FILM`] is not filmed.
 fn run(mend: &mut Mend, beats: &[Beat], mut film: Option<&mut Film>) {
     for (n, beat) in beats.iter().enumerate() {
+        if let Some(wheel) = &beat.wheel {
+            mend.mouse(MouseKind::ScrollDown, WHEEL_COL, WHEEL_ROW);
+            mend.wait_for(|screen| top_line(screen) == Some(wheel.top));
+            mend.settle();
+            if let Some(film) = film.as_deref_mut() {
+                film.add_frame(&mend.screen(), wheel.scene, wheel.caption, wheel.millis);
+            }
+        }
         for step in &beat.steps {
             let film = film.as_deref_mut().filter(|_| step.millis != OFF_FILM);
             play(mend, std::slice::from_ref(step), film);
@@ -113,7 +156,7 @@ fn run(mend: &mut Mend, beats: &[Beat], mut film: Option<&mut Film>) {
         for hidden in &beat.hides {
             assert!(!text.contains(hidden), "beat {n}: {hidden:?} shown\n{text}");
         }
-        if let Some(check) = beat.check {
+        if let Some(check) = &beat.check {
             check(mend);
         }
     }
@@ -173,12 +216,13 @@ fn review_beats() -> Vec<Beat> {
             )],
             &[
                 "M src/app.py",
+                "M src/config.rs",
                 "A src/extra.py",
                 "D src/legacy.py",
                 "M web/site.js",
                 "# say hi",
                 "# say hello",
-                "file 1/4 \u{b7} change 1/2",
+                "file 1/5 \u{b7} change 1/2",
             ],
         )
         .checks(|mend| {
@@ -192,7 +236,17 @@ fn review_beats() -> Vec<Beat> {
         }),
         Beat::new(
             key("alt+down", "next change", REVIEW, "change 2/2", 2300),
-            &["file 1/4 \u{b7} change 2/2", "print(greet(\"everyone\"))"],
+            &["file 1/5 \u{b7} change 2/2", "print(greet(\"everyone\"))"],
+        ),
+        Beat::new(
+            key(
+                "alt+shift+down",
+                "next file",
+                REVIEW,
+                "HEAD:src/config.rs",
+                1800,
+            ),
+            &["file 2/5", "HEAD:src/config.rs", "A small parser"],
         ),
         Beat::new(
             key(
@@ -202,7 +256,7 @@ fn review_beats() -> Vec<Beat> {
                 "HEAD:src/extra.py",
                 2300,
             ),
-            &["file 2/4", "HEAD:src/extra.py", "Added, not committed yet."],
+            &["file 3/5", "HEAD:src/extra.py", "Added, not committed yet."],
         ),
         Beat::new(
             key(
@@ -212,7 +266,7 @@ fn review_beats() -> Vec<Beat> {
                 "HEAD:src/legacy.py",
                 1800,
             ),
-            &["file 3/4", "HEAD:src/legacy.py", "Kept for old callers."],
+            &["file 4/5", "HEAD:src/legacy.py", "Kept for old callers."],
         ),
         Beat::new(
             key(
@@ -222,7 +276,7 @@ fn review_beats() -> Vec<Beat> {
                 "HEAD:web/site.js",
                 2300,
             ),
-            &["file 4/4 \u{b7} change 1/2", "Welcome back"],
+            &["file 5/5 \u{b7} change 1/2", "Welcome back"],
         ),
         Beat::new(
             [
@@ -234,11 +288,17 @@ fn review_beats() -> Vec<Beat> {
             .collect(),
             &["files /site", "M web/site.js", "file 1/1"],
         )
-        .hides(&["M src/app.py", "A src/extra.py", "D src/legacy.py"]),
+        .hides(&[
+            "M src/app.py",
+            "M src/config.rs",
+            "A src/extra.py",
+            "D src/legacy.py",
+        ]),
         Beat::new(
             vec![Step::press("esc", "clear the filter", FILTER, 1500)],
             &[
                 "M src/app.py",
+                "M src/config.rs",
                 "A src/extra.py",
                 "D src/legacy.py",
                 "M web/site.js",
@@ -298,6 +358,7 @@ fn edit_beats() -> Vec<Beat> {
                 Step::press("ctrl+o", "focus the file list", RESTORE, 600),
                 Step::press("down", "next row", RESTORE, 400),
                 Step::press("down", "next row", RESTORE, 400),
+                Step::press("down", "next row", RESTORE, 400),
                 Step::wait_for(
                     "r restore",
                     RESTORE,
@@ -311,8 +372,13 @@ fn edit_beats() -> Vec<Beat> {
             assert!(!mend.repo().join("src/legacy.py").exists());
         }),
         Beat::new(
-            key("r", "restore the file", RESTORE, "file 1/3", 2300),
-            &["M src/app.py", "A src/extra.py", "M web/site.js"],
+            key("r", "restore the file", RESTORE, "file 1/4", 2300),
+            &[
+                "M src/app.py",
+                "M src/config.rs",
+                "A src/extra.py",
+                "M web/site.js",
+            ],
         )
         .hides(&["D src/legacy.py"])
         .checks(|mend| {
@@ -434,6 +500,284 @@ fn history_beats() -> Vec<Beat> {
     ]
 }
 
+const BANDS: &str = "watch the bands follow the scroll";
+const WHEEL: &str = "mouse wheel  scroll the file, 3 lines a step";
+/// The column and row of the working-tree pane where the wheel turns (0-based).
+const WHEEL_COL: u16 = 100;
+const WHEEL_ROW: u16 = 10;
+/// The lines of a pane, rows 1 to 37 of a 120 x 40 screen, and the lines one wheel step scrolls.
+const PANE_LINES: usize = 37;
+const WHEEL_LINES: usize = 3;
+/// The columns of the gutter at 120 x 40, and the first column of each pane's line numbers: the
+/// original pane's left border is column 30, the working-tree pane's column 77.
+const GUTTER: Range<u16> = 72..77;
+const LEFT_NUMBERS: u16 = 31;
+const RIGHT_NUMBERS: u16 = 78;
+/// How many characters of a pane's line the scene compares with the file.
+const PANE_TEXT_WIDTH: usize = 24;
+/// How long each wheel step's frame stays: a short hold (S097 AC2).
+const WHEEL_HOLD: u32 = 300;
+
+const CONFIG_PATH: &str = "src/config.rs";
+
+/// The lines of `src/config.rs` as the `demo` fixture leaves it: in `HEAD` (the original pane)
+/// and in the working tree. Made once with the fixture script, as `Mend::start` makes it: the
+/// scene's steps follow from the working-tree file's length.
+fn config_versions() -> &'static ConfigVersions {
+    static VERSIONS: OnceLock<ConfigVersions> = OnceLock::new();
+    VERSIONS.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("s097-demo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        make_fixture("demo", &dir);
+        let text = std::fs::read_to_string(dir.join(CONFIG_PATH))
+            .unwrap_or_else(|e| panic!("the demo fixture has no {CONFIG_PATH} (S097 AC1): {e}"));
+        let shown = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["show", &format!("HEAD:{CONFIG_PATH}")])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap_or_else(|e| panic!("cannot run git: {e}"));
+        assert!(shown.status.success(), "git show HEAD:{CONFIG_PATH} failed");
+        let _ = std::fs::remove_dir_all(&dir);
+        let lines = |text: &str| text.lines().map(str::to_string).collect();
+        ConfigVersions {
+            original: lines(&String::from_utf8_lossy(&shown.stdout)),
+            working: lines(&text),
+        }
+    })
+}
+
+/// The two versions of `src/config.rs`, line by line.
+struct ConfigVersions {
+    original: Vec<String>,
+    working: Vec<String>,
+}
+
+/// The lines of `src/config.rs` in the working tree.
+fn config_lines() -> &'static [String] {
+    &config_versions().working
+}
+
+/// The number on the working-tree pane's first row (row 1), if it shows one.
+fn top_line(screen: &Screen) -> Option<usize> {
+    line_number(screen, RIGHT_NUMBERS, 1)
+}
+
+/// The line number a pane whose numbers start at column `numbers` shows on `row`: its first
+/// four cells hold the number right-aligned and then the change marker.
+fn line_number(screen: &Screen, numbers: u16, row: u16) -> Option<usize> {
+    let cells: String = (numbers..numbers + 3)
+        .map(|col| screen.cell(col, row).map_or(' ', |cell| cell.ch))
+        .collect();
+    cells.trim().parse().ok()
+}
+
+/// The first [`PANE_TEXT_WIDTH`] characters of the working-tree pane's line on `row`, after its
+/// number and marker, without trailing blanks.
+fn pane_text(screen: &Screen, row: u16) -> String {
+    (RIGHT_NUMBERS + 4..)
+        .take(PANE_TEXT_WIDTH)
+        .map(|col| screen.cell(col, row).map_or(' ', |cell| cell.ch))
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+/// A gutter cell that is part of a band: it draws a character or has a background (D069).
+fn styled(screen: &Screen, col: u16, row: u16) -> bool {
+    screen
+        .cell(col, row)
+        .is_some_and(|cell| cell.ch != ' ' || cell.bg != Color::Default)
+}
+
+/// What one frame of the bands scene shows in the gutter.
+#[derive(Clone, Debug, Default)]
+struct Seen {
+    /// The line on the working-tree pane's first row, and its text.
+    top: Option<usize>,
+    top_text: String,
+    /// The line on its last row (row 37), and its text.
+    bottom: Option<usize>,
+    bottom_text: String,
+    /// The lines on the original pane's first and last rows.
+    original_top: Option<usize>,
+    original_bottom: Option<usize>,
+    /// The mend arguments of the run.
+    args: Vec<String>,
+    /// The gutter's columns on the screen.
+    gutter: Range<u16>,
+    /// Some gutter cell is styled: a band is on screen.
+    band: bool,
+    /// A band touches both edges of the gutter, and its ends differ in their rows.
+    bent: bool,
+    /// Characters of the blocks style, `▀` or `▄`, in the gutter.
+    half_blocks: usize,
+    /// Characters of the smooth style, sextants and wedges (U+1FB00 to U+1FB67), in the gutter.
+    shaped: usize,
+}
+
+/// The rows, from the first to the last of the gutter's columns, a band's two ends lie on, for
+/// each band whose cells are joined from one edge of the gutter to the other: the rows the
+/// band's cells touch at the first column and at the last column.
+// The flood fill indexes `seen` by row and column, which reads clearer than iterators.
+#[allow(clippy::needless_range_loop)]
+fn band_ends(screen: &Screen) -> Vec<(Range<u16>, Range<u16>)> {
+    let rows: Vec<u16> = (1..=PANE_LINES as u16).collect();
+    let mut seen = vec![vec![false; GUTTER.len()]; rows.len()];
+    let mut bands = Vec::new();
+    for start_row in 0..rows.len() {
+        for start_col in 0..GUTTER.len() {
+            let at = |r: usize, c: usize| styled(screen, GUTTER.start + c as u16, rows[r]);
+            if seen[start_row][start_col] || !at(start_row, start_col) {
+                continue;
+            }
+            // Flood fill the band's cells, eight neighbours.
+            let (mut left, mut right) = (Vec::new(), Vec::new());
+            let mut todo = vec![(start_row, start_col)];
+            seen[start_row][start_col] = true;
+            while let Some((r, c)) = todo.pop() {
+                if c == 0 {
+                    left.push(rows[r]);
+                }
+                if c == GUTTER.len() - 1 {
+                    right.push(rows[r]);
+                }
+                for nr in r.saturating_sub(1)..=(r + 1).min(rows.len() - 1) {
+                    for nc in c.saturating_sub(1)..=(c + 1).min(GUTTER.len() - 1) {
+                        if !seen[nr][nc] && at(nr, nc) {
+                            seen[nr][nc] = true;
+                            todo.push((nr, nc));
+                        }
+                    }
+                }
+            }
+            if let (Some(l0), Some(l1), Some(r0), Some(r1)) = (
+                left.iter().min(),
+                left.iter().max(),
+                right.iter().min(),
+                right.iter().max(),
+            ) {
+                bands.push((*l0..*l1 + 1, *r0..*r1 + 1));
+            }
+        }
+    }
+    bands
+}
+
+fn seen(mend: &Mend) -> Seen {
+    let screen = mend.screen();
+    let found = gutter(&screen);
+    let mut band = false;
+    let (mut half_blocks, mut shaped) = (0, 0);
+    for row in 1..=PANE_LINES as u16 {
+        for col in GUTTER {
+            band |= styled(&screen, col, row);
+            let ch = screen.cell(col, row).map_or(' ', |cell| cell.ch);
+            half_blocks += usize::from(matches!(ch, '\u{2580}' | '\u{2584}'));
+            shaped += usize::from(('\u{1FB00}'..='\u{1FB67}').contains(&ch));
+        }
+    }
+    let bent = band_ends(&screen).iter().any(|(left, right)| left != right);
+    Seen {
+        top: top_line(&screen),
+        top_text: pane_text(&screen, 1),
+        bottom: line_number(&screen, RIGHT_NUMBERS, PANE_LINES as u16),
+        bottom_text: pane_text(&screen, PANE_LINES as u16),
+        original_top: line_number(&screen, LEFT_NUMBERS, 1),
+        original_bottom: line_number(&screen, LEFT_NUMBERS, PANE_LINES as u16),
+        args: mend.args().to_vec(),
+        gutter: found,
+        band,
+        bent,
+        half_blocks,
+        shaped,
+    }
+}
+
+/// The steps of the wheel that scroll a file of `lines` lines from its top to its bottom: the
+/// pane's top line after each, the last one clamped so that the last line stands on the pane's
+/// last row.
+fn wheel_tops(lines: usize) -> Vec<usize> {
+    let last_top = lines.saturating_sub(PANE_LINES - 1).max(1);
+    let mut tops = Vec::new();
+    let mut top = 1;
+    while top < last_top {
+        top = (top + WHEEL_LINES).min(last_top);
+        tops.push(top);
+    }
+    tops
+}
+
+/// The bands scene: `src/config.rs`, from its top to its bottom, one wheel step at a time; each
+/// frame, once the view has moved, is recorded in `frames`.
+fn bands_beats_into(frames: Rc<RefCell<Vec<Seen>>>) -> Vec<Beat> {
+    let lines = config_lines();
+    let record = |frames: &Rc<RefCell<Vec<Seen>>>| {
+        let frames = Rc::clone(frames);
+        move |mend: &Mend| frames.borrow_mut().push(seen(mend))
+    };
+    let mut beats = vec![
+        Beat::new(
+            vec![Step::wait_for(
+                "HEAD:src/app.py",
+                BANDS,
+                "mend .  open the review",
+                1000,
+            )],
+            &["M src/config.rs", "file 1/5"],
+        ),
+        Beat::new(
+            key(
+                "alt+shift+down",
+                "next file",
+                BANDS,
+                "HEAD:src/config.rs",
+                1500,
+            ),
+            &["file 2/5", "HEAD:src/config.rs"],
+        )
+        .checks(record(&frames)),
+    ];
+    let tops = wheel_tops(lines.len());
+    let last = tops.len().saturating_sub(1);
+    for (n, top) in tops.into_iter().enumerate() {
+        let hold = if n == last { 2000 } else { WHEEL_HOLD };
+        beats.push(
+            Beat::wheel_step(Wheel {
+                top,
+                scene: BANDS,
+                caption: WHEEL,
+                millis: hold,
+            })
+            .checks(record(&frames)),
+        );
+    }
+    beats
+}
+
+fn bands_beats() -> Vec<Beat> {
+    bands_beats_into(Rc::default())
+}
+
+/// What the bands scene showed, frame by frame, from the file's first frame (before any turn of
+/// the wheel) to the last; `None` when the machine lacks the iterm2 profile. The scene runs once
+/// for all the tests that read it.
+fn observed() -> Option<&'static (Vec<Seen>, Vec<String>)> {
+    static RUN: OnceLock<Option<(Vec<Seen>, Vec<String>)>> = OnceLock::new();
+    RUN.get_or_init(|| {
+        let scene = scene_named("bands");
+        let mut mend = Mend::start_with(scene.fixture, term(), scene.options())?;
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        run(&mut mend, &bands_beats_into(Rc::clone(&frames)), None);
+        let frames = frames.borrow().clone();
+        Some((frames, config_lines().to_vec()))
+    })
+    .as_ref()
+}
+
 // ---- filming ------------------------------------------------------------------------------
 
 /// A scene: the GIF it is filmed into, its fixture, whether mend starts with `--log`, and its
@@ -455,16 +799,23 @@ impl Scene {
     }
     /// The milliseconds its filmed frames last in all.
     fn millis(&self) -> u32 {
-        (self.beats)()
+        let beats = (self.beats)();
+        let steps: u32 = beats
             .iter()
             .flat_map(|beat| &beat.steps)
             .filter(|step| step.millis != OFF_FILM)
             .map(Step::duration)
-            .sum()
+            .sum();
+        let wheel: u32 = beats
+            .iter()
+            .filter_map(|beat| beat.wheel.as_ref())
+            .map(|w| w.millis)
+            .sum();
+        steps + wheel
     }
 }
 
-const SCENES: [Scene; 3] = [
+const SCENES: [Scene; 4] = [
     Scene {
         name: "review",
         fixture: "demo",
@@ -482,6 +833,12 @@ const SCENES: [Scene; 3] = [
         fixture: "history",
         log: true,
         beats: history_beats,
+    },
+    Scene {
+        name: "bands",
+        fixture: "demo",
+        log: false,
+        beats: bands_beats,
     },
 ];
 
@@ -597,7 +954,7 @@ fn ac5_filmed_scenes_decode_to_gifs_of_10_to_20_seconds() {
         eprintln!("mend-e2e: MEND_E2E_FONTS is unset and MEND_DEMOS is not 1: test skipped");
         return;
     }
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("s096-films");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("s097-films");
     std::fs::create_dir_all(&dir).expect("a scratch folder");
     for scene in &SCENES {
         let path = dir.join(format!("{}.gif", scene.name));
@@ -615,7 +972,7 @@ fn ac5_filmed_scenes_decode_to_gifs_of_10_to_20_seconds() {
 // ---- AC6: the committed files -------------------------------------------------------------
 
 #[test]
-fn ac6_the_three_gifs_are_committed_decode_and_stay_under_5_mb() {
+fn ac6_the_gifs_are_committed_decode_and_stay_under_5_mb() {
     for name in SCENES.map(|scene| scene.name) {
         let path = docs_demos().join(format!("{name}.gif"));
         let size = std::fs::metadata(&path)
@@ -629,4 +986,183 @@ fn ac6_the_three_gifs_are_committed_decode_and_stay_under_5_mb() {
             "{name}.gif lasts {millis} ms"
         );
     }
+}
+
+// ---- S097 AC2: the bands scene scrolls from the top to the bottom --------------------------
+
+/// The frames of the bands scene, the first one (the file at its top) apart from the steps of
+/// the wheel; ends the calling test when the machine lacks the profile.
+macro_rules! bands_frames {
+    () => {
+        match observed() {
+            Some((frames, lines)) => (frames, lines),
+            None => return,
+        }
+    };
+}
+
+#[test]
+fn ac2_bands_scene_opens_the_file_at_its_top() {
+    let (frames, lines) = bands_frames!();
+    assert!((140..=160).contains(&lines.len()), "{} lines", lines.len());
+    let first = &frames[0];
+    assert_eq!(first.top, Some(1), "the file opens at its top");
+    assert_eq!(first.top_text, pane_prefix(&lines[0]));
+    assert_eq!(
+        first.original_top,
+        Some(1),
+        "the original opens at its top too"
+    );
+    assert_eq!(first.gutter, GUTTER, "the gutter's columns");
+}
+
+#[test]
+fn ac2_bands_scene_the_original_pane_scrolls_along_to_its_last_line() {
+    let (frames, _) = bands_frames!();
+    let original = &config_versions().original;
+    let tops: Vec<usize> = frames
+        .iter()
+        .map(|frame| frame.original_top.expect("an original top line"))
+        .collect();
+    // The panes scroll together (D045): the original pane never goes back, and inside a block
+    // added in the working tree it may hold still for a step while the other pane moves.
+    for (step, pair) in tops.windows(2).enumerate() {
+        assert!(
+            pair[1] >= pair[0],
+            "step {step}: the original went back: {tops:?}"
+        );
+    }
+    assert!(
+        tops.windows(2).filter(|pair| pair[1] > pair[0]).count() > tops.len() / 2,
+        "the original pane moves with most steps: {tops:?}"
+    );
+    let last = &frames[frames.len() - 1];
+    assert_eq!(
+        last.original_bottom,
+        Some(original.len()),
+        "the original's last line stands on the last row at the end"
+    );
+}
+
+/// The first [`PANE_TEXT_WIDTH`] characters of a file line, without trailing blanks, as
+/// `pane_text` shows it.
+fn pane_prefix(line: &str) -> String {
+    line.chars()
+        .take(PANE_TEXT_WIDTH)
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+#[test]
+fn ac2_bands_scene_each_step_moves_the_view_3_lines_and_shows_the_expected_top_line() {
+    let (frames, lines) = bands_frames!();
+    let tops = wheel_tops(lines.len());
+    assert_eq!(
+        frames.len(),
+        tops.len() + 1,
+        "one frame for the file, one per step"
+    );
+    let mut before = frames[0].top.expect("a first top line");
+    for (step, (frame, want)) in frames[1..].iter().zip(&tops).enumerate() {
+        let top = frame.top.expect("a top line");
+        assert_eq!(top, *want, "step {step}: the pane's top line");
+        assert!(
+            top > before,
+            "step {step}: the view moved ({before} to {top})"
+        );
+        if step + 1 < tops.len() {
+            assert_eq!(
+                top,
+                before + WHEEL_LINES,
+                "step {step}: 3 lines a step (D061)"
+            );
+        }
+        assert_eq!(
+            frame.top_text,
+            pane_prefix(&lines[top - 1]),
+            "step {step}: line {top}"
+        );
+        before = top;
+    }
+}
+
+#[test]
+fn ac2_bands_scene_the_last_step_shows_the_last_line_of_the_file() {
+    let (frames, lines) = bands_frames!();
+    let last = &frames[frames.len() - 1];
+    assert_eq!(
+        last.bottom,
+        Some(lines.len()),
+        "the last line stands on the last row"
+    );
+    assert_eq!(last.bottom_text, pane_prefix(&lines[lines.len() - 1]));
+    // The first frame does not show it yet: the scene scrolls the whole file.
+    assert!(frames[0].bottom.is_some_and(|line| line < lines.len()));
+}
+
+// ---- S097 AC3: bands on screen, and one that bends -----------------------------------------
+
+#[test]
+fn ac3_bands_scene_has_a_band_on_screen_in_every_frame_after_the_first_change() {
+    let (frames, _) = bands_frames!();
+    let first = frames
+        .iter()
+        .position(|frame| frame.band)
+        .expect("a band comes into view");
+    assert!(
+        first <= 1,
+        "the first change is in view at the top of the file: frame {first}"
+    );
+    for (n, frame) in frames.iter().enumerate().skip(first) {
+        assert!(
+            frame.band,
+            "frame {n} (top line {:?}) has no band",
+            frame.top
+        );
+    }
+}
+
+#[test]
+fn ac3_bands_scene_some_step_shows_a_band_whose_two_ends_lie_on_different_rows() {
+    let (frames, _) = bands_frames!();
+    let bent: Vec<_> = frames
+        .iter()
+        .filter(|frame| frame.bent)
+        .map(|f| f.top)
+        .collect();
+    assert!(
+        !bent.is_empty(),
+        "no frame has a band with ends on different rows"
+    );
+}
+
+// ---- S097 AC4: the default smooth style ----------------------------------------------------
+
+#[test]
+fn ac4_bands_scene_passes_no_band_style_and_draws_smooth_bands() {
+    let (frames, _) = bands_frames!();
+    for frame in frames {
+        assert!(
+            !frame.args.iter().any(|arg| arg.starts_with("--band-style")),
+            "arguments {:?}",
+            frame.args
+        );
+        assert_eq!(
+            frame.half_blocks, 0,
+            "blocks draw half blocks, smooth does not"
+        );
+    }
+    assert!(
+        frames.iter().any(|frame| frame.shaped > 0),
+        "smooth bands draw sextants or wedges"
+    );
+}
+
+// ---- S097 AC5: from the SCENES table, in every run ----------------------------------------
+
+#[test]
+fn ac5_the_bands_scene_runs_from_the_scenes_table() {
+    assert!(SCENES.iter().any(|scene| scene.name == "bands"));
+    run_scene("bands");
 }
