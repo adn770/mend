@@ -23,7 +23,7 @@ const QUANTISE_SPEED: i32 = 10;
 /// The terminal the demo scenes run in (D078, S099): the `iterm2` profile at 128 columns and 36
 /// rows, eight columns wider and four rows shorter than the harness's 120 x 40.
 pub fn demo_term() -> crate::Term {
-    todo!("S099")
+    crate::Term::iterm2().size(128, 36)
 }
 
 /// What a step does on the session.
