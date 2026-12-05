@@ -263,27 +263,41 @@ impl KeysOverlay {
         }
     }
 
-    /// Draws the overlay's box with the focus look of D070 (S103).
-    pub fn render_styled(&self, _screen: Rect, _buf: &mut Buffer, _styles: &Styles) {
-        todo!("S103")
-    }
-
-    /// Draws the overlay's box, centred on `screen`, into `buf`.
+    /// Draws the overlay's box, centred on `screen`, into `buf`, with the focus look of D070:
+    /// the box's border and the topic headings in the focused border's style of `styles`, the
+    /// keys, the labels and the footer hint in the normal text style.
     ///
     /// `screen` is the area the overlay covers, inside `buf`'s area and the same one given to
     /// [`KeysOverlay::key`] and [`KeysOverlay::wheel`]: the scroll limits are measured on it, so
     /// a part of the box outside the buffer would hide the end of the list.
+    pub fn render_styled(&self, screen: Rect, buf: &mut Buffer, styles: &Styles) {
+        self.draw(screen, buf, styles.focused_border());
+    }
+
+    /// As [`KeysOverlay::render_styled`] without any style: only the tests of S043 and S067 use
+    /// it, unchanged, to check the overlay's layout, text and scrolling (S103 AC5).
+    #[cfg(test)]
     pub fn render(&self, screen: Rect, buf: &mut Buffer) {
+        self.draw(screen, buf, Style::new());
+    }
+
+    /// Draws the box with its border and the topic headings in `focus`; the keys, the labels
+    /// and the footer hint take the normal text style.
+    fn draw(&self, screen: Rect, buf: &mut Buffer, focus: Style) {
         let layout = self.layout(screen);
         let full = self.frame_of(screen, &layout);
         let scroll = self.scroll.min(max_scroll(&layout, full));
         let frame = full.intersection(buf.area);
         Clear.render(frame, buf);
-        let block = Block::bordered().title_bottom(Line::from(self.hint.as_str()).centered());
+        // The hint is patched onto the border's cells, so it undoes the border's style.
+        let hint = Line::from(self.hint.as_str())
+            .style(Style::reset())
+            .centered();
+        let block = Block::bordered().border_style(focus).title_bottom(hint);
         let inner = block.inner(frame);
         block.render(frame, buf);
         let viewport = usize::from(inner.height);
-        let mut put = |x: usize, line: usize, text: &str| {
+        let mut put = |x: usize, line: usize, text: &str, style: Style| {
             let Some(row) = line.checked_sub(scroll).filter(|&r| r < viewport) else {
                 return;
             };
@@ -293,7 +307,7 @@ impl KeysOverlay {
             let x = inner.x.saturating_add(x);
             if x < inner.right() {
                 let room = usize::from(inner.right() - x);
-                buf.set_stringn(x, inner.y + row, text, room, Style::new());
+                buf.set_stringn(x, inner.y + row, text, room, style);
             }
         };
         let mut left = PAD;
@@ -304,11 +318,16 @@ impl KeysOverlay {
                     line += 1;
                 }
                 let section = &self.sections[i];
-                put(left, line, section.title);
+                put(left, line, section.title, focus);
                 for row in &section.rows {
                     line += 1;
-                    put(left, line, &row.keys);
-                    put(left + column.size.keys + GAP, line, &row.label);
+                    put(left, line, &row.keys, Style::new());
+                    put(
+                        left + column.size.keys + GAP,
+                        line,
+                        &row.label,
+                        Style::new(),
+                    );
                 }
                 line += 1;
             }

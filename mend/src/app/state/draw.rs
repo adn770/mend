@@ -28,7 +28,7 @@ pub(super) fn render(app: &mut App, buf: &mut Buffer) {
     if let Some(overlay) = &app.keys_overlay
         && !is_too_small(area.width, area.height)
     {
-        overlay.render(area, buf);
+        overlay.render_styled(area, buf, &app.styles);
         // The box covers the panes, and the cursor with them.
         app.cursor = None;
     }
