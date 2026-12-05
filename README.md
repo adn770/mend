@@ -331,11 +331,15 @@ cargo build -p mend
 `MEND_E2E_GALLERY=1 cargo test -p mend-e2e` also draws the suites' screens as pictures in
 `target/e2e-gallery/index.html`.
 
-The README's animated GIFs are filmed by the end-to-end harness on fixture repositories; after a
-change to what mend shows, remake them with:
+The README's animated GIFs are filmed by the end-to-end harness on fixture repositories and live
+on their own branch, `demos`, not on `main`. After a change to what mend shows, remake them in
+`target/demos/`, then publish them as the single commit of `demos` and run the push the script
+prints:
 
 ```sh
 MEND_DEMOS=1 cargo test -p mend-e2e --test demos
+scripts/publish-demos.sh
+git push --force origin demos
 ```
 
 ## Layout
@@ -349,7 +353,7 @@ MEND_DEMOS=1 cargo test -p mend-e2e --test demos
 
 MIT; see [`LICENSE`](LICENSE).
 
-[review-gif]: docs/demos/review.gif
-[edit-gif]: docs/demos/edit.gif
-[history-gif]: docs/demos/history.gif
-[bands-gif]: docs/demos/bands.gif
+[review-gif]: https://raw.githubusercontent.com/adn770/mend/demos/review.gif
+[edit-gif]: https://raw.githubusercontent.com/adn770/mend/demos/edit.gif
+[history-gif]: https://raw.githubusercontent.com/adn770/mend/demos/history.gif
+[bands-gif]: https://raw.githubusercontent.com/adn770/mend/demos/bands.gif

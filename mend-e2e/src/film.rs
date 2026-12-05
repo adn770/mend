@@ -45,8 +45,9 @@ pub fn demo_term() -> crate::Term {
 /// Where a filming run writes the GIF of scene `name` (S101 AC1, D078): `target/demos/<name>.gif`
 /// at the workspace's root.
 pub fn demo_path(name: &str) -> PathBuf {
-    let _ = name;
-    todo!("S101")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../target/demos")
+        .join(format!("{name}.gif"))
 }
 
 /// Checks a filmed GIF's bytes (S101 AC2, D078): they decode, last 10 to 20 seconds, are 1400 x
@@ -54,8 +55,36 @@ pub fn demo_path(name: &str) -> PathBuf {
 /// names the offending value: the length in milliseconds (`9000`), the size as `WIDTHxHEIGHT`
 /// (`1401x912`) or the size in bytes.
 pub fn check_gif(gif: &[u8]) -> Result<(), String> {
-    let _ = gif;
-    todo!("S101")
+    let bytes = gif.len() as u64;
+    if bytes >= MAX_GIF_BYTES {
+        return Err(format!("{bytes} bytes, not under {MAX_GIF_BYTES}"));
+    }
+    let mut decoder = gif::DecodeOptions::new()
+        .read_info(gif)
+        .map_err(|e| format!("not a GIF: {e}"))?;
+    let size = (u32::from(decoder.width()), u32::from(decoder.height()));
+    if size != DEMO_PIXELS {
+        return Err(format!(
+            "{}x{} pixels, not {}x{}",
+            size.0, size.1, DEMO_PIXELS.0, DEMO_PIXELS.1
+        ));
+    }
+    let mut centis = 0u64;
+    while let Some(frame) = decoder
+        .read_next_frame()
+        .map_err(|e| format!("a frame does not decode: {e}"))?
+    {
+        centis += u64::from(frame.delay);
+    }
+    let millis = centis * 10;
+    if !DEMO_MILLIS.contains(&millis) {
+        return Err(format!(
+            "lasts {millis} ms, not {} to {}",
+            DEMO_MILLIS.start(),
+            DEMO_MILLIS.end()
+        ));
+    }
+    Ok(())
 }
 
 /// Runs `check` on the file at `path` and removes the file when the check fails or the file
@@ -65,8 +94,13 @@ pub fn keep_checked(
     path: &Path,
     check: impl FnOnce(&[u8]) -> Result<(), String>,
 ) -> Result<(), String> {
-    let _ = (path, check);
-    todo!("S101")
+    let checked = std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| check(&bytes));
+    checked.map_err(|e| {
+        let _ = std::fs::remove_file(path);
+        format!("{}: {e}", path.display())
+    })
 }
 
 /// What a step does on the session.
