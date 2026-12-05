@@ -421,3 +421,53 @@ fn ac2_the_smooth_style_draws_sextants_or_wedges_on_a_slanted_edge() {
     );
     assert!(!symbols.iter().any(|s| s == "\u{2588}"), "{symbols:?}");
 }
+
+/// The look (foreground, bold) of the cell at (`x`, `y`).
+fn cell_look(buf: &Buffer, x: u16, y: u16) -> (Color, bool) {
+    let cell = &buf[(x, y)];
+    (
+        cell.fg,
+        cell.modifier.contains(ratatui::style::Modifier::BOLD),
+    )
+}
+
+/// The screen with the keys overlay open, drawn by the application, as S103 looks at it.
+fn overlay_screen(look: Look) -> Buffer {
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let mut app = app_with(Config::default(), rust_file(), look);
+    app.handle(Event::Key(KeyEvent::new(
+        KeyCode::Char('p'),
+        KeyModifiers::CONTROL,
+    )));
+    buffer(&mut app)
+}
+
+#[test]
+fn ac1_the_application_draws_the_overlay_with_the_focus_look() {
+    // S103 AC1 and AC2: a topic heading is bold cyan; the footer hint and a label are plain.
+    let buf = overlay_screen(coloured_look());
+    let (x, y) = last_cell(&buf, "to close");
+    assert_eq!(
+        cell_look(&buf, x, y),
+        (Color::Reset, false),
+        "the footer hint"
+    );
+    let (x, y) = last_cell(&buf, "Changes");
+    assert_eq!(cell_look(&buf, x, y), (Color::Cyan, true), "the heading");
+    let (x, y) = last_cell(&buf, "next change");
+    assert_eq!(cell_look(&buf, x, y), (Color::Reset, false), "a label");
+}
+
+#[test]
+fn ac3_the_application_draws_the_overlay_bold_without_colour_when_colour_is_off() {
+    let look = Look {
+        styles: Styles::new(Depth::None, Background::Dark, false),
+        depth: Depth::None,
+        ..Look::default()
+    };
+    let buf = overlay_screen(look);
+    let (x, y) = last_cell(&buf, "Changes");
+    assert_eq!(cell_look(&buf, x, y), (Color::Reset, true), "the heading");
+    let (x, y) = last_cell(&buf, "next change");
+    assert_eq!(cell_look(&buf, x, y), (Color::Reset, false), "a label");
+}

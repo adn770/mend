@@ -13,6 +13,7 @@ use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Widget};
 
+use crate::ui::colors::Styles;
 use crate::ui::input;
 use crate::ui::text::text_width;
 
@@ -260,6 +261,11 @@ impl KeysOverlay {
             }
             _ => {}
         }
+    }
+
+    /// Draws the overlay's box with the focus look of D070 (S103).
+    pub fn render_styled(&self, _screen: Rect, _buf: &mut Buffer, _styles: &Styles) {
+        todo!("S103")
     }
 
     /// Draws the overlay's box, centred on `screen`, into `buf`.
@@ -552,5 +558,7 @@ fn single_key(keys: &KeySequence) -> Option<keymap::KeyEvent> {
     }
 }
 
+#[cfg(test)]
+mod focus_tests;
 #[cfg(test)]
 mod tests;
