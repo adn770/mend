@@ -115,21 +115,30 @@ findings in the green commit's message body.
 Save the output of every phase under `debug/pipeline/S###/` (untracked):
 
 - `red.txt`: the new tests run before implementation, showing each failing as expected;
-- `green.txt`: the whole suite passing after implementation;
+- `green.txt`: the smoke run passing after implementation;
 - `review-<angle>.md`: each reviewer's findings;
-- `final.txt`: the whole suite, `cargo clippy` and `cargo fmt --check` after fixes.
+- `final.txt`: the full suite, `cargo clippy` and `cargo fmt --check` after fixes.
 
 Commands, from the repository root:
 
 ```sh
-cargo test --workspace                                  # mend
+cargo test --workspace                                  # mend: the smoke run
+cargo test --workspace -- --include-ignored             # mend: the full suite
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo test --all-features                               # the edtui fork, in ../edtui
 .venv/bin/pytest scripts                                # the fixture and font scripts
 python3 scripts/fixtures/make.py --list                 # the fixture repositories
-MEND_E2E_GALLERY=1 cargo test -p mend-e2e               # end-to-end suites, with pictures
+MEND_E2E_GALLERY=1 cargo test -p mend-e2e -- --include-ignored  # all e2e tests, with pictures
 ```
+
+The smoke run is every unit, integration and screen test plus the smoke set of end-to-end tests,
+one iTerm2 test per area, listed in the `mend-e2e` crate documentation; every other end-to-end
+test carries `#[ignore = "full e2e suite"]` (D079). Red and green use the smoke run, plus the
+story's own tests with `-- --include-ignored` so the ignored ones run too; the final run
+(`final.txt`) and the check on the Linux box use the full suite, so every story is fully checked
+once before it is committed. A new end-to-end test carries the same `#[ignore]` unless the story
+adds it to the smoke set.
 
 The end-to-end suites need `python3` and `git`. With `MEND_E2E_GALLERY=1` they also draw every
 snapshot into `target/e2e-gallery/index.html`, fetching the fonts once with
@@ -146,7 +155,7 @@ Each story ends as **two commits**, made by the committer after review.
    symlink `<scratch>/mend/edtui` to the edtui fork so the worktree's `../edtui` path dependency
    resolves, run the tests there, then remove the worktree and the symlink. The message ends
    with the trailer `TDD: red`.
-2. **Green commit**: the implementation; with it the whole suite passes, clippy and fmt are
+2. **Green commit**: the implementation; with it the full suite passes, clippy and fmt are
    clean. The message ends with the trailer `TDD: green`.
 
 **The `TDD` trailer.** Every commit made for a story ends with a trailer that says which phase it
