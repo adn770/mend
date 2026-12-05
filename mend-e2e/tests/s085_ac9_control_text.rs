@@ -5,7 +5,7 @@
 //! `mend --log` that is ended: its subject holds the sequence ESC `[2J` (which would clear the
 //! screen), its author's name ESC `[1m`, and its message a tab, an indented line and a bell. git
 //! refuses control characters in branch and tag names, so those are checked on `details_lines`
-//! (S085's unit tests). 120 x 40 in `iterm2`; the default `tab_width` is 4.
+//! (S085's unit tests). 120 x 43 in `iterm2`; the default `tab_width` is 4.
 
 mod log_support;
 
@@ -42,7 +42,8 @@ fn commit_with_controls(repo: &std::path::Path) {
 
 #[test]
 fn ac9_control_characters_of_commit_text_are_shown_in_caret_notation() {
-    let term = Term::iterm2().size(120, 40);
+    // 43 rows, not 40: the rule of S098 takes a message row, and the bell line must still fit.
+    let term = Term::iterm2().size(120, 43);
     let Some(mut first) =
         mend_e2e::Mend::start_with("clean", term.clone(), Options::new().arg("--log"))
     else {

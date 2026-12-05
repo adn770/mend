@@ -773,12 +773,18 @@ fn ac2_the_same_keys_scroll_the_message_in_the_message_panel() {
         assert_eq!(fx.message_rows()[0], "", "{keymap:?}");
         fx.keys("end");
         let rows = fx.message_rows();
-        // The details keep their rows at the bottom; the message fills the rest, its last line
-        // (`body 30`, the 32nd row of the message) on the last of them.
-        let visible = rows
+        // The details keep their rows at the bottom, the rule right above them (S098); the
+        // message fills the rest, its last line (`body 30`, the 32nd row of the message) on the
+        // last of them.
+        let details = rows
             .iter()
             .position(|row| row.starts_with("commit "))
             .expect("the details are shown");
+        let visible = details - 1;
+        assert!(
+            rows[visible].chars().all(|c| c == '─'),
+            "{keymap:?}: {rows:?}"
+        );
         assert_eq!(
             rows[0],
             format!("body {:02}", 31 - visible),

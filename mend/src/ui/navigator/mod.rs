@@ -17,6 +17,8 @@ use super::sidebar::selected_row_style;
 use super::text::{ELLIPSIS, char_width, text_width};
 
 #[cfg(test)]
+mod rule_tests;
+#[cfg(test)]
 mod tests;
 
 /// The fewest rows the navigator takes (D076).
@@ -164,6 +166,20 @@ fn wrap(atoms: &[String], width: usize) -> Vec<String> {
         rows.push(row);
     }
     rows
+}
+
+/// One item of the details subpanel: its line and the characters its key takes at its start
+/// (D076, Q345).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DetailItem {
+    line: String,
+    key_chars: usize,
+}
+
+/// The items of the details subpanel of `commit`, dates shown in `zone` (D067, D076).
+#[allow(dead_code)]
+fn details_items(_commit: &Commit, _zone: &TimeZone) -> Vec<DetailItem> {
+    todo!("S098")
 }
 
 /// The lines of the details subpanel of `commit`, dates shown in `zone` (D067, D076).

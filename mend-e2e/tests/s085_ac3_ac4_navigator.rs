@@ -134,7 +134,12 @@ fn ac3_a_long_message_is_wrapped_to_the_panel_and_complete() {
     let rows = nav.message(&screen);
     let (details, _) = hash_item(&rows, &id)
         .unwrap_or_else(|| panic!("the details start with the hash:\n{}", screen.text()));
-    let message = &rows[..details];
+    // The rule of S098 sits between the message and the details.
+    assert!(
+        details > 0 && rows[details - 1].chars().all(|c| c == '─'),
+        "{rows:?}"
+    );
+    let message = &rows[..details - 1];
     assert!(
         message[0].starts_with("rework how the application greets"),
         "{message:?}"

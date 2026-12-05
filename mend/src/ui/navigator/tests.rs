@@ -37,8 +37,12 @@ fn commit() -> Commit {
     }
 }
 
+/// The lines of the details subpanel of `commit`, dates shown in `zone`.
 fn lines(commit: &Commit, zone: &TimeZone) -> Vec<String> {
-    details_lines(commit, zone)
+    details_items(commit, zone)
+        .into_iter()
+        .map(|item| item.line)
+        .collect()
 }
 
 // AC7: the navigator's rows
