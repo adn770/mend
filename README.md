@@ -13,6 +13,12 @@ mend .          # review every change in the current git repository
 `mend` shows each modified file as two syntax-highlighted panes, the original on one side and the
 working-tree file on the other. You can edit it in place while you review: reword a
 comment, fix a typo, or bring a change back from the original, without leaving the review.
+The bands in the gutter between the panes join each change on one side to its place on the
+other, and bend as the file scrolls.
+
+![mend scrolling a Rust file with the mouse wheel: the gutter's bands slide and bend][bands-gif]
+
+*Scrolling a file: the bands follow each change from one pane to the other.*
 
 ## Status
 
@@ -345,3 +351,4 @@ MIT; see [`LICENSE`](LICENSE).
 [review-gif]: docs/demos/review.gif
 [edit-gif]: docs/demos/edit.gif
 [history-gif]: docs/demos/history.gif
+[bands-gif]: docs/demos/bands.gif
