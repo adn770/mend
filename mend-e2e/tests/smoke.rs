@@ -48,6 +48,7 @@ fn notes_edited() -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_first_screen_in_iterm2() {
     let mend = start!(Term::iterm2());
     assert_eq!(mend.screen().size(), (120, 40));
@@ -86,6 +87,7 @@ fn ac1_the_first_screen_in_iterm2() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_no_gutter_cell_has_the_gutters_background_as_its_foreground() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -136,6 +138,7 @@ fn ac3_alt_down_moves_to_the_next_change() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_ctrl_p_opens_the_keys_overlay_with_mac_symbols() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+p");
@@ -147,6 +150,7 @@ fn ac4_ctrl_p_opens_the_keys_overlay_with_mac_symbols() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_key_symbols_plain_shows_the_keys_in_words() {
     let options = Options::new().config("key_symbols = \"plain\"\n");
     let mut mend = start_with!("modified", Term::iterm2(), options);
@@ -180,6 +184,7 @@ fn ac5_an_edit_typed_and_saved_changes_the_file_and_it_stays_modified() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_copying_a_line_goes_through_osc_52_and_never_to_the_system_clipboard() {
     let mut mend = start!(Term::iterm2());
     // The system clipboard is reached in process (`arboard`, D049), where the harness cannot
@@ -211,6 +216,7 @@ fn ac6_copying_a_line_goes_through_osc_52_and_never_to_the_system_clipboard() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_conflict_opens_with_its_conflict_shown() {
     let mend = start!("conflict", Term::iterm2());
     let text = mend.screen().text();
@@ -226,6 +232,7 @@ fn ac7_conflict_opens_with_its_conflict_shown() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_no_index_opens_the_two_folders() {
     let options = Options::new().arg("--no-index").arg("left").arg("right");
     let mend = start_with!("no-index", Term::iterm2(), options);
@@ -244,6 +251,7 @@ fn ac7_no_index_opens_the_two_folders() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_mono_profile_holds_no_colour_but_default() {
     let mend = start!(Term::mono());
     let screen = mend.screen();
@@ -262,6 +270,7 @@ fn ac8_the_mono_profile_holds_no_colour_but_default() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_resizing_redraws_at_the_new_size_and_below_the_smallest_shows_the_message() {
     let mut mend = start!(Term::iterm2());
     mend.resize(60, 20);
@@ -291,6 +300,7 @@ fn ac10_quitting_exits_zero_and_restores_the_terminal() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_modified_edits_saves_and_quits_in_iterm2() {
     // The story's scenario (AC5, AC10): start, edit, save, quit.
     let mut mend = start!(Term::iterm2());

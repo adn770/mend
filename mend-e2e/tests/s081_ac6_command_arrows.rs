@@ -33,6 +33,7 @@ fn copied(mend: &mut Mend) -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_1_command_left_moves_to_line_start() {
     let mut mend = start!(Term::iterm2());
     mend.press("right");
@@ -44,6 +45,7 @@ fn ac6_s068_5_1_command_left_moves_to_line_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_1_command_right_moves_to_line_end() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[F");
@@ -51,6 +53,7 @@ fn ac6_s068_5_1_command_right_moves_to_line_end() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_1_command_up_moves_to_file_start() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[1;5H");
@@ -58,6 +61,7 @@ fn ac6_s068_5_1_command_up_moves_to_file_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_1_command_down_moves_to_file_end() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[1;5F");
@@ -65,6 +69,7 @@ fn ac6_s068_5_1_command_down_moves_to_file_end() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_2_shift_command_left_selects_to_line_start() {
     let mut mend = start!(Term::iterm2());
     for _ in 0..4 {
@@ -77,6 +82,7 @@ fn ac6_s068_5_2_shift_command_left_selects_to_line_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_2_shift_command_right_selects_to_line_end() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[1;2F");
@@ -85,6 +91,7 @@ fn ac6_s068_5_2_shift_command_right_selects_to_line_end() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_2_shift_command_up_selects_to_file_start() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[1;6H");
@@ -93,6 +100,7 @@ fn ac6_s068_5_2_shift_command_up_selects_to_file_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s068_5_2_shift_command_down_selects_to_file_end() {
     let mut mend = start!(Term::iterm2());
     send(&mut mend, "[1;6F");

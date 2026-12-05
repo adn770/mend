@@ -7,6 +7,7 @@ use common::{start, tmux_term, try_tmux};
 use mend_e2e::{MouseButton, MouseKind, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_the_screen_is_tmuxs_and_holds_mends() {
     let mend = start!(tmux_term());
     let screen = mend.screen();
@@ -31,6 +32,7 @@ fn ac6_the_screen_is_tmuxs_and_holds_mends() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_press_reaches_mend() {
     let mut mend = start!(tmux_term());
     mend.press("alt+down");
@@ -38,6 +40,7 @@ fn ac6_press_reaches_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_type_text_reaches_mend() {
     let mut mend = start!(tmux_term());
     mend.press("ctrl+f");
@@ -47,6 +50,7 @@ fn ac6_type_text_reaches_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_paste_reaches_mend_as_a_paste() {
     let mut mend = start!(tmux_term());
     assert!(
@@ -58,6 +62,7 @@ fn ac6_paste_reaches_mend_as_a_paste() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_mouse_reaches_mend() {
     // The second row of the sidebar lists src/app.py.
     let mut mend = start!(tmux_term());
@@ -68,6 +73,7 @@ fn ac6_mouse_reaches_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_resize_resizes_tmux_and_mend_redraws() {
     let mut mend = start!(tmux_term());
     mend.resize(100, 30);
@@ -78,6 +84,7 @@ fn ac6_resize_resizes_tmux_and_mend_redraws() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_wait_for_text_and_gone_work() {
     let mut mend = start!(tmux_term());
     mend.press("ctrl+f");
@@ -89,6 +96,7 @@ fn ac6_wait_for_text_and_gone_work() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_wait_for_a_predicate_works() {
     let mut mend = start!(tmux_term());
     mend.press("alt+down");
@@ -96,6 +104,7 @@ fn ac6_wait_for_a_predicate_works() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_the_same_keys_give_the_same_text_as_in_the_plain_profile() {
     // mend gets one row fewer in tmux, whose status line takes the last row.
     let mut plain = start!(Term::iterm2().size(120, 39));
@@ -113,6 +122,7 @@ fn ac6_the_same_keys_give_the_same_text_as_in_the_plain_profile() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_quit_ends_mend_and_the_session() {
     let mut mend = start!(tmux_term());
     let exit = mend.quit();

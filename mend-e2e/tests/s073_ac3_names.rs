@@ -5,6 +5,7 @@ use mend_e2e::Snapshot;
 use mend_e2e::gallery::{snapshot_name, stored_body, test_name};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_test_is_the_function_that_declares_the_marker() {
     assert_eq!(
         test_name("s073_suite::ac3_opens_the_file::__here"),
@@ -15,6 +16,7 @@ fn ac3_the_test_is_the_function_that_declares_the_marker() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_snapshot_is_stored_as_test_double_underscore_step() {
     assert_eq!(
         snapshot_name("ac3_opens_the_file", "first"),
@@ -24,6 +26,7 @@ fn ac3_a_snapshot_is_stored_as_test_double_underscore_step() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_stored_body_is_the_text_after_the_insta_front_matter() {
     let styled = "\
 ── 2x1 · cursor 0,0 block visible · modes none ──
@@ -43,6 +46,7 @@ a  fg default  bg default";
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_file_without_front_matter_has_no_stored_body() {
     assert_eq!(stored_body("not an insta file"), None);
     assert_eq!(stored_body(""), None);

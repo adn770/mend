@@ -17,6 +17,7 @@ fn focused(flags: &str) -> bool {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_11_1_a_file_changed_while_unfocused_is_shown_after_focus_in() {
     let mut mend = start!(tmux_term());
     mend.settle();

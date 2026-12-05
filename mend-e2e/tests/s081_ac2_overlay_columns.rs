@@ -42,6 +42,7 @@ const MELD_TOPICS: [&str; 14] = [
 ];
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_1_120_columns_the_overlay_has_several_columns() {
     let Some((_mend, screen, frame)) = overlay(120) else {
         return;
@@ -61,6 +62,7 @@ fn ac2_s067_13_1_120_columns_the_overlay_has_several_columns() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_2_200_columns_the_overlay_has_more_columns_than_at_120() {
     let Some((_mend, screen120, frame120)) = overlay(120) else {
         return;
@@ -78,6 +80,7 @@ fn ac2_s067_13_2_200_columns_the_overlay_has_more_columns_than_at_120() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_1_2_each_topic_is_whole_in_one_column() {
     for columns in [120, 200] {
         let Some((_mend, screen, frame)) = overlay(columns) else {
@@ -128,6 +131,7 @@ fn ac2_s067_13_1_2_each_topic_is_whole_in_one_column() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_2_200_columns_every_topic_of_the_meld_keymap_shows_once() {
     let Some((_mend, screen, frame)) = overlay(200) else {
         return;
@@ -140,6 +144,7 @@ fn ac2_s067_13_2_200_columns_every_topic_of_the_meld_keymap_shows_once() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_1_2_a_blank_column_separates_the_columns() {
     for columns in [120, 200] {
         let Some((_mend, screen, frame)) = overlay(columns) else {
@@ -175,6 +180,7 @@ fn ac2_s067_13_1_2_a_blank_column_separates_the_columns() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_1_one_line_per_action_with_all_its_keys() {
     let Some((_mend, screen, frame)) = overlay(200) else {
         return;
@@ -206,6 +212,7 @@ fn ac2_s067_13_1_one_line_per_action_with_all_its_keys() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s067_13_1_2_the_labels_of_a_column_are_aligned() {
     for columns in [120, 200] {
         let Some((_mend, screen, frame)) = overlay(columns) else {

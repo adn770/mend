@@ -34,6 +34,7 @@ impl Stand {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn child_matching_step() {
     if std::env::var_os(CHILD).is_none() {
         return;
@@ -47,6 +48,7 @@ fn child_matching_step() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn child_differing_step() {
     if std::env::var_os(CHILD).is_none() {
         return;
@@ -59,7 +61,13 @@ fn child_differing_step() {
 fn child(name: &str, fonts: &Path) -> Output {
     let exe = std::env::current_exe().expect("the test executable");
     Command::new(exe)
-        .args([name, "--exact", "--nocapture", "--test-threads=1"])
+        .args([
+            name,
+            "--exact",
+            "--include-ignored",
+            "--nocapture",
+            "--test-threads=1",
+        ])
         .env(CHILD, "1")
         .env("MEND_E2E_GALLERY", "1")
         .env("MEND_E2E_FONTS", fonts)
@@ -87,6 +95,7 @@ fn files(folder: &Path, stem: &str) -> [PathBuf; 3] {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_with_the_gallery_on_snapshot_draws_into_target_e2e_gallery() {
     let dir = crate::need_fonts!();
     let folder = default_folder(Some(env!("CARGO_TARGET_TMPDIR"))).expect("the gallery folder");

@@ -24,6 +24,7 @@ fn start(args: &[&str]) -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_a_click_on_a_commit_row_selects_it_and_focuses_the_list() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -41,6 +42,7 @@ fn ac9_a_click_on_a_commit_row_selects_it_and_focuses_the_list() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_a_click_in_the_message_panel_focuses_it() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -55,6 +57,7 @@ fn ac9_a_click_in_the_message_panel_focuses_it() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_the_wheel_scrolls_the_commit_list_under_the_pointer() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -84,6 +87,7 @@ fn ac9_the_wheel_scrolls_the_commit_list_under_the_pointer() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_the_wheel_scrolls_the_message_under_the_pointer() {
     let id = id_of(
         log_support::history_repo(),

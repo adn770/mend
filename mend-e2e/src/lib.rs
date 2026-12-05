@@ -7,6 +7,24 @@
 //! Besides the calls the story names, a few items marked *test support* exist so that the
 //! harness's own tests can check what it does: the run's folders, the bytes it sent, a shorter
 //! timeout, and starting with arguments and a configuration file.
+//!
+//! # The smoke set and the full suite
+//!
+//! `cargo test --workspace` runs only a smoke set of the suites in `tests/`, one or two tests
+//! for each area, all under the `iterm2` profile (D079):
+//!
+//! | Area | Test |
+//! |---|---|
+//! | start and quit | `smoke::ac10_quitting_exits_zero_and_restores_the_terminal` |
+//! | review walk: next change | `smoke::ac3_alt_down_moves_to_the_next_change` |
+//! | review walk: next file | `s078_ac1_review_keys::ac1_s061_9_3_alt_shift_down_opens_the_next_file` |
+//! | edit and save | `smoke::ac5_an_edit_typed_and_saved_changes_the_file_and_it_stays_modified` |
+//! | restore a deleted file | `demos::ac3_the_edit_scene_rewords_saves_and_restores_the_deleted_file` |
+//! | history mode with the commit details | `s085_ac3_ac4_navigator::ac3_the_message_panel_holds_the_message_and_the_details_at_its_bottom` |
+//! | the bands scene, played without filming | `demos::ac5_the_bands_scene_runs_from_the_scenes_table` |
+//!
+//! Every other test carries `#[ignore = "full e2e suite"]`; the full suite is
+//! `cargo test --workspace -- --include-ignored`.
 
 pub mod film;
 mod folders;

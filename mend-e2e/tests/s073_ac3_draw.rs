@@ -15,6 +15,7 @@ fn picture_of(screen: &mend_e2e::Screen, dir: &std::path::Path) -> mend_e2e::gal
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_picture_is_its_cells_times_the_fixed_cell_size() {
     let dir = crate::need_fonts!();
     let screen = screen(3, (0..6).map(|_| plain(' ')).collect());
@@ -23,6 +24,7 @@ fn ac3_a_picture_is_its_cells_times_the_fixed_cell_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_cell_is_painted_in_its_background_colour() {
     let dir = crate::need_fonts!();
     let red = cell(' ', (255, 255, 255), (200, 30, 30), Attrs::default());
@@ -41,6 +43,7 @@ fn ac3_a_cell_is_painted_in_its_background_colour() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_glyph_is_painted_in_its_foreground_colour() {
     let dir = crate::need_fonts!();
     let block = cell('█', (250, 10, 10), (0, 0, 0), Attrs::default());
@@ -56,6 +59,7 @@ fn ac3_a_glyph_is_painted_in_its_foreground_colour() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_reverse_swaps_foreground_and_background() {
     let dir = crate::need_fonts!();
     let reversed = Attrs {
@@ -72,6 +76,7 @@ fn ac3_reverse_swaps_foreground_and_background() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_underline_and_strikethrough_draw_a_line_in_an_empty_cell() {
     let dir = crate::need_fonts!();
     let under = Attrs {
@@ -102,6 +107,7 @@ fn ac3_underline_and_strikethrough_draw_a_line_in_an_empty_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_bold_is_drawn_with_the_bold_font() {
     let dir = crate::need_fonts!();
     let bold = Attrs {
@@ -137,6 +143,7 @@ fn need_dir() -> std::path::PathBuf {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_block_cursor_fills_its_cell() {
     let _ = crate::need_fonts!();
     let picture = with_cursor(CursorShape::Block, true);
@@ -148,6 +155,7 @@ fn ac3_a_block_cursor_fills_its_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_bar_cursor_is_a_vertical_line_at_the_left_of_its_cell() {
     let _ = crate::need_fonts!();
     let picture = with_cursor(CursorShape::Bar, true);
@@ -161,6 +169,7 @@ fn ac3_a_bar_cursor_is_a_vertical_line_at_the_left_of_its_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_an_underline_cursor_is_a_horizontal_line_at_the_bottom_of_its_cell() {
     let _ = crate::need_fonts!();
     let picture = with_cursor(CursorShape::Underline, true);
@@ -174,6 +183,7 @@ fn ac3_an_underline_cursor_is_a_horizontal_line_at_the_bottom_of_its_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_hidden_cursor_is_not_drawn() {
     let _ = crate::need_fonts!();
     for shape in [CursorShape::Block, CursorShape::Bar, CursorShape::Underline] {
@@ -185,6 +195,7 @@ fn ac3_a_hidden_cursor_is_not_drawn() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_cursor_is_drawn_on_the_row_it_is_on() {
     let dir = crate::need_fonts!();
     let cursor = Cursor {

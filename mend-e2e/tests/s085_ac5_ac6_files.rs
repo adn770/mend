@@ -31,6 +31,7 @@ fn sidebar_rows(mend: &Mend) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_sidebar_lists_the_commits_files_as_it_lists_a_reviews() {
     let Some(mend) = start_log(&[]) else {
         return;
@@ -42,6 +43,7 @@ fn ac5_the_sidebar_lists_the_commits_files_as_it_lists_a_reviews() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_panes_show_the_first_file_against_the_first_parent() {
     let Some(mend) = start_log(&[]) else {
         return;
@@ -68,6 +70,7 @@ fn ac5_the_panes_show_the_first_file_against_the_first_parent() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_root_commits_left_title_is_empty() {
     let Some(mend) = start_log(&["v0.1"]) else {
         return;
@@ -84,6 +87,7 @@ fn ac5_a_root_commits_left_title_is_empty() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_cursor_is_on_the_first_change_of_the_first_file() {
     let id = id_of(history_repo(), "greet the reader and say so in the guide");
     let Some(mend) = start_log(&[&id]) else {
@@ -103,6 +107,7 @@ fn ac5_the_cursor_is_on_the_first_change_of_the_first_file() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_both_panes_are_read_only() {
     let Some(mut mend) = start_log(&[]) else {
         return;
@@ -125,6 +130,7 @@ fn ac5_both_panes_are_read_only() {
 // AC6
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_the_status_line_counts_commits_files_and_changes() {
     let Some(mend) = start_log(&[]) else {
         return;
@@ -138,6 +144,7 @@ fn ac6_the_status_line_counts_commits_files_and_changes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_no_plus_once_every_commit_is_loaded() {
     let Some(mend) = start_log(&["HEAD~3.."]) else {
         return;
@@ -153,6 +160,7 @@ fn ac6_no_plus_once_every_commit_is_loaded() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_root_commit_walk_counts_its_one_commit() {
     let Some(mend) = start_log(&["v0.1"]) else {
         return;
@@ -167,6 +175,7 @@ fn ac6_a_root_commit_walk_counts_its_one_commit() {
 /// A renamed file's left title names its old path in the parent, as a review's does (D020); the
 /// right title its path in the commit.
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_renamed_files_left_title_names_its_old_path() {
     let id = id_of(history_repo(), "rename the application to main");
     let Some(mend) = start_log(&[&id]) else {
@@ -184,6 +193,7 @@ fn ac5_a_renamed_files_left_title_names_its_old_path() {
 /// A commit that changes no file lists none, and the comparison area says `no changes`, as a
 /// review emptied by a refresh does (D051), never `loading…`.
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_commit_without_files_says_no_changes() {
     let term = Term::iterm2().size(120, 40);
     let Some(mut first) = Mend::start_with("clean", term.clone(), Options::new().arg("--log"))

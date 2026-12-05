@@ -26,6 +26,7 @@ fn line_under_cursor(mend: &Mend) -> u32 {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s068_5_3_fn_left_home_moves_to_line_start() {
     let mut mend = start!(Term::iterm2());
     mend.press("right");
@@ -38,6 +39,7 @@ fn ac7_s068_5_3_fn_left_home_moves_to_line_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s068_5_3_fn_right_end_moves_to_line_end() {
     let mut mend = start!(Term::iterm2());
     mend.press("end");
@@ -46,6 +48,7 @@ fn ac7_s068_5_3_fn_right_end_moves_to_line_end() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s068_5_3_fn_down_page_down_moves_a_page_and_fn_up_back() {
     let mut mend = start!("large-file", Term::iterm2());
     let start = line_under_cursor(&mend);
@@ -64,6 +67,7 @@ fn ac7_s068_5_3_fn_down_page_down_moves_a_page_and_fn_up_back() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s068_5_3_fn_delete_deletes_the_character_after_the_cursor() {
     let mut mend = start!(Term::iterm2());
     mend.press("delete");
@@ -75,6 +79,7 @@ fn ac7_s068_5_3_fn_delete_deletes_the_character_after_the_cursor() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s068_5_3_the_overlay_writes_the_fn_keys_and_none_of_the_other_symbols() {
     let mut mend = start!(Term::iterm2().size(200, 40));
     open_overlay(&mut mend);

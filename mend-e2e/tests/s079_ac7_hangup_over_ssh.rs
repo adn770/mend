@@ -24,6 +24,7 @@ fn hung_up_with_an_edit() -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s061_12_3_sighup_with_unsaved_edits_leaves_the_terminal_restored() {
     let Some(mend) = hung_up_with_an_edit() else {
         return;
@@ -33,6 +34,7 @@ fn ac7_s061_12_3_sighup_with_unsaved_edits_leaves_the_terminal_restored() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s061_12_3_the_file_itself_is_not_written() {
     let Some(mend) = hung_up_with_an_edit() else {
         return;
@@ -44,6 +46,7 @@ fn ac7_s061_12_3_the_file_itself_is_not_written() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s061_12_4_starting_again_lists_the_recovery_copy_with_a_bang() {
     let Some(mend) = hung_up_with_an_edit() else {
         return;
@@ -69,6 +72,7 @@ fn ac7_s061_12_4_starting_again_lists_the_recovery_copy_with_a_bang() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_s061_12_4_the_recovery_copy_holds_the_unsaved_text() {
     let Some(mend) = hung_up_with_an_edit() else {
         return;

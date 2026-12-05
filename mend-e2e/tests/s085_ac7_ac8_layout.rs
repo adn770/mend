@@ -43,6 +43,7 @@ fn assert_navigator(screen: &Screen, left: u16, height: u16, width: u16) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_navigator_takes_a_third_of_the_rows_by_default() {
     for (rows, height) in [(40, 13), (24, 7), (60, 19)] {
         let Some(mend) = start_log(120, rows, None) else {
@@ -54,6 +55,7 @@ fn ac7_the_navigator_takes_a_third_of_the_rows_by_default() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_sidebar_keeps_the_full_height_beside_the_navigator() {
     let Some(mend) = start_log(120, 40, None) else {
         return;
@@ -65,6 +67,7 @@ fn ac7_the_sidebar_keeps_the_full_height_beside_the_navigator() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_setting_changes_the_share_of_the_rows() {
     for (percent, height) in [(50, 20), (80, 32), (20, 8)] {
         let config = format!("navigator_height = {percent}\n");
@@ -77,6 +80,7 @@ fn ac7_the_setting_changes_the_share_of_the_rows() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_navigator_takes_at_least_five_rows() {
     // 20% of 20 rows is 4.
     let Some(mend) = start_log(120, 20, Some("navigator_height = 20\n")) else {
@@ -87,6 +91,7 @@ fn ac7_the_navigator_takes_at_least_five_rows() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_on_a_screen_of_20_rows_the_navigator_is_shown() {
     let Some(mend) = start_log(120, 20, None) else {
         return;
@@ -96,6 +101,7 @@ fn ac7_on_a_screen_of_20_rows_the_navigator_is_shown() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_on_a_screen_under_20_rows_the_navigator_starts_hidden() {
     let Some(mend) = start_log(120, 19, None) else {
         return;
@@ -111,6 +117,7 @@ fn ac7_on_a_screen_under_20_rows_the_navigator_starts_hidden() {
 // AC8
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_with_the_sidebar_hidden_the_navigator_spans_the_whole_width() {
     // Below 120 columns the sidebar starts hidden (D012).
     let Some(mend) = start_log(100, 40, None) else {
@@ -122,6 +129,7 @@ fn ac8_with_the_sidebar_hidden_the_navigator_spans_the_whole_width() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_hiding_the_sidebar_widens_the_navigator() {
     let Some(mut mend) = start_log(120, 40, None) else {
         return;
@@ -133,6 +141,7 @@ fn ac8_hiding_the_sidebar_widens_the_navigator() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_a_resize_keeps_the_navigators_share_of_the_rows() {
     let Some(mut mend) = start_log(120, 40, None) else {
         return;

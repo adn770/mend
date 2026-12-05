@@ -8,12 +8,14 @@ use common::{panic_message, start};
 use mend_e2e::{Mend, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_limits_are_10_seconds_and_50_milliseconds() {
     assert_eq!(Mend::TIMEOUT, Duration::from_secs(10));
     assert_eq!(Mend::QUIET, Duration::from_millis(50));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_wait_for_text_returns_when_the_text_appears() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+f");
@@ -22,6 +24,7 @@ fn ac7_wait_for_text_returns_when_the_text_appears() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_wait_for_gone_returns_when_the_text_disappears() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+f");
@@ -32,6 +35,7 @@ fn ac7_wait_for_gone_returns_when_the_text_disappears() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_wait_for_a_predicate_returns_when_it_holds() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+down");
@@ -40,6 +44,7 @@ fn ac7_wait_for_a_predicate_returns_when_it_holds() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_wait_that_already_holds_returns_without_a_fixed_pause() {
     let mut mend = start!(Term::iterm2());
     mend.settle();
@@ -56,6 +61,7 @@ fn ac7_a_wait_that_already_holds_returns_without_a_fixed_pause() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_wait_returns_only_after_the_quiet() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+down");
@@ -70,6 +76,7 @@ fn ac7_the_wait_returns_only_after_the_quiet() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_predicate_wait_returns_only_after_the_quiet_too() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+down");
@@ -82,6 +89,7 @@ fn ac7_a_predicate_wait_returns_only_after_the_quiet_too() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_timeout_fails_with_the_condition_and_the_screen() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(Duration::from_millis(300));
@@ -94,6 +102,7 @@ fn ac7_a_timeout_fails_with_the_condition_and_the_screen() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_wait_for_gone_fails_with_the_text_and_the_screen() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(Duration::from_millis(300));
@@ -103,6 +112,7 @@ fn ac7_wait_for_gone_fails_with_the_text_and_the_screen() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_wait_for_a_predicate_fails_with_the_screen() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(Duration::from_millis(300));
@@ -111,6 +121,7 @@ fn ac7_wait_for_a_predicate_fails_with_the_screen() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_predicate_timeout_names_where_the_predicate_is_written() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(Duration::from_millis(300));
@@ -122,6 +133,7 @@ fn ac7_a_predicate_timeout_names_where_the_predicate_is_written() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_failure_comes_after_the_given_timeout_and_not_at_once() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(Duration::from_millis(300));

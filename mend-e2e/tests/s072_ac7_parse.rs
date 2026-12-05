@@ -47,6 +47,7 @@ fn varied() -> Screen {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_parsing_and_writing_again_gives_the_same_text() {
     let styled = varied().styled();
     let snapshot = Snapshot::parse(&styled).unwrap();
@@ -54,6 +55,7 @@ fn ac7_parsing_and_writing_again_gives_the_same_text() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_parsed_grid_has_the_screens_cells() {
     let screen = varied();
     let snapshot = Snapshot::parse(&screen.styled()).unwrap();
@@ -72,6 +74,7 @@ fn ac7_the_parsed_grid_has_the_screens_cells() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_real_screen_survives_the_round_trip() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -85,6 +88,7 @@ fn ac7_the_real_screen_survives_the_round_trip() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_region_survives_the_round_trip_too() {
     let region = varied().region(1, 0, 3, 2);
     let snapshot = Snapshot::parse(&region).unwrap();
@@ -92,6 +96,7 @@ fn ac7_a_region_survives_the_round_trip_too() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_text_that_is_not_a_snapshot_is_an_error() {
     assert!(Snapshot::parse("").is_err());
     assert!(Snapshot::parse("hello\nworld\n").is_err());
@@ -104,6 +109,7 @@ fn ac7_text_that_is_not_a_snapshot_is_an_error() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_earlier_spelling_is_rejected() {
     let old = "3x2 cursor 0,0 block visible modes none\nabc\ndef\nstyles\naaa\naaa\nlegend\na: fg=default bg=default\n";
     assert!(Snapshot::parse(old).is_err());
@@ -125,6 +131,7 @@ fn padded(text: &str, width: usize) -> Vec<mend_e2e::Cell> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_trailing_spaces_and_blank_rows_survive_the_round_trip() {
     // Row 0 ends in plain spaces, row 1 in a coloured space, row 2 is blank.
     let red_space = painted(' ', Color::Default, Color::Indexed(1), Attrs::default());
@@ -162,6 +169,7 @@ b  fg default  bg p1
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_text_rows_that_look_like_section_or_legend_lines_survive_the_round_trip() {
     let rows = [
         "styles",
@@ -185,6 +193,7 @@ fn ac7_text_rows_that_look_like_section_or_legend_lines_survive_the_round_trip()
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_text_that_would_not_be_written_back_the_same_is_an_error() {
     let screen = build::screen(
         2,

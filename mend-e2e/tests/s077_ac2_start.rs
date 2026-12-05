@@ -8,6 +8,7 @@ use common::{alive, client_size, start, tmux, tmux_server, tmux_term};
 use mend_e2e::Term;
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_mend_runs_inside_tmux_and_its_first_screen_is_drawn() {
     let mend = start!(tmux_term());
     let text = mend.screen().text();
@@ -16,6 +17,7 @@ fn ac2_mend_runs_inside_tmux_and_its_first_screen_is_drawn() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_tmux_runs_on_a_socket_inside_the_tests_folders() {
     let mend = start!(tmux_term());
     let socket = mend.tmux_socket().expect("a socket");
@@ -25,12 +27,14 @@ fn ac2_tmux_runs_on_a_socket_inside_the_tests_folders() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_plain_profile_has_no_tmux() {
     let mend = start!(Term::iterm2());
     assert!(mend.tmux_socket().is_none());
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_tmux_reads_the_readme_conf_and_no_other_file() {
     let mend = start!(tmux_term());
     let conf = Path::new(env!("CARGO_MANIFEST_DIR")).join("tmux/readme.conf");
@@ -46,6 +50,7 @@ fn ac2_tmux_reads_the_readme_conf_and_no_other_file() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_session_is_the_profiles_size() {
     let mend = start!(tmux_term());
     assert_eq!(mend.screen().size(), (120, 40));
@@ -53,6 +58,7 @@ fn ac2_the_session_is_the_profiles_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_profile_of_another_size_gives_a_session_of_that_size() {
     let mend = start!(Term::iterm2().size(100, 30).through_tmux());
     assert_eq!(mend.screen().size(), (100, 30));
@@ -60,12 +66,14 @@ fn ac2_a_profile_of_another_size_gives_a_session_of_that_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_tmux_works_under_another_profile_too() {
     let mend = start!(Term::apple_terminal().through_tmux());
     assert!(mend.screen().text().contains("file 1/2"));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_mend_runs_in_the_fixtures_repository() {
     let mend = start!(tmux_term());
     let path = tmux(&mend, &["display-message", "-p", "#{pane_current_path}"]);
@@ -76,6 +84,7 @@ fn ac2_mend_runs_in_the_fixtures_repository() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_ending_the_test_ends_the_tmux_server() {
     let mend = start!(tmux_term());
     let pid = tmux_server(&mend);

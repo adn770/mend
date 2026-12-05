@@ -27,6 +27,7 @@ fn film_once(dir: &std::path::Path, out: &std::path::Path) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_the_same_scene_filmed_twice_gives_the_same_bytes() {
     let dir = film_fonts!();
     let scratch = Scratch::new("twice");
@@ -47,6 +48,7 @@ fn ac6_the_same_scene_filmed_twice_gives_the_same_bytes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_writing_the_same_film_twice_gives_the_same_bytes() {
     let dir = film_fonts!();
     let scratch = Scratch::new("rewrite");

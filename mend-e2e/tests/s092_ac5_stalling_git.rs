@@ -97,6 +97,7 @@ impl Fake {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_without_a_mode_the_script_runs_the_real_git() {
     let fake = Fake::new("passes");
     let out = fake.fake().args(["--version"]).output().expect("spawn");
@@ -120,6 +121,7 @@ fn ac5_without_a_mode_the_script_runs_the_real_git() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_walks_git_log_is_recorded_and_other_commands_are_not() {
     let fake = Fake::new("walks");
     assert_eq!(fake.walks(), 0);
@@ -142,6 +144,7 @@ fn ac5_the_walks_git_log_is_recorded_and_other_commands_are_not() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_with_the_stall_mode_the_walk_writes_its_commits_and_then_goes_silent() {
     let fake = Fake::new("stall");
     fake.mode("stall", "2");
@@ -173,6 +176,7 @@ fn ac5_with_the_stall_mode_the_walk_writes_its_commits_and_then_goes_silent() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_stall_mode_leaves_other_commands_alone() {
     let fake = Fake::new("stall-other");
     fake.mode("stall", "");

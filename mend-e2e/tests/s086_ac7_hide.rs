@@ -23,6 +23,7 @@ use log_support::{
 use mend_e2e::{Options, Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_navigator_hidden() {
     let mut mend = start_with!(
         "history",
@@ -47,6 +48,7 @@ fn ac7_the_navigator_hidden() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_navigator_comes_back_with_its_selection() {
     let mut mend = start_with!(
         "history",
@@ -84,6 +86,7 @@ fn ac7_the_navigator_comes_back_with_its_selection() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_details_hidden() {
     let mut mend = start_with!(
         "history",
@@ -108,6 +111,7 @@ fn ac7_the_details_hidden() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_details_key_acts_only_with_the_navigator_focused() {
     let mut mend = start_with!(
         "history",
@@ -123,6 +127,7 @@ fn ac7_the_details_key_acts_only_with_the_navigator_focused() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_hiding_the_details_keeps_the_message_scrolling() {
     let id = log_support::id_of(
         log_support::history_repo(),

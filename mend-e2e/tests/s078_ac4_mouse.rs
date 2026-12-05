@@ -23,6 +23,7 @@ fn first_lines(screen: &Screen) -> (String, String) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_9_10_the_wheel_over_the_left_pane_scrolls_both_panes() {
     let mut mend = start!("large-file", Term::iterm2());
     assert_eq!(first_lines(&mend.screen()), ("82".into(), "82".into()));
@@ -34,6 +35,7 @@ fn ac4_s061_9_10_the_wheel_over_the_left_pane_scrolls_both_panes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_9_10_the_wheel_over_the_right_pane_scrolls_both_panes() {
     let mut mend = start!("large-file", Term::iterm2());
     mend.mouse(MouseKind::ScrollDown, 100, 10);
@@ -44,6 +46,7 @@ fn ac4_s061_9_10_the_wheel_over_the_right_pane_scrolls_both_panes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_9_11_a_click_in_the_left_pane_focuses_it_and_places_the_cursor() {
     let mut mend = start!(Term::iterm2());
     assert!(mend.screen().row_text(39).contains("⌥⇧→ take"));
@@ -61,6 +64,7 @@ fn ac4_s061_9_11_a_click_in_the_left_pane_focuses_it_and_places_the_cursor() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_9_11_a_click_in_the_right_pane_focuses_it_and_places_the_cursor() {
     let mut mend = start!(Term::iterm2());
     click(&mut mend, 40, 3);

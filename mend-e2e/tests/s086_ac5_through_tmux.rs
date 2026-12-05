@@ -17,6 +17,7 @@ fn status(mend: &Mend) -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_next_and_previous_commit_through_tmux() {
     let mut mend = start_with!(
         "history",
@@ -37,6 +38,7 @@ fn ac5_next_and_previous_commit_through_tmux() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_commit_keys_work_with_the_commit_list_focused_through_tmux() {
     let mut mend = start_with!(
         "history",

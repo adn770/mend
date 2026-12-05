@@ -9,6 +9,7 @@ mod common;
 use common::{copy, start, tmux_term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s061_11_2_a_copy_reaches_the_outer_terminal_as_osc_52() {
     let mut mend = start!(tmux_term());
     assert!(mend.clipboard().is_empty(), "nothing is sent before a copy");

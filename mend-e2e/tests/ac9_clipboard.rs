@@ -6,6 +6,7 @@ use common::{notes_working_tree, start};
 use mend_e2e::{Mend, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_no_copy_no_texts() {
     let mut mend = start!(Term::iterm2());
     mend.settle();
@@ -13,6 +14,7 @@ fn ac9_no_copy_no_texts() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_a_copy_is_returned_decoded() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+a");
@@ -22,6 +24,7 @@ fn ac9_a_copy_is_returned_decoded() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_copies_come_in_the_order_mend_sent_them() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+a");
@@ -40,6 +43,7 @@ fn ac9_copies_come_in_the_order_mend_sent_them() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_reading_the_clipboard_twice_gives_the_same_texts() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+a");
@@ -50,6 +54,7 @@ fn ac9_reading_the_clipboard_twice_gives_the_same_texts() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_a_copy_of_wide_characters_and_emoji_is_decoded() {
     let Some(mut mend) = Mend::start("wide-chars", Term::iterm2()) else {
         return;

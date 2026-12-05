@@ -7,6 +7,7 @@ use common::start;
 use mend_e2e::{Attrs, Color, Snapshot, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_text_gives_the_text_only() {
     let screen = build::text_screen(&["ab ", "cde", "   "]);
     assert_eq!(screen.text(), "ab\ncde\n");
@@ -21,6 +22,7 @@ fn ac5_text_gives_the_text_only() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_has_the_rectangles_size_text_and_styles() {
     let red = painted('#', Color::Indexed(1), Color::Default, Attrs::default());
     let mut cells: Vec<_> = "abcdef".chars().map(plain).collect();
@@ -40,6 +42,7 @@ fn ac5_a_region_has_the_rectangles_size_text_and_styles() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_reads_back_as_a_grid_of_its_size() {
     let screen = build::text_screen(&["abcd", "efgh", "ijkl"]);
     let region = screen.region(1, 0, 2, 3);
@@ -53,6 +56,7 @@ fn ac5_a_region_reads_back_as_a_grid_of_its_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_of_the_real_screen_matches_the_screens_cells() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -71,6 +75,7 @@ fn ac5_a_region_of_the_real_screen_matches_the_screens_cells() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_leaving_the_screen_fails_with_a_message() {
     let screen = build::text_screen(&["abcd", "efgh"]);
     let message = common::panic_message(|| {
@@ -90,6 +95,7 @@ fn ac5_a_region_leaving_the_screen_fails_with_a_message() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_an_empty_region_fails_with_the_same_message() {
     let screen = build::text_screen(&["abcd", "efgh"]);
     let message = common::panic_message(|| {
@@ -109,6 +115,7 @@ fn ac5_an_empty_region_fails_with_the_same_message() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_starting_on_a_wide_characters_second_cell_keeps_its_tilde() {
     // The region's first cell is the right half of `中`: `~` in the styles, nothing in the text.
     let screen = build::screen(
@@ -126,6 +133,7 @@ fn ac5_a_region_starting_on_a_wide_characters_second_cell_keeps_its_tilde() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_region_ending_on_a_wide_characters_first_cell_keeps_the_character() {
     // The region's last cell is the left half of `中`: the character is in the text once.
     let screen = build::screen(

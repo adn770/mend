@@ -17,6 +17,7 @@ fn notes_with_line_5_restored() -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_9_1_alt_down_goes_to_the_next_change() {
     let mut mend = start!(Term::iterm2());
     assert_eq!(mend.screen().cursor().row, 5);
@@ -29,6 +30,7 @@ fn ac1_s061_9_1_alt_down_goes_to_the_next_change() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_9_2_alt_up_goes_to_the_previous_change() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+down");
@@ -58,6 +60,7 @@ fn ac1_s061_9_3_alt_shift_down_opens_the_next_file() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_9_4_alt_shift_up_opens_the_previous_file() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+shift+down");
@@ -69,6 +72,7 @@ fn ac1_s061_9_4_alt_shift_up_opens_the_previous_file() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_9_5_alt_right_in_the_left_pane_puts_the_change() {
     let mut mend = start!(Term::iterm2());
     // Click the left pane on line 5, the first change: the focus moves there, and the status
@@ -97,6 +101,7 @@ fn ac1_s061_9_5_alt_right_in_the_left_pane_puts_the_change() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s061_9_6_alt_shift_right_in_the_right_pane_takes_the_change() {
     let mut mend = start!(Term::iterm2());
     assert!(

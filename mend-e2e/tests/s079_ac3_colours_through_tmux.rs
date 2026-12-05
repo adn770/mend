@@ -12,6 +12,7 @@ use common::{DARK_CHANGED, rgb, start, tmux_term};
 use mend_e2e::Color;
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s061_11_3_the_diff_colours_reach_the_outer_terminal_as_rgb() {
     let mend = start!(tmux_term());
     let screen = mend.screen();
@@ -25,6 +26,7 @@ fn ac3_s061_11_3_the_diff_colours_reach_the_outer_terminal_as_rgb() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s061_11_3_no_text_cell_falls_back_to_a_palette_colour() {
     let mend = start!(tmux_term());
     let screen = mend.screen();

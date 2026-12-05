@@ -14,6 +14,7 @@ use common::start_with;
 use mend_e2e::{Options, Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac12_a_commit_past_the_first_page() {
     let mut mend = start_with!(
         "history",

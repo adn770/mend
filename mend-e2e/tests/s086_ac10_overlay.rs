@@ -17,6 +17,7 @@ use mend_core::keymap::Action;
 use mend_e2e::{Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_the_overlay_lists_the_history_topic_with_the_keys() {
     let mut mend = start_with!(
         "history",
@@ -50,6 +51,7 @@ fn ac10_the_overlay_lists_the_history_topic_with_the_keys() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_the_hints_in_the_commit_list_are_enter_diff_and_the_next_commit_key() {
     let mut mend = start_with!(
         "history",

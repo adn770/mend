@@ -319,6 +319,15 @@ Rust, the tests need `python3` (3.10 or later) and `git`: the end-to-end suites 
 the real binary in a pseudo-terminal on git repositories made by the scripts in
 `scripts/fixtures/`.
 
+The default run checks the unit, integration and screen tests with a small smoke set of the
+end-to-end tests; the full run adds every other end-to-end test, which the default run reports as
+ignored:
+
+```sh
+cargo test --workspace                       # smoke set
+cargo test --workspace -- --include-ignored  # full suite
+```
+
 To try mend by hand on one of those repositories, from the repository root:
 
 ```sh
@@ -328,8 +337,8 @@ cargo build -p mend
 (cd /tmp/c && "$OLDPWD/target/debug/mend")
 ```
 
-`MEND_E2E_GALLERY=1 cargo test -p mend-e2e` also draws the suites' screens as pictures in
-`target/e2e-gallery/index.html`.
+`MEND_E2E_GALLERY=1 cargo test -p mend-e2e -- --include-ignored` also draws the suites' screens
+as pictures in `target/e2e-gallery/index.html`.
 
 The README's animated GIFs are filmed by the end-to-end harness on fixture repositories and live
 on their own branch, `demos`, not on `main`. After a change to what mend shows, remake them in
@@ -337,7 +346,7 @@ on their own branch, `demos`, not on `main`. After a change to what mend shows, 
 prints:
 
 ```sh
-MEND_DEMOS=1 cargo test -p mend-e2e --test demos
+MEND_DEMOS=1 cargo test -p mend-e2e --test demos -- --include-ignored
 scripts/publish-demos.sh
 git push --force origin demos
 ```

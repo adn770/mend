@@ -15,6 +15,7 @@ fn options() -> Options {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_toggle_history_says_there_is_no_history_and_changes_nothing() {
     let mut mend = start_with!("no-index", Term::iterm2().size(120, 40), options());
     let before = mend.screen();
@@ -28,6 +29,7 @@ fn ac4_toggle_history_says_there_is_no_history_and_changes_nothing() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_vim_keys_say_it_too() {
     let options = options().arg("--keymap").arg("vim");
     let mut mend = start_with!("no-index", Term::iterm2().size(120, 40), options);

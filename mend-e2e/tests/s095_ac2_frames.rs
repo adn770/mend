@@ -18,6 +18,7 @@ fn press(keys: &str, millis: u32) -> Step {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_every_step_adds_one_frame_held_for_its_duration() {
     let dir = film_fonts!();
     let mut mend = start!(Term::iterm2());
@@ -33,6 +34,7 @@ fn ac2_every_step_adds_one_frame_held_for_its_duration() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_frame_shows_the_screen_after_the_action_has_settled() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -48,6 +50,7 @@ fn ac2_the_frame_shows_the_screen_after_the_action_has_settled() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_waiting_step_adds_a_frame_too() {
     let dir = film_fonts!();
     let mut mend = start!(Term::iterm2());
@@ -63,6 +66,7 @@ fn ac2_a_waiting_step_adds_a_frame_too() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_typing_step_adds_one_frame_per_word() {
     let dir = film_fonts!();
     let mut mend = start!(Term::iterm2());
@@ -73,6 +77,7 @@ fn ac2_a_typing_step_adds_one_frame_per_word() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_last_frame_of_a_typing_step_holds_the_steps_duration() {
     let dir = film_fonts!();
     let mut mend = start!(Term::iterm2());
@@ -105,36 +110,42 @@ macro_rules! holds {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_word_frames_before_the_last_hold_250_ms() {
     let held = holds!(&[Step::type_text("zzone zztwo zzthree", "edit", 900)]);
     assert_eq!(held, [250, 250, 900]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_word_frames_hold_250_ms_even_when_the_step_is_shorter() {
     let held = holds!(&[Step::type_text("zzone zztwo zzthree", "edit", 100)]);
     assert_eq!(held, [250, 250, 100]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_one_word_typing_step_adds_one_frame_held_for_its_duration() {
     let held = holds!(&[Step::type_text("one", "edit", 600)]);
     assert_eq!(held, [600]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_blanks_around_and_between_words_add_no_frame() {
     let held = holds!(&[Step::type_text("  a  b  ", "edit", 600)]);
     assert_eq!(held, [250, 600]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_typing_an_empty_text_adds_one_frame_held_for_its_duration() {
     let held = holds!(&[Step::type_text("", "edit", 600)]);
     assert_eq!(held, [600]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_each_word_of_a_typing_step_shows_more_typed_text() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -157,6 +168,7 @@ fn ac2_each_word_of_a_typing_step_shows_more_typed_text() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_playing_without_a_film_adds_no_frame() {
     let dir = film_fonts!();
     let mut mend = start!(Term::iterm2());
@@ -188,6 +200,7 @@ fn tree(dir: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_playing_without_a_film_writes_nothing() {
     // No fonts are needed: playing without filming must not reach for them.
     let mut mend = start!(Term::iterm2());

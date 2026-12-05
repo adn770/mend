@@ -7,6 +7,7 @@ use common::{rgb_backgrounds, start};
 use mend_e2e::Term;
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_variables_of_the_test_environment_do_not_reach_mend() {
     // SAFETY: the only test of this process; no other thread reads the environment yet.
     unsafe {

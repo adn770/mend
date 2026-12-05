@@ -6,6 +6,7 @@ use common::start;
 use mend_e2e::Term;
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_own_folders_for_home_config_state_and_tmp() {
     let mend = start!(Term::iterm2());
     let env = mend.env();
@@ -28,6 +29,7 @@ fn ac3_own_folders_for_home_config_state_and_tmp() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_folders_are_not_the_users_own() {
     let mend = start!(Term::iterm2());
     let real_home = std::env::var("HOME").unwrap_or_default();
@@ -35,12 +37,14 @@ fn ac3_the_folders_are_not_the_users_own() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_time_zone_is_utc() {
     let mend = start!(Term::iterm2());
     assert_eq!(mend.env()["TZ"], "UTC");
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_clipboard_is_the_terminals() {
     let mend = start!(Term::iterm2());
     let args = mend.args();
@@ -52,6 +56,7 @@ fn ac3_the_clipboard_is_the_terminals() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_profile_variables_are_set() {
     let mend = start!(Term::iterm2());
     let env = mend.env();
@@ -61,6 +66,7 @@ fn ac3_the_profile_variables_are_set() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_nothing_else_but_path_is_set() {
     let mend = start!(Term::iterm2());
     let allowed = [
@@ -86,6 +92,7 @@ fn ac3_nothing_else_but_path_is_set() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_profile_leaves_the_variables_it_does_not_name_unset() {
     let mend = start!(Term::apple_terminal());
     let env = mend.env();

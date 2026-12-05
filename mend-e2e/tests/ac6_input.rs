@@ -13,6 +13,7 @@ fn bytes_of(mend: &mut mend_e2e::Mend, act: impl FnOnce(&mut mend_e2e::Mend)) ->
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_kitty_encoding_while_mend_has_the_protocol_active() {
     let mut mend = start!(Term::iterm2());
     assert_eq!(mend.screen().modes().kitty_flags, 1);
@@ -34,6 +35,7 @@ fn ac6_kitty_encoding_while_mend_has_the_protocol_active() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_legacy_encoding_without_the_protocol() {
     let mut mend = start!(Term::apple_terminal());
     assert_eq!(mend.screen().modes().kitty_flags, 0);
@@ -55,6 +57,7 @@ fn ac6_legacy_encoding_without_the_protocol() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_press_moves_mend() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+down");
@@ -62,6 +65,7 @@ fn ac6_press_moves_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_press_works_in_the_legacy_encoding_too() {
     let mut mend = start!(Term::apple_terminal());
     mend.press("alt+down");
@@ -69,6 +73,7 @@ fn ac6_press_works_in_the_legacy_encoding_too() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_press_takes_the_plus_and_space_names() {
     let mut mend = start!(Term::apple_terminal());
     let sent = bytes_of(&mut mend, |m| m.press("space"));
@@ -76,6 +81,7 @@ fn ac6_press_takes_the_plus_and_space_names() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_type_text_sends_the_text_as_typed() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+f");
@@ -86,6 +92,7 @@ fn ac6_type_text_sends_the_text_as_typed() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_paste_sends_bracketed_paste() {
     let mut mend = start!(Term::iterm2());
     assert!(mend.screen().modes().bracketed_paste);
@@ -94,6 +101,7 @@ fn ac6_paste_sends_bracketed_paste() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_mouse_sends_sgr_events_with_columns_and_rows_counted_from_one() {
     let mut mend = start!(Term::iterm2());
     assert!(mend.screen().modes().mouse_reporting);
@@ -112,6 +120,7 @@ fn ac6_mouse_sends_sgr_events_with_columns_and_rows_counted_from_one() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_mouse_click_reaches_mend() {
     // The second row of the sidebar lists src/app.py.
     let mut mend = start!(Term::iterm2());
@@ -121,6 +130,7 @@ fn ac6_a_mouse_click_reaches_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_resize_resizes_the_pseudo_terminal_and_mend_redraws() {
     let mut mend = start!(Term::iterm2());
     mend.resize(100, 30);
@@ -129,6 +139,7 @@ fn ac6_resize_resizes_the_pseudo_terminal_and_mend_redraws() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_signal_sends_a_signal_to_mend() {
     let mut mend = start!(Term::iterm2());
     mend.signal(Signal::Terminate);
@@ -138,6 +149,7 @@ fn ac6_signal_sends_a_signal_to_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_mouse_sends_the_middle_button() {
     let mut mend = start!(Term::iterm2());
     let cases: [(MouseKind, &[u8]); 3] = [
@@ -152,6 +164,7 @@ fn ac6_mouse_sends_the_middle_button() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_signal_after_mend_has_exited_is_refused() {
     let mut mend = start!(Term::iterm2());
     mend.quit();
@@ -160,6 +173,7 @@ fn ac6_a_signal_after_mend_has_exited_is_refused() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_mouse_with_adds_modifier_codes_to_every_kind_of_event() {
     let mut mend = start!(Term::iterm2());
     let kinds: [(MouseKind, u32, char); 5] = [
@@ -197,6 +211,7 @@ fn ac6_mouse_with_adds_modifier_codes_to_every_kind_of_event() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_mouse_is_mouse_with_no_modifiers() {
     let mut mend = start!(Term::iterm2());
     let kind = MouseKind::Down(MouseButton::Right);

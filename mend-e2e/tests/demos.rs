@@ -942,6 +942,7 @@ fn film_into(scene: &Scene, path: &Path) {
 // ---- S100 AC1: 140 x 36 for the demos only ------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_demo_terminal_is_iterm2_at_140_x_36() {
     let term = demo_term();
     assert_eq!(term.name(), "iterm2");
@@ -949,6 +950,7 @@ fn ac1_the_demo_terminal_is_iterm2_at_140_x_36() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_every_demo_scene_starts_mend_at_140_x_36() {
     for scene in &SCENES {
         let mend = start_with!(scene.fixture, demo_term(), scene.options());
@@ -957,11 +959,13 @@ fn ac1_every_demo_scene_starts_mend_at_140_x_36() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_harness_default_stays_at_120_x_40() {
     assert_eq!(Term::iterm2().dimensions(), (120, 40));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_demo_size_constants_match_the_demo_terminal() {
     assert_eq!(demo_term().dimensions(), (DEMO_COLUMNS, DEMO_ROWS));
 }
@@ -969,6 +973,7 @@ fn ac1_the_demo_size_constants_match_the_demo_terminal() {
 // ---- AC2: the review scene ----------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_review_scene_shows_the_changes_the_walk_and_the_filter() {
     run_scene("review");
 }
@@ -983,6 +988,7 @@ fn ac3_the_edit_scene_rewords_saves_and_restores_the_deleted_file() {
 // ---- AC4: the history scene ---------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_history_scene_walks_commits_filters_and_returns_to_the_review() {
     run_scene("history");
 }
@@ -990,6 +996,7 @@ fn ac4_the_history_scene_walks_commits_filters_and_returns_to_the_review() {
 // ---- AC5: 10 to 20 seconds, and the files -------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_each_scene_lasts_between_10_and_20_seconds() {
     for scene in &SCENES {
         let millis = scene.millis();
@@ -1019,6 +1026,7 @@ fn lexically_normal(path: &Path) -> PathBuf {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_filming_run_writes_each_gif_under_target_demos_at_the_workspace_root_not_docs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for name in SCENES.map(|scene| scene.name) {
@@ -1038,12 +1046,14 @@ fn ac1_a_filming_run_writes_each_gif_under_target_demos_at_the_workspace_root_no
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_four_gifs_are_named_after_the_four_scenes() {
     let names: Vec<&str> = SCENES.iter().map(|scene| scene.name).collect();
     assert_eq!(names, ["review", "edit", "history", "bands"]);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_without_mend_demos_1_nothing_is_written() {
     for name in SCENES.map(|scene| scene.name) {
         for value in [None, Some(""), Some("0"), Some("yes")] {
@@ -1097,11 +1107,13 @@ fn good_gif_of_len(len: usize) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_of_the_right_size_and_length_passes() {
     assert_eq!(check_gif(&gif_bytes(GOOD, &[400, 400, 400], false)), Ok(()));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_bounds_of_10_and_20_seconds_pass() {
     for centis in [[500, 500], [1000, 1000]] {
         assert_eq!(
@@ -1113,6 +1125,7 @@ fn ac2_the_bounds_of_10_and_20_seconds_pass() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_under_10_seconds_fails() {
     let error = check_gif(&gif_bytes(GOOD, &[400, 500], false)).expect_err("9 s is too short");
     assert!(
@@ -1122,12 +1135,14 @@ fn ac2_a_gif_under_10_seconds_fails() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_without_frames_fails() {
     // The decoder reports the missing first frame before any length is summed.
     assert!(check_gif(&gif_bytes(GOOD, &[], false)).is_err());
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_over_20_seconds_fails() {
     let error = check_gif(&gif_bytes(GOOD, &[1000, 1001], false)).expect_err("20.01 s is too long");
     assert!(
@@ -1137,6 +1152,7 @@ fn ac2_a_gif_over_20_seconds_fails() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_of_another_size_fails() {
     for size in [(1401, 912), (1400, 911)] {
         let error = check_gif(&gif_bytes(size, &[600, 600], false)).expect_err("the wrong size");
@@ -1148,6 +1164,7 @@ fn ac2_a_gif_of_another_size_fails() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_gif_of_5_mb_or_more_fails() {
     let gif = gif_bytes(GOOD, &[250; 6], true);
     assert!(gif.len() > MIB, "the GIF is {} bytes", gif.len());
@@ -1159,6 +1176,7 @@ fn ac2_a_gif_of_5_mb_or_more_fails() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_exactly_5_mb_fails_and_one_byte_less_passes() {
     let error = check_gif(&good_gif_of_len(MIB)).expect_err("5 MB is not under 5 MB");
     assert!(
@@ -1169,6 +1187,7 @@ fn ac2_exactly_5_mb_fails_and_one_byte_less_passes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_bytes_that_are_not_a_gif_fail() {
     assert!(check_gif(b"not a gif").is_err());
     assert!(check_gif(b"").is_err());
@@ -1181,6 +1200,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_file_that_passes_its_check_is_kept() {
     let path = scratch("kept.bin");
     std::fs::write(&path, b"good").expect("a file");
@@ -1193,6 +1213,7 @@ fn ac2_a_file_that_passes_its_check_is_kept() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_file_that_fails_its_check_is_removed_so_it_is_never_published() {
     let path = scratch("removed.bin");
     std::fs::write(&path, b"bad").expect("a file");
@@ -1206,6 +1227,7 @@ fn ac2_a_file_that_fails_its_check_is_removed_so_it_is_never_published() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_missing_file_fails_its_check() {
     let path = scratch("absent.bin");
     let _ = std::fs::remove_file(&path);
@@ -1227,6 +1249,7 @@ macro_rules! bands_frames {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_bands_scene_opens_the_file_at_its_top() {
     let (frames, lines) = bands_frames!();
     assert!((140..=160).contains(&lines.len()), "{} lines", lines.len());
@@ -1242,6 +1265,7 @@ fn ac2_bands_scene_opens_the_file_at_its_top() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_bands_scene_the_original_pane_scrolls_along_to_its_last_line() {
     let (frames, _) = bands_frames!();
     let original = &config_versions().original;
@@ -1280,6 +1304,7 @@ fn pane_prefix(line: &str) -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_bands_scene_each_step_moves_the_view_3_lines_and_shows_the_expected_top_line() {
     let (frames, lines) = bands_frames!();
     let tops = wheel_tops(lines.len());
@@ -1313,6 +1338,7 @@ fn ac2_bands_scene_each_step_moves_the_view_3_lines_and_shows_the_expected_top_l
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_bands_scene_the_last_step_shows_the_last_line_of_the_file() {
     let (frames, lines) = bands_frames!();
     let last = &frames[frames.len() - 1];
@@ -1329,6 +1355,7 @@ fn ac2_bands_scene_the_last_step_shows_the_last_line_of_the_file() {
 // ---- S097 AC3: bands on screen, and one that bends -----------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_bands_scene_has_a_band_on_screen_in_every_frame_after_the_first_change() {
     let (frames, _) = bands_frames!();
     let first = frames
@@ -1349,6 +1376,7 @@ fn ac3_bands_scene_has_a_band_on_screen_in_every_frame_after_the_first_change() 
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_bands_scene_some_step_shows_a_band_whose_two_ends_lie_on_different_rows() {
     let (frames, _) = bands_frames!();
     let bent: Vec<_> = frames
@@ -1365,6 +1393,7 @@ fn ac3_bands_scene_some_step_shows_a_band_whose_two_ends_lie_on_different_rows()
 // ---- S097 AC4: the default smooth style ----------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_bands_scene_passes_no_band_style_and_draws_smooth_bands() {
     let (frames, _) = bands_frames!();
     for frame in frames {

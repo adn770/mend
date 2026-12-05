@@ -34,6 +34,7 @@ fn replace_notes(mend: &mut Mend, text: &str) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_12_1_a_copy_reaches_the_terminal_as_osc_52() {
     let mut mend = start!(Term::ssh_linux());
     assert!(mend.clipboard().is_empty());
@@ -42,6 +43,7 @@ fn ac6_s061_12_1_a_copy_reaches_the_terminal_as_osc_52() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_12_2_a_copy_of_100_kb_reaches_the_terminal() {
     let mut mend = start!(Term::ssh_linux());
     let text = lines_of(100_000);
@@ -55,6 +57,7 @@ fn ac6_s061_12_2_a_copy_of_100_kb_reaches_the_terminal() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_12_2_a_smaller_copy_of_the_same_file_reaches_it_too() {
     let mut mend = start!(Term::ssh_linux());
     replace_notes(&mut mend, &lines_of(100_000));

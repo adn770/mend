@@ -22,6 +22,7 @@ fn start() -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_next_commit_from_the_right_pane_shows_the_next_commit_with_its_first_file() {
     let Some(mut mend) = start() else {
         return;
@@ -52,6 +53,7 @@ fn ac5_next_commit_from_the_right_pane_shows_the_next_commit_with_its_first_file
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_commit_keys_work_from_every_region() {
     for presses in [1, 2, 3, 4] {
         let Some(mut mend) = start() else {
@@ -69,6 +71,7 @@ fn ac5_the_commit_keys_work_from_every_region() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_status_line_says_first_commit_and_last_commit_at_the_ends() {
     let mut mend = start_with!(
         "history",
@@ -88,6 +91,7 @@ fn ac5_the_status_line_says_first_commit_and_last_commit_at_the_ends() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_selecting_near_the_end_reads_the_next_page_and_the_plus_goes() {
     let Some(mut mend) = start() else {
         return;
@@ -112,6 +116,7 @@ fn ac6_selecting_near_the_end_reads_the_next_page_and_the_plus_goes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_n_stays_with_its_plus_far_from_the_end() {
     let Some(mut mend) = start() else {
         return;

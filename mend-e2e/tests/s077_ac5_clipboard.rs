@@ -5,6 +5,7 @@ mod common;
 use common::{copy, notes_working_tree, start, tmux_term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_copied_line_reaches_the_harness_through_tmux() {
     let mut mend = start!(tmux_term());
     assert!(mend.clipboard().is_empty());
@@ -13,6 +14,7 @@ fn ac5_a_copied_line_reaches_the_harness_through_tmux() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_copy_of_the_whole_file_is_returned_decoded() {
     let mut mend = start!(tmux_term());
     copy(&mut mend, "ctrl+a");
@@ -20,6 +22,7 @@ fn ac5_a_copy_of_the_whole_file_is_returned_decoded() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_wide_characters_and_emoji_survive_tmux() {
     let mut mend = start!("wide-chars", tmux_term());
     copy(&mut mend, "ctrl+a");

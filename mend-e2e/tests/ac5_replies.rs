@@ -8,18 +8,21 @@ use common::{
 use mend_e2e::{Mend, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_dark_profile_answers_the_background_query_with_its_colour() {
     let mend = start!(Term::iterm2());
     assert_eq!(background_reply(&mend.sent()), Some((0x1e, 0x1e, 0x1e)));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_light_profile_answers_white() {
     let mend = start!(Term::iterm2_light());
     assert_eq!(background_reply(&mend.sent()), Some((0xff, 0xff, 0xff)));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_light_and_dark_profiles_make_mend_choose_different_colours() {
     let dark = start!(Term::iterm2());
     let light = start!(Term::iterm2_light());
@@ -30,6 +33,7 @@ fn ac5_the_light_and_dark_profiles_make_mend_choose_different_colours() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_profiles_without_a_background_answer_send_no_answer() {
     for term in [Term::tmux(), Term::basic16(), Term::mono()] {
         let name = term.name().to_string();
@@ -45,6 +49,7 @@ fn ac5_profiles_without_a_background_answer_send_no_answer() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_mend_starts_when_the_background_query_goes_unanswered() {
     // Scenario: the tmux profile.
     let Some(mend) = Mend::start("modified", Term::tmux()) else {
@@ -54,6 +59,7 @@ fn ac5_mend_starts_when_the_background_query_goes_unanswered() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_kitty_query_is_answered_only_by_profiles_with_kitty_keys() {
     for term in Term::all() {
         let name = term.name().to_string();
@@ -71,6 +77,7 @@ fn ac5_the_kitty_query_is_answered_only_by_profiles_with_kitty_keys() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_device_attributes_are_always_answered() {
     for term in Term::all() {
         let name = term.name().to_string();
@@ -86,6 +93,7 @@ fn ac5_device_attributes_are_always_answered() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_kitty_keys_are_active_with_a_kitty_profile_and_not_without() {
     let with = start!(Term::iterm2());
     assert_eq!(with.screen().modes().kitty_flags, 1);
@@ -94,6 +102,7 @@ fn ac5_kitty_keys_are_active_with_a_kitty_profile_and_not_without() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_ctrl_i_arrives_as_ctrl_i_and_not_as_tab_through_the_kitty_protocol() {
     // Scenario: the iterm2 profile. ctrl+i opens the go-to-line prompt; tab does not.
     let mut mend = start!(Term::iterm2());
@@ -102,6 +111,7 @@ fn ac5_ctrl_i_arrives_as_ctrl_i_and_not_as_tab_through_the_kitty_protocol() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_without_the_kitty_protocol_ctrl_i_is_tab() {
     let mut mend = start!(Term::apple_terminal());
     mend.press("ctrl+i");

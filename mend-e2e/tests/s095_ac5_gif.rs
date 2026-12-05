@@ -70,6 +70,7 @@ fn written(film: &Film, scratch: &Scratch) -> Decoded {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_file_holds_every_frame_at_the_pictures_size() {
     let dir = film_fonts!();
     let scratch = Scratch::new("count");
@@ -86,6 +87,7 @@ fn ac5_the_file_holds_every_frame_at_the_pictures_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_each_delay_is_the_hold_time_in_hundredths_rounded_and_at_least_two() {
     let dir = film_fonts!();
     let scratch = Scratch::new("delays");
@@ -103,6 +105,7 @@ fn ac5_each_delay_is_the_hold_time_in_hundredths_rounded_and_at_least_two() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_gif_loops_forever() {
     let dir = film_fonts!();
     let scratch = Scratch::new("loop");
@@ -116,6 +119,7 @@ fn ac5_the_gif_loops_forever() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_every_frame_has_its_own_palette_of_at_most_256_colours() {
     let dir = film_fonts!();
     let scratch = Scratch::new("palette");
@@ -139,6 +143,7 @@ fn ac5_every_frame_has_its_own_palette_of_at_most_256_colours() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_frame_of_many_colours_keeps_its_size_and_delay() {
     let dir = film_fonts!();
     let scratch = Scratch::new("many");
@@ -154,6 +159,7 @@ fn ac5_a_frame_of_many_colours_keeps_its_size_and_delay() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_film_without_a_writable_place_gives_an_error() {
     let dir = film_fonts!();
     let scratch = Scratch::new("nowhere");

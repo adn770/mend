@@ -16,6 +16,7 @@ use common::start_with;
 use mend_e2e::{Options, Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_the_first_screen_in_iterm2() {
     let mend = start_with!(
         "history",
@@ -26,6 +27,7 @@ fn ac10_the_first_screen_in_iterm2() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_the_first_screen_in_mono() {
     let mend = start_with!(
         "history",

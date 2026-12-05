@@ -8,6 +8,7 @@ use common::start;
 use mend_e2e::{Attrs, Color, Cursor, CursorShape, Modes, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_small_screen_is_written_as_header_text_styles_and_legend() {
     let cells = vec![
         plain('a'),
@@ -42,6 +43,7 @@ c  fg default  bg #1e1e1e  bold
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_header_gives_the_cursor_column_row_shape_and_visibility() {
     let cursor = Cursor {
         col: 2,
@@ -67,6 +69,7 @@ fn ac1_the_header_gives_the_cursor_column_row_shape_and_visibility() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_header_gives_the_active_modes() {
     let modes = Modes {
         alt_screen: true,
@@ -83,6 +86,7 @@ fn ac1_the_header_gives_the_active_modes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_band_cell_in_green_over_red_has_its_letter_and_legend_line() {
     // Scenario of the story: a band cell drawn with `🭢` in green over red.
     let band = painted('🭢', Color::Indexed(2), Color::Indexed(1), Attrs::default());
@@ -95,6 +99,7 @@ fn ac1_a_band_cell_in_green_over_red_has_its_letter_and_legend_line() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_real_screen_has_the_four_parts_in_order() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -110,6 +115,7 @@ fn ac1_the_real_screen_has_the_four_parts_in_order() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_screen_whose_cells_do_not_fill_its_size_is_refused() {
     let cells = vec![plain('x'); 5];
     let message = common::panic_message(|| {

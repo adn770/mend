@@ -22,6 +22,7 @@ fn start_log(columns: u16, rows: u16, args: &[&str]) -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_commit_list_holds_one_row_per_commit_with_its_subject_only() {
     let Some(mend) = start_log(120, 40, &[]) else {
         return;
@@ -39,6 +40,7 @@ fn ac3_the_commit_list_holds_one_row_per_commit_with_its_subject_only() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_subject_wider_than_the_list_is_cut_with_an_ellipsis() {
     let Some(mend) = start_log(120, 40, &[]) else {
         return;
@@ -55,6 +57,7 @@ fn ac3_a_subject_wider_than_the_list_is_cut_with_an_ellipsis() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_selected_row_is_marked_as_the_sidebar_marks_its_selected_row() {
     let Some(mend) = start_log(120, 40, &[]) else {
         return;
@@ -122,6 +125,7 @@ fn hash_item(rows: &[String], id: &str) -> Option<(usize, usize)> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_long_message_is_wrapped_to_the_panel_and_complete() {
     // Tall enough for the whole message beside its details: 90 rows, a navigator of 29.
     let id = id_of(history_path(), "rework how the application greets");
@@ -192,6 +196,7 @@ fn details(mend: &Mend, id: &str) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_merge_shows_its_parents_its_names_and_no_committer() {
     let Some(mend) = start_log(120, 40, &[]) else {
         return;
@@ -212,6 +217,7 @@ fn ac4_a_merge_shows_its_parents_its_names_and_no_committer() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_commit_whose_author_is_not_its_committer_shows_both() {
     let id = id_of(history_path(), "describe the fixture in the readme");
     let Some(mend) = start_log(120, 40, &[&id]) else {
@@ -228,6 +234,7 @@ fn ac4_a_commit_whose_author_is_not_its_committer_shows_both() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_root_commit_has_no_parents_line_and_shows_its_tag() {
     let Some(mend) = start_log(120, 40, &["v0.1"]) else {
         return;
@@ -250,6 +257,7 @@ fn ac4_a_root_commit_has_no_parents_line_and_shows_its_tag() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_plain_commit_has_no_names_line() {
     let id = id_of(history_path(), "rename the application to main");
     let Some(mend) = start_log(120, 40, &[&id]) else {
@@ -266,6 +274,7 @@ fn ac4_a_plain_commit_has_no_names_line() {
 
 /// The text of the list's selected row and the message panel's subject agree on the commit.
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_message_panel_follows_the_first_commit_of_the_range() {
     let id = id_of(history_path(), "greet the topic");
     let Some(mend) = start_log(120, 40, &[&id]) else {

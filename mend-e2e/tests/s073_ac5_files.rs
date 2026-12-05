@@ -45,6 +45,7 @@ fn gallery(dir: &Path, folder: &Scratch, spy: &Spy) -> Gallery {
 // ---- which cells changed ----------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_changed_cells_are_those_whose_look_differs() {
     let old = snap(&row("abc"));
     let new = snap(&row("axc"));
@@ -53,6 +54,7 @@ fn ac5_the_changed_cells_are_those_whose_look_differs() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_colour_or_attribute_change_is_a_change() {
     let base = vec![plain('a'), plain('b'), plain('c'), plain('d')];
     let mut other = base.clone();
@@ -72,6 +74,7 @@ fn ac5_a_colour_or_attribute_change_is_a_change() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_changed_cells_come_row_by_row() {
     let old = snap(&screen(
         2,
@@ -87,6 +90,7 @@ fn ac5_the_changed_cells_come_row_by_row() {
 // ---- where the gallery lives ------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_gallery_is_gathered_in_target_e2e_gallery() {
     // Cargo gives integration tests `CARGO_TARGET_TMPDIR`, `<target>/tmp`, whatever `--target`.
     assert_eq!(
@@ -96,6 +100,7 @@ fn ac5_the_gallery_is_gathered_in_target_e2e_gallery() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_without_cargos_folder_the_gallery_is_beside_the_target_folders_tag() {
     // The target folder is the one holding cargo's `CACHEDIR.TAG`, above the test executable.
     let folder = default_folder(None).expect("a target folder above the test executable");
@@ -111,6 +116,7 @@ fn ac5_without_cargos_folder_the_gallery_is_beside_the_target_folders_tag() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_two_suites_with_the_same_test_and_step_keep_their_own_pictures() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("suites"), Spy::default());
@@ -146,6 +152,7 @@ fn ac5_two_suites_with_the_same_test_and_step_keep_their_own_pictures() {
 // ---- the files of an entry --------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_picture_has_a_metadata_file_beside_it() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("meta"), Spy::default());
@@ -168,6 +175,7 @@ fn ac5_a_picture_has_a_metadata_file_beside_it() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_picture_is_a_png_of_the_screens_cells() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("png"), Spy::default());
@@ -180,6 +188,7 @@ fn ac5_the_picture_is_a_png_of_the_screens_cells() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_size_and_profile_in_the_metadata_are_the_screens_and_the_entrys() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("size"), Spy::default());
@@ -200,6 +209,7 @@ fn ac5_the_size_and_profile_in_the_metadata_are_the_screens_and_the_entrys() {
 // ---- the index --------------------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_index_lists_every_picture_with_its_metadata() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("index"), Spy::default());
@@ -231,6 +241,7 @@ fn ac5_the_index_lists_every_picture_with_its_metadata() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_index_is_rebuilt_from_the_metadata_files_of_the_folder() {
     // Another process, an earlier run or another suite wrote the first entry.
     let dir = crate::need_fonts!();
@@ -249,6 +260,7 @@ fn ac5_the_index_is_rebuilt_from_the_metadata_files_of_the_folder() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_adding_the_same_entry_again_lists_it_once() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("again"), Spy::default());
@@ -266,6 +278,7 @@ fn ac5_adding_the_same_entry_again_lists_it_once() {
 // ---- old and new side by side -----------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_screen_equal_to_the_stored_one_has_no_old_picture() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("same"), Spy::default());
@@ -281,6 +294,7 @@ fn ac5_a_screen_equal_to_the_stored_one_has_no_old_picture() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_screen_differing_from_the_stored_one_shows_old_and_new_side_by_side() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("diff"), Spy::default());
@@ -305,6 +319,7 @@ fn ac5_a_screen_differing_from_the_stored_one_shows_old_and_new_side_by_side() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_changed_cells_are_outlined_in_both_pictures() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("outline"), Spy::default());
@@ -345,6 +360,7 @@ fn ac5_the_changed_cells_are_outlined_in_both_pictures() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_stored_screen_that_no_longer_differs_drops_the_old_picture() {
     let dir = crate::need_fonts!();
     let (folder, spy) = (Scratch::new("drop"), Spy::default());

@@ -10,6 +10,7 @@ use common::{start, start_with, status_line, topic_first_line};
 use mend_e2e::{Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s067_13_5_ssh_linux_with_auto_the_overlay_uses_the_mac_symbols() {
     let mut mend = start!(Term::ssh_linux());
     assert_eq!(
@@ -32,6 +33,7 @@ fn ac4_s067_13_5_ssh_linux_with_auto_the_overlay_uses_the_mac_symbols() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s067_13_6_ssh_linux_with_plain_the_overlay_and_hints_use_words() {
     let options = Options::new().config("key_symbols = \"plain\"\n");
     let mut mend = start_with!("modified", Term::ssh_linux(), options);

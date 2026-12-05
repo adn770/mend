@@ -7,6 +7,7 @@ use common::start;
 use mend_e2e::{Attrs, Color, Snapshot, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_wide_character_is_once_in_the_text_and_tilde_in_the_styles() {
     let screen = build::screen(4, vec![plain('x'), plain('中'), continuation(), plain('y')]);
     let styled = screen.styled();
@@ -16,6 +17,7 @@ fn ac4_a_wide_character_is_once_in_the_text_and_tilde_in_the_styles() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_continuation_has_no_letter_in_the_legend() {
     let red = Color::Indexed(1);
     let wide = painted('中', red, Color::Default, Attrs::default());
@@ -32,6 +34,7 @@ fn ac4_the_continuation_has_no_letter_in_the_legend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_real_wide_character_keeps_the_screens_columns() {
     // Row 1 of the left pane reads `1~中文文本`; the gutter takes columns 31 and 32, so the
     // first wide character is at column 33 (S071 AC8).

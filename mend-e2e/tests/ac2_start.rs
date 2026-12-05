@@ -6,6 +6,7 @@ use common::start;
 use mend_e2e::{Mend, Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_start_returns_with_the_first_screen_drawn() {
     let mend = start!(Term::iterm2());
     // No wait: the screen is already there when `start` returns.
@@ -23,12 +24,14 @@ fn ac2_start_returns_with_the_first_screen_drawn() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_default_size_is_120_by_40() {
     let mend = start!(Term::iterm2());
     assert_eq!(mend.screen().size(), (120, 40));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_test_gives_another_size() {
     let mend = start!(Term::iterm2().size(100, 30));
     let screen = mend.screen();
@@ -41,6 +44,7 @@ fn ac2_the_test_gives_another_size() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_fixture_is_made_in_a_fresh_folder_where_mend_runs() {
     let mend = start!(Term::iterm2());
     let repo = mend.repo();
@@ -50,6 +54,7 @@ fn ac2_the_fixture_is_made_in_a_fresh_folder_where_mend_runs() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_each_start_makes_its_own_folder() {
     let first = start!(Term::iterm2());
     let second = start!(Term::iterm2());
@@ -57,6 +62,7 @@ fn ac2_each_start_makes_its_own_folder() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_arguments_given_by_the_test_reach_mend() {
     let Some(mend) = Mend::start_with("modified", Term::iterm2(), Options::new().arg("notes.txt"))
     else {
@@ -68,6 +74,7 @@ fn ac2_arguments_given_by_the_test_reach_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_configuration_file_given_by_the_test_is_read() {
     let options = Options::new().config("key_symbols = \"plain\"\n");
     let Some(mend) = Mend::start_with("modified", Term::iterm2(), options) else {
@@ -82,6 +89,7 @@ fn ac2_the_configuration_file_given_by_the_test_is_read() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_without_a_configuration_file_the_default_applies() {
     let mend = start!(Term::iterm2());
     assert!(mend.screen().row_text(39).contains("⌃Q quit"));

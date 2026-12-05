@@ -49,6 +49,7 @@ fn is_rule(screen: &Screen, nav: &Navigator, row: u16) -> bool {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_rule_and_the_bold_keys_with_the_details_shown() {
     let mut mend = start_with!(
         "history",
@@ -100,6 +101,7 @@ fn ac7_the_rule_and_the_bold_keys_with_the_details_shown() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_no_rule_and_no_bold_keys_with_the_details_hidden() {
     let mut mend = start_with!(
         "history",
@@ -120,6 +122,7 @@ fn ac7_no_rule_and_no_bold_keys_with_the_details_hidden() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_with_colour_off_the_keys_are_bold_and_the_rule_is_drawn() {
     let mend = start_with!(
         "history",

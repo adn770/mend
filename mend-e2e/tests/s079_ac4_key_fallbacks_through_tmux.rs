@@ -25,6 +25,7 @@ fn mend_rows(mend: &Mend) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_11_4_ctrl_shift_l_opens_the_go_to_line_prompt() {
     let mut mend = start!(tmux_term());
     mend.press("ctrl+shift+l");
@@ -40,6 +41,7 @@ fn ac4_s061_11_4_ctrl_shift_l_opens_the_go_to_line_prompt() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_11_4_ctrl_shift_l_acts_as_ctrl_l() {
     let mut with_shift = start!(tmux_term());
     let mut without = start!(tmux_term());
@@ -51,6 +53,7 @@ fn ac4_s061_11_4_ctrl_shift_l_acts_as_ctrl_l() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_11_5_ctrl_shift_o_goes_forward_to_the_sidebar() {
     let mut mend = start!(tmux_term());
     assert!(status(&mend).contains("⌥⇧→ take"), "{}", status(&mend));
@@ -60,6 +63,7 @@ fn ac4_s061_11_5_ctrl_shift_o_goes_forward_to_the_sidebar() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_11_5_ctrl_shift_o_acts_as_ctrl_o() {
     let mut with_shift = start!(tmux_term());
     let mut without = start!(tmux_term());
@@ -71,6 +75,7 @@ fn ac4_s061_11_5_ctrl_shift_o_acts_as_ctrl_o() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_s061_11_5_a_second_ctrl_shift_o_goes_on_to_the_left_pane_not_back() {
     // Read as focus-previous after the first, the key would return to the right pane.
     let mut mend = start!(tmux_term());

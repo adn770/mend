@@ -10,6 +10,7 @@ use common::start;
 use mend_e2e::{Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s061_9_7_option_a_types_the_ring_a() {
     let mut mend = start!(Term::iterm2());
     mend.type_text("å");
@@ -24,6 +25,7 @@ fn ac2_s061_9_7_option_a_types_the_ring_a() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_s061_9_7_option_letters_type_their_characters_and_run_nothing() {
     // The characters Option gives on the letters of a US layout, among them those a command
     // could be bound to if mend read them as Alt+letter: `å` (⌥A), `∫` (⌥B), `ç` (⌥C),

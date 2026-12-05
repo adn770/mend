@@ -6,6 +6,7 @@ use common::start;
 use mend_e2e::{Signal, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_quit_gives_exit_code_zero_and_empty_standard_error() {
     let mut mend = start!(Term::iterm2());
     let exit = mend.quit();
@@ -14,6 +15,7 @@ fn ac10_quit_gives_exit_code_zero_and_empty_standard_error() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_after_quit_the_terminal_is_restored() {
     let mut mend = start!(Term::iterm2());
     assert_eq!(mend.screen().modes().kitty_flags, 1);
@@ -28,6 +30,7 @@ fn ac10_after_quit_the_terminal_is_restored() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_a_terminal_without_kitty_keys_is_restored_too() {
     let mut mend = start!(Term::apple_terminal());
     mend.quit();
@@ -37,6 +40,7 @@ fn ac10_a_terminal_without_kitty_keys_is_restored_too() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_a_signal_ends_mend_with_the_terminal_restored() {
     let mut mend = start!(Term::iterm2());
     mend.signal(Signal::Hangup);
@@ -48,6 +52,7 @@ fn ac10_a_signal_ends_mend_with_the_terminal_restored() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_interrupt_ends_mend_with_130() {
     let mut mend = start!(Term::iterm2());
     mend.signal(Signal::Interrupt);
@@ -55,6 +60,7 @@ fn ac10_interrupt_ends_mend_with_130() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_the_screen_of_the_main_screen_is_back_after_exit() {
     let mut mend = start!(Term::iterm2());
     mend.quit();
@@ -65,6 +71,7 @@ fn ac10_the_screen_of_the_main_screen_is_back_after_exit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac10_dropping_a_running_mend_waits_for_it_to_end() {
     // The end of a test is the end of mend: no process is left behind and no panic follows.
     let mend = start!(Term::iterm2());

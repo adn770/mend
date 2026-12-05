@@ -77,6 +77,7 @@ fn wait_counter(mend: &mut Mend, counter: &str) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_typing_ada_holds_the_commit_by_ada_author_and_the_hashes_with_ada() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -97,6 +98,7 @@ fn ac5_typing_ada_holds_the_commit_by_ada_author_and_the_hashes_with_ada() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_author_name_alone_finds_the_commit() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -112,6 +114,7 @@ fn ac5_the_author_name_alone_finds_the_commit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_esc_clears_the_filter_keeping_the_selected_commit() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -131,6 +134,7 @@ fn ac5_esc_clears_the_filter_keeping_the_selected_commit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_enter_keeps_the_filter_and_the_commit_keys_move_among_the_commits_shown() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -153,6 +157,7 @@ fn ac5_enter_keeps_the_filter_and_the_commit_keys_move_among_the_commits_shown()
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_match_only_past_the_first_page_is_found() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -175,6 +180,7 @@ fn ac5_a_match_only_past_the_first_page_is_found() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_counter_has_a_plus_while_more_commits_remain() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -189,6 +195,7 @@ fn ac5_the_counter_has_a_plus_while_more_commits_remain() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_no_match_shows_no_matching_commits_and_the_panes_keep_the_commit() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");

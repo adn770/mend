@@ -34,6 +34,7 @@ fn start_unanswered(colorfgbg: Option<&str>, config: &str) -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_11_6_theme_decides_first() {
     // A light theme beats a dark `COLORFGBG` ...
     let Some(mend) = start_unanswered(Some("15;0"), "theme = \"Monokai Extended Light\"\n") else {
@@ -50,6 +51,7 @@ fn ac5_s061_11_6_theme_decides_first() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_11_6_without_theme_colorfgbg_decides() {
     // `COLORFGBG` is foreground;background: the last field names the background.
     let Some(mend) = start_unanswered(Some("0;15"), "") else {
@@ -69,6 +71,7 @@ fn ac5_s061_11_6_without_theme_colorfgbg_decides() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_11_6_without_either_the_background_is_dark() {
     let Some(mend) = start_unanswered(None, "") else {
         return;
@@ -78,6 +81,7 @@ fn ac5_s061_11_6_without_either_the_background_is_dark() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_11_6_mend_is_usable_throughout() {
     let Some(mut mend) = start_unanswered(Some("0;15"), "") else {
         return;

@@ -41,6 +41,7 @@ fn commit_with_controls(repo: &std::path::Path) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac9_control_characters_of_commit_text_are_shown_in_caret_notation() {
     // 43 rows, not 40: the rule of S098 takes a message row, and the bell line must still fit.
     let term = Term::iterm2().size(120, 43);

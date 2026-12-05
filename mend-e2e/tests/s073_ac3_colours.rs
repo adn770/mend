@@ -46,6 +46,7 @@ const DARK: &[&str] = &[
 ];
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_default_background_is_1e1e1e_for_dark_and_non_answering_profiles() {
     crate::need_fonts!();
     for profile in DARK {
@@ -60,6 +61,7 @@ fn ac3_default_background_is_1e1e1e_for_dark_and_non_answering_profiles() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_default_background_is_white_for_iterm2_light() {
     crate::need_fonts!();
     let picture = picture(default_cell(' '), "iterm2_light");
@@ -71,6 +73,7 @@ fn ac3_default_background_is_white_for_iterm2_light() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_default_foreground_is_dcdcdc_for_dark_and_non_answering_profiles() {
     crate::need_fonts!();
     for profile in DARK {
@@ -83,6 +86,7 @@ fn ac3_default_foreground_is_dcdcdc_for_dark_and_non_answering_profiles() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_default_foreground_is_101010_for_iterm2_light() {
     crate::need_fonts!();
     let picture = picture(default_cell('█'), "iterm2_light");
@@ -90,6 +94,7 @@ fn ac3_default_foreground_is_101010_for_iterm2_light() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_indexed_0_to_15_are_the_owners_iterm2_colours() {
     crate::need_fonts!();
     let owner = [
@@ -113,6 +118,7 @@ fn ac3_indexed_0_to_15_are_the_owners_iterm2_colours() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_indexed_16_231_255_follow_the_standard_xterm_palette() {
     crate::need_fonts!();
     for (n, hex) in [(16u8, 0x000000), (231, 0xffffff), (255, 0xeeeeee)] {

@@ -45,16 +45,19 @@ fn focus_out_does_not_refresh(mut mend: Mend) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_plain_focus_in_makes_mend_refresh() {
     focus_in_refreshes(start!(Term::iterm2()));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_plain_focus_out_does_not() {
     focus_out_does_not_refresh(start!(Term::iterm2()));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_plain_focus_sends_the_reports_of_the_outer_terminal() {
     let mut mend = start!(Term::iterm2());
     assert_eq!(bytes_of(&mut mend, |m| m.focus(false)), b"\x1b[O");
@@ -62,11 +65,13 @@ fn ac4_plain_focus_sends_the_reports_of_the_outer_terminal() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_tmux_focus_in_makes_mend_refresh() {
     focus_in_refreshes(start!(tmux_term()));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_tmux_focus_out_does_not() {
     let mut mend = start!(tmux_term());
     mend.focus(true);
@@ -81,6 +86,7 @@ fn ac4_tmux_focus_out_does_not() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_tmux_takes_the_focus_reports_of_the_outer_terminal() {
     let mut mend = start!(tmux_term());
     mend.focus(false);

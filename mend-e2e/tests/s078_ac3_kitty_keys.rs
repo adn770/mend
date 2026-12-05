@@ -23,6 +23,7 @@ fn mend_with_an_x() -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s061_9_8_ctrl_shift_z_redoes_what_ctrl_z_undid() {
     let Some(mut mend) = mend_with_an_x() else {
         return;
@@ -36,6 +37,7 @@ fn ac3_s061_9_8_ctrl_shift_z_redoes_what_ctrl_z_undid() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s061_9_8_ctrl_shift_z_is_not_undo() {
     let Some(mut mend) = mend_with_an_x() else {
         return;
@@ -53,6 +55,7 @@ fn ac3_s061_9_8_ctrl_shift_z_is_not_undo() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s061_9_9_ctrl_i_opens_the_go_to_line_prompt() {
     let mut mend = start!(Term::iterm2());
     assert_ne!(

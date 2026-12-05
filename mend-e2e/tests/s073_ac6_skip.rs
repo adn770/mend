@@ -34,6 +34,7 @@ fn is_empty(folder: &std::path::Path) -> bool {
 // ---- finding the fonts --------------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_fonts_folder_named_by_the_variable_is_used_without_running_ensure() {
     let named = folder_with(&[REGULAR, BOLD]);
     let spy = Spy::default();
@@ -43,6 +44,7 @@ fn ac6_a_fonts_folder_named_by_the_variable_is_used_without_running_ensure() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_named_folder_lacking_a_font_falls_back_to_ensure() {
     let named = folder_with(&[REGULAR]);
     let spy = Spy::default();
@@ -53,6 +55,7 @@ fn ac6_a_named_folder_lacking_a_font_falls_back_to_ensure() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_without_the_variable_ensure_gives_the_folder() {
     let spy = Spy::default();
     let cache = PathBuf::from("/cache/mend-e2e/fonts");
@@ -62,6 +65,7 @@ fn ac6_without_the_variable_ensure_gives_the_folder() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_failing_ensure_is_an_error_naming_why() {
     let spy = Spy::default();
     let host = host(&spy, true, None, Err("no network".to_string()));
@@ -72,6 +76,7 @@ fn ac6_a_failing_ensure_is_an_error_naming_why() {
 // ---- without the gallery ------------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_without_the_variable_no_picture_is_drawn_and_no_font_is_needed() {
     let folder = Scratch::new("off");
     let target = folder.0.join("e2e-gallery");
@@ -94,6 +99,7 @@ fn ac6_without_the_variable_no_picture_is_drawn_and_no_font_is_needed() {
 // ---- with the gallery, without fonts ----------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_unavailable_fonts_skip_the_gallery_with_one_line() {
     let folder = Scratch::new("skip");
     let target = folder.0.join("e2e-gallery");
@@ -117,6 +123,7 @@ fn ac6_unavailable_fonts_skip_the_gallery_with_one_line() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_ensure_is_run_once_however_many_snapshots_follow() {
     let spy = Spy::default();
     let folder = Scratch::new("once");
@@ -131,6 +138,7 @@ fn ac6_ensure_is_run_once_however_many_snapshots_follow() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_files_that_are_not_fonts_also_skip_the_gallery_with_one_line() {
     let named = folder_with(&[REGULAR, BOLD]);
     let folder = Scratch::new("broken");
@@ -149,6 +157,7 @@ fn ac6_files_that_are_not_fonts_also_skip_the_gallery_with_one_line() {
 // ---- with the fonts ---------------------------------------------------------------------------------
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_ensure_is_run_once_per_process_when_it_finds_the_fonts() {
     let dir = crate::need_fonts!();
     let spy = Spy::default();
@@ -161,6 +170,7 @@ fn ac6_ensure_is_run_once_per_process_when_it_finds_the_fonts() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_the_fonts_variable_makes_ensure_unnecessary() {
     let dir = crate::need_fonts!();
     let spy = Spy::default();

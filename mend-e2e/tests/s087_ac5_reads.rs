@@ -40,6 +40,7 @@ fn commit_elsewhere(mend: &Mend, subject: &str) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_history_reads_the_walk_when_first_opened_not_at_start() {
     let mut mend = start_with!("modified", Term::iterm2().size(120, 40), Options::new());
     commit_elsewhere(&mend, "made after the start");
@@ -48,6 +49,7 @@ fn ac5_the_history_reads_the_walk_when_first_opened_not_at_start() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_second_switch_to_the_history_reads_nothing_until_refresh() {
     let mut mend = start_with!("modified", Term::iterm2().size(120, 40), Options::new());
     commit_elsewhere(&mend, "made before the first switch");
@@ -64,6 +66,7 @@ fn ac5_a_second_switch_to_the_history_reads_nothing_until_refresh() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_the_review_of_a_log_session_reads_the_tree_when_first_opened() {
     let mut mend = start_with!(
         "history",
@@ -77,6 +80,7 @@ fn ac5_the_review_of_a_log_session_reads_the_tree_when_first_opened() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_a_second_switch_to_the_review_reads_nothing_until_refresh() {
     let mut mend = start_with!(
         "history",

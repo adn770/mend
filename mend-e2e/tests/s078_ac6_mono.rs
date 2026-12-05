@@ -11,6 +11,7 @@ use common::start;
 use mend_e2e::{Color, Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_10_4_changed_lines_are_bold() {
     let mend = start!(Term::mono());
     let screen = mend.screen();
@@ -40,6 +41,7 @@ fn ac6_s061_10_4_changed_lines_are_bold() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_10_4_changed_words_are_in_reverse_video() {
     let mend = start!(Term::mono());
     let screen = mend.screen();
@@ -67,6 +69,7 @@ fn ac6_s061_10_4_changed_words_are_in_reverse_video() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_s061_10_4_no_colour_is_drawn() {
     let mend = start!(Term::mono());
     let screen = mend.screen();

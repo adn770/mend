@@ -28,6 +28,7 @@ fn styles_row(styled: &str, text_rows: usize) -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_letters_follow_the_first_appearance_reading_rows_then_cells() {
     // Row 0 shows styles X Y X; row 1 shows Z Y X: first appearances are X, Y, Z.
     let x = Color::Indexed(1);
@@ -50,6 +51,7 @@ fn ac2_letters_follow_the_first_appearance_reading_rows_then_cells() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_letters_run_from_a_to_z_then_capitals_then_digits() {
     let screen = distinct_styles(62);
     let styled = screen.styled();
@@ -66,6 +68,7 @@ const TOO_MANY: &str =
     "cannot take the snapshot: the cells need more than the 62 style letters a snapshot has";
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_screen_needing_more_than_62_letters_fails_with_a_message() {
     let screen = distinct_styles(63);
     let message = panic_message(|| {
@@ -75,6 +78,7 @@ fn ac2_a_screen_needing_more_than_62_letters_fails_with_a_message() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_region_needing_more_than_62_letters_fails_with_the_same_message() {
     let screen = distinct_styles(64);
     let message = panic_message(|| {
@@ -87,6 +91,7 @@ fn ac2_a_region_needing_more_than_62_letters_fails_with_the_same_message() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_region_gets_its_own_letters_from_a() {
     // Row 0 uses a, b; the region on row 1 only shows the style that is `b` on the screen.
     let other = painted('.', Color::Indexed(4), Color::Default, Attrs::default());

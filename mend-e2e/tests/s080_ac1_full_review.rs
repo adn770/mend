@@ -412,16 +412,19 @@ fn review(term: Term, setup: &str) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_ac2_ac3_ac4_s061_13_a_full_review_in_iterm2() {
     review(Term::iterm2(), "iterm2");
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_ac2_ac3_ac4_s061_13_a_full_review_through_tmux() {
     review(tmux_term(), "tmux");
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_ac2_ac3_ac4_s061_13_a_full_review_over_ssh() {
     review(Term::ssh_linux(), "ssh_linux");
 }

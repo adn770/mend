@@ -10,6 +10,7 @@ use common::start;
 use mend_e2e::{Term, snapshot};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_modified_fixture_in_iterm2() {
     let mut mend = start!("modified", Term::iterm2());
     snapshot!(mend, "opened");
@@ -20,6 +21,7 @@ fn ac7_the_modified_fixture_in_iterm2() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_the_wide_chars_fixture_in_iterm2() {
     let mend = start!("wide-chars", Term::iterm2());
     snapshot!(mend, "opened");

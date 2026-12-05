@@ -25,6 +25,7 @@ impl Stand {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_macro_asserts_each_step_under_the_test_and_step_name() {
     let first = Stand { screen: row("one") };
     snapshot!(first, "first");

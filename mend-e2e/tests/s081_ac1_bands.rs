@@ -103,31 +103,37 @@ fn check(term: Term, blocks: bool) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_1_iterm2_smooth_bands_draw_the_smooth_set() {
     check(Term::iterm2(), false);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_1_iterm2_blocks_bands_draw_the_blocks_set() {
     check(Term::iterm2(), true);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_2_tmux_smooth_bands_draw_the_smooth_set() {
     check(tmux_term(), false);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_2_tmux_blocks_bands_draw_the_blocks_set() {
     check(tmux_term(), true);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_3_ssh_linux_smooth_bands_draw_the_smooth_set() {
     check(Term::ssh_linux(), false);
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_s066_12_3_ssh_linux_blocks_bands_draw_the_blocks_set() {
     check(Term::ssh_linux(), true);
 }

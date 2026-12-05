@@ -52,6 +52,7 @@ fn strip_cells(lines: [&str; 2], columns: usize) -> Vec<Cell> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_frame_is_two_cell_rows_taller_than_the_terminal() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -61,6 +62,7 @@ fn ac3_the_frame_is_two_cell_rows_taller_than_the_terminal() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_terminal_part_is_pixel_for_pixel_the_galleries_picture() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -72,6 +74,7 @@ fn ac3_the_terminal_part_is_pixel_for_pixel_the_galleries_picture() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_terminal_part_does_not_depend_on_the_caption() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -82,6 +85,7 @@ fn ac3_the_terminal_part_does_not_depend_on_the_caption() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_strip_stands_on_the_profiles_dark_background() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -94,6 +98,7 @@ fn ac3_the_strip_stands_on_the_profiles_dark_background() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_strip_stands_on_the_profiles_light_background() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -104,6 +109,7 @@ fn ac3_the_strip_stands_on_the_profiles_light_background() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_scene_line_is_on_the_first_row_of_the_strip() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -119,6 +125,7 @@ fn ac3_the_scene_line_is_on_the_first_row_of_the_strip() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_key_caption_is_on_the_second_row_of_the_strip() {
     let dir = film_fonts!();
     let fonts = load(&dir);
@@ -134,6 +141,7 @@ fn ac3_the_key_caption_is_on_the_second_row_of_the_strip() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_strip_text_is_drawn_in_the_galleries_font_and_cell_grid() {
     let dir = film_fonts!();
     let fonts = load(&dir);

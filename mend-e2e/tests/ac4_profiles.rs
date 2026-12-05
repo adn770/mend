@@ -122,6 +122,7 @@ fn table() -> Vec<(Row, Term)> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_there_are_eight_profiles_in_the_order_of_the_table() {
     let names: Vec<String> = Term::all().iter().map(|t| t.name().to_string()).collect();
     assert_eq!(
@@ -140,6 +141,7 @@ fn ac4_there_are_eight_profiles_in_the_order_of_the_table() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_each_profile_has_the_environment_of_the_table() {
     for ((name, term_var, colorterm, program, lc, no_color, _, _), term) in table() {
         assert_eq!(term.name(), name);
@@ -160,6 +162,7 @@ fn ac4_each_profile_has_the_environment_of_the_table() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_each_profile_has_the_background_answer_of_the_table() {
     for ((name, _, _, _, _, _, background, _), term) in table() {
         assert_eq!(term.background_answer(), background, "{name}");
@@ -167,6 +170,7 @@ fn ac4_each_profile_has_the_background_answer_of_the_table() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_dark_profiles_answer_1e1e1e() {
     for term in [
         Term::iterm2(),
@@ -184,6 +188,7 @@ fn ac4_the_dark_profiles_answer_1e1e1e() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_each_profile_has_the_kitty_support_of_the_table() {
     for ((name, _, _, _, _, _, _, kitty), term) in table() {
         assert_eq!(term.kitty_keys(), kitty, "{name}");
@@ -191,6 +196,7 @@ fn ac4_each_profile_has_the_kitty_support_of_the_table() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_every_profile_starts_at_120_by_40() {
     for term in Term::all() {
         assert_eq!(term.dimensions(), (120, 40), "{}", term.name());
@@ -198,6 +204,7 @@ fn ac4_every_profile_starts_at_120_by_40() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_terminfo_entry_is_the_one_the_term_variable_names() {
     for term in Term::all() {
         assert_eq!(
@@ -210,6 +217,7 @@ fn ac4_the_terminfo_entry_is_the_one_the_term_variable_names() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_missing_terminfo_entry_skips_with_a_message_naming_profile_and_entry() {
     let term = Term::iterm2().with_terminfo_entry("mend-e2e-no-such-entry");
     let reason = term
@@ -221,6 +229,7 @@ fn ac4_a_missing_terminfo_entry_skips_with_a_message_naming_profile_and_entry() 
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_an_entry_the_machine_has_does_not_skip() {
     // `xterm` ships with every terminfo database mend can run on.
     let term = Term::basic16();
@@ -229,6 +238,7 @@ fn ac4_an_entry_the_machine_has_does_not_skip() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_profile_starts_exactly_when_it_is_not_skipped() {
     for term in Term::all() {
         let skipped = term.skip_reason().is_some();
@@ -243,6 +253,7 @@ fn start_opt(term: Term) -> bool {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_started_profile_gives_mend_its_variables() {
     let mend = start!(Term::basic16());
     assert_eq!(mend.env()["TERM"], "xterm");
@@ -250,12 +261,14 @@ fn ac4_the_started_profile_gives_mend_its_variables() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_the_skip_message_shows_even_when_the_test_output_is_captured() {
     // Runs the skipping test above alone, in a process of its own, with libtest's capture on.
     let exe = std::env::current_exe().unwrap();
     let output = std::process::Command::new(exe)
         .args([
             "--exact",
+            "--include-ignored",
             "ac4_a_missing_terminfo_entry_skips_with_a_message_naming_profile_and_entry",
             "--test-threads=1",
         ])

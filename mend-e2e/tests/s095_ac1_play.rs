@@ -12,6 +12,7 @@ use mend_e2e::Term;
 use mend_e2e::film::{Action, Step, play};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_step_holds_its_action_scene_line_caption_and_duration() {
     let step = Step::press("alt+down", "next change", "review the changes", 1500);
     assert_eq!(step.action, Action::Press("alt+down".to_string()));
@@ -21,6 +22,7 @@ fn ac1_a_step_holds_its_action_scene_line_caption_and_duration() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_typing_step_holds_the_text_to_type() {
     let step = Step::type_text("reworded comment", "edit in place", 900);
     assert_eq!(step.action, Action::Type("reworded comment".to_string()));
@@ -29,6 +31,7 @@ fn ac1_a_typing_step_holds_the_text_to_type() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_waiting_step_holds_the_text_to_wait_for_and_its_own_caption() {
     let step = Step::wait_for("file 2/2", "walk the files", "(next file)", 400);
     assert_eq!(step.action, Action::WaitFor("file 2/2".to_string()));
@@ -38,6 +41,7 @@ fn ac1_a_waiting_step_holds_the_text_to_wait_for_and_its_own_caption() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_playing_a_scene_runs_its_key_actions_in_order() {
     let mut mend = start!(Term::iterm2());
     let steps = [
@@ -49,6 +53,7 @@ fn ac1_playing_a_scene_runs_its_key_actions_in_order() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_screen_has_settled_when_a_step_ends() {
     let mut mend = start!(Term::iterm2());
     play(
@@ -63,6 +68,7 @@ fn ac1_the_screen_has_settled_when_a_step_ends() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_typing_step_types_its_text_and_waits_for_it_to_settle() {
     let mut mend = start!(Term::iterm2());
     play(
@@ -75,6 +81,7 @@ fn ac1_a_typing_step_types_its_text_and_waits_for_it_to_settle() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_waiting_step_waits_for_the_text_on_screen() {
     let mut mend = start!(Term::iterm2());
     mend.press("alt+shift+down");
@@ -87,6 +94,7 @@ fn ac1_a_waiting_step_waits_for_the_text_on_screen() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_waiting_step_whose_text_never_comes_fails_as_a_wait_does() {
     let mut mend = start!(Term::iterm2());
     mend.set_timeout(std::time::Duration::from_millis(300));
@@ -98,6 +106,7 @@ fn ac1_a_waiting_step_whose_text_never_comes_fails_as_a_wait_does() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_steps_of_different_kinds_play_in_one_scene() {
     let mut mend = start!(Term::iterm2());
     let steps = [

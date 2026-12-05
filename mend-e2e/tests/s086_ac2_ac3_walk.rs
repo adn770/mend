@@ -31,6 +31,7 @@ fn to_the_list(mend: &mut Mend) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_ac3_three_quick_downs_show_the_fourth_message_at_once_and_its_panes_later() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -67,6 +68,7 @@ fn ac2_ac3_three_quick_downs_show_the_fourth_message_at_once_and_its_panes_later
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_selected_row_is_marked_and_follows_the_keys() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -88,6 +90,7 @@ fn ac2_the_selected_row_is_marked_and_follows_the_keys() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_selection_stays_in_view_as_it_moves_down_the_list() {
     let Some(mut mend) = start(&[]) else {
         return;
@@ -118,6 +121,7 @@ fn ac2_the_selection_stays_in_view_as_it_moves_down_the_list() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_in_the_message_panel_the_same_keys_scroll_the_message() {
     let id = id_of(
         log_support::history_repo(),

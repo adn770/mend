@@ -7,6 +7,7 @@ use common::{rgb_backgrounds, start};
 use mend_e2e::{Attrs, Color, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_cell_gives_its_character_colours_and_attributes() {
     let attrs = Attrs {
         bold: true,
@@ -24,6 +25,7 @@ fn ac6_a_cell_gives_its_character_colours_and_attributes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_cell_outside_the_screen_is_none_and_a_continuation_is_marked() {
     let screen = build::screen(2, vec![plain('中'), continuation()]);
     assert!(screen.cell(1, 0).unwrap().wide_continuation);
@@ -32,6 +34,7 @@ fn ac6_a_cell_outside_the_screen_is_none_and_a_continuation_is_marked() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac6_a_real_cell_with_a_truecolor_background_can_be_checked_without_a_snapshot() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();

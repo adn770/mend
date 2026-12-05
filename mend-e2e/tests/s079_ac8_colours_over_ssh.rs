@@ -18,6 +18,7 @@ fn bg(mend: &Mend, col: u16, row: u16) -> Color {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_s061_12_5_the_profile_as_it_is_draws_24_bit_colours() {
     let mend = start!(Term::ssh_linux());
     assert_eq!(
@@ -32,6 +33,7 @@ fn ac8_s061_12_5_the_profile_as_it_is_draws_24_bit_colours() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_s061_12_5_without_colorterm_the_256_colour_entries_are_drawn() {
     let term = Term::ssh_linux().without_var("COLORTERM");
     assert_eq!(term.var("COLORTERM"), None);
@@ -47,6 +49,7 @@ fn ac8_s061_12_5_without_colorterm_the_256_colour_entries_are_drawn() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_s061_12_5_with_a_plain_xterm_the_16_colours_are_drawn() {
     let term = Term::ssh_linux()
         .without_var("COLORTERM")

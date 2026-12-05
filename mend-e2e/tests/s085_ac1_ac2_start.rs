@@ -21,6 +21,7 @@ fn assert_start_error(args: &[&str], code: i32, words: &[&str]) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_log_with_each_review_option_is_a_usage_error_naming_both() {
     for (other, names) in [
         (vec!["--staged"], vec!["--staged"]),
@@ -48,6 +49,7 @@ fn ac1_log_with_each_review_option_is_a_usage_error_naming_both() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_help_lists_log() {
     let run = run_mend(history_repo(), &["--help"]);
     assert_eq!(run.code, 0);
@@ -59,6 +61,7 @@ fn ac1_help_lists_log() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_range_git_rejects_ends_mend_with_gits_message() {
     // git's own words, as the same walk gives them.
     let said = {
@@ -76,6 +79,7 @@ fn ac2_a_range_git_rejects_ends_mend_with_gits_message() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_walk_with_no_commit_prints_no_commits_and_exits_0() {
     for args in [
         vec!["--log", "HEAD..HEAD"],
@@ -92,6 +96,7 @@ fn ac2_a_walk_with_no_commit_prints_no_commits_and_exits_0() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_navigator_height_outside_20_to_80_is_a_configuration_error_naming_the_line() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("s085-config");
     std::fs::create_dir_all(&dir).expect("a folder");

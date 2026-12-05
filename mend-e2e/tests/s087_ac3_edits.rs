@@ -24,6 +24,7 @@ fn switch(mend: &mut Mend, to_history: bool) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_an_edit_survives_two_switches_unsaved() {
     let mut mend = start_with!("modified", term(), Options::new());
     let on_disk = std::fs::read(mend.repo().join("notes.txt")).expect("notes.txt");
@@ -43,6 +44,7 @@ fn ac3_an_edit_survives_two_switches_unsaved() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_quitting_from_the_history_asks_about_the_edit() {
     let mut mend = start_with!("modified", term(), Options::new());
     mend.type_text("X");
@@ -59,6 +61,7 @@ fn ac3_quitting_from_the_history_asks_about_the_edit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_discarding_at_the_prompt_from_the_history_ends_mend_writing_nothing() {
     let mut mend = start_with!("modified", term(), Options::new());
     let on_disk = std::fs::read(mend.repo().join("notes.txt")).expect("notes.txt");
@@ -75,6 +78,7 @@ fn ac3_discarding_at_the_prompt_from_the_history_ends_mend_writing_nothing() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_saving_all_at_the_prompt_from_the_history_writes_the_edit() {
     let mut mend = start_with!("modified", term(), Options::new());
     mend.type_text("X");
@@ -90,6 +94,7 @@ fn ac3_saving_all_at_the_prompt_from_the_history_writes_the_edit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_quitting_from_the_history_without_edits_asks_nothing() {
     let mut mend = start_with!("modified", term(), Options::new());
     switch(&mut mend, true);
@@ -98,6 +103,7 @@ fn ac3_quitting_from_the_history_without_edits_asks_nothing() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_the_reviews_recovery_copy_stays_published_while_the_history_is_shown() {
     let mut mend = start_with!("modified", term(), Options::new());
     mend.type_text("X");
@@ -118,6 +124,7 @@ fn ac3_the_reviews_recovery_copy_stays_published_while_the_history_is_shown() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_save_all_from_the_history_switches_to_the_review_and_asks_there() {
     let mut mend = start_with!("modified", term(), Options::new());
     mend.type_text("X");

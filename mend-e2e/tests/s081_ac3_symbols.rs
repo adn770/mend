@@ -15,6 +15,7 @@ use mend_e2e::Term;
 const SYMBOLS: [char; 11] = ['⌃', '⌥', '⇧', '↑', '↓', '←', '→', '⎋', '↩', '⌫', '⇥'];
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s067_13_3_every_mac_symbol_takes_one_cell() {
     let mut mend = start!(Term::iterm2().size(200, 40));
     open_overlay(&mut mend);
@@ -52,6 +53,7 @@ fn ac3_s067_13_3_every_mac_symbol_takes_one_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s067_13_3_the_footer_reads_close_with_esc_or_ctrl_p() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+p");
@@ -67,6 +69,7 @@ fn ac3_s067_13_3_the_footer_reads_close_with_esc_or_ctrl_p() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_s067_13_4_the_status_line_ends_quit_and_keys_after_the_right_panes_hints() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();

@@ -8,6 +8,7 @@ use common::{start, status_line};
 use mend_e2e::Term;
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_iterm2_through_tmux_the_status_line_reads_mac_symbols() {
     let mend = start!(Term::iterm2().through_tmux());
     assert_eq!(
@@ -21,6 +22,7 @@ fn ac2_iterm2_through_tmux_the_status_line_reads_mac_symbols() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_iterm2_light_the_status_line_reads_mac_symbols() {
     let mend = start!(Term::iterm2_light());
     let status = status_line(&mend.screen());
@@ -28,6 +30,7 @@ fn ac2_iterm2_light_the_status_line_reads_mac_symbols() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_mono_the_status_line_reads_plain_names() {
     let mend = start!(Term::mono());
     let status = status_line(&mend.screen());
@@ -35,6 +38,7 @@ fn ac3_mono_the_status_line_reads_plain_names() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_tmux_and_kitty_and_basic16_the_status_line_reads_plain_names() {
     for term in [Term::tmux(), Term::kitty(), Term::basic16()] {
         let name = term.name().to_string();
@@ -45,6 +49,7 @@ fn ac3_tmux_and_kitty_and_basic16_the_status_line_reads_plain_names() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac3_a_key_symbols_of_the_test_wins_over_the_profile() {
     let options = mend_e2e::Options::new().config("key_symbols = \"mac\"\n");
     let mend = common::start_with!("modified", Term::mono(), options);

@@ -78,6 +78,7 @@ fn assert_colours_of(mend: &Mend, set: &Set) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_1_a_dark_background_gives_the_dark_theme() {
     let mend = start!(Term::iterm2());
     assert_colours_of(&mend, &DARK);
@@ -85,6 +86,7 @@ fn ac5_s061_10_1_a_dark_background_gives_the_dark_theme() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_1_a_light_background_gives_the_light_theme() {
     let mend = start!(Term::iterm2_light());
     assert_colours_of(&mend, &LIGHT);
@@ -92,6 +94,7 @@ fn ac5_s061_10_1_a_light_background_gives_the_light_theme() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_2_the_colours_are_24_bit() {
     let mend = start!(Term::iterm2());
     assert_eq!(
@@ -146,6 +149,7 @@ fn assert_underlined(mend: &Mend, row: u16, from: u16, to: u16, colour: u32, nei
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_3_the_empty_side_of_a_removal_has_a_coloured_underline() {
     // Change 2 removes left line 11: the right pane has no line there, so its row 10, the row
     // above the gap, is underlined across the pane (D013), in the removed words' colour.
@@ -155,6 +159,7 @@ fn ac5_s061_10_3_the_empty_side_of_a_removal_has_a_coloured_underline() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_3_the_empty_side_of_an_insertion_has_a_coloured_underline() {
     // Change 3 adds right line 16: the left pane has no line there, so its row 16 is underlined.
     let mend = start!(Term::iterm2());
@@ -163,6 +168,7 @@ fn ac5_s061_10_3_the_empty_side_of_an_insertion_has_a_coloured_underline() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_3_the_underline_follows_the_light_theme() {
     let mend = start!(Term::iterm2_light());
     snapshot!(mend, "underlines");
@@ -178,6 +184,7 @@ fn separators(mend: &Mend, row: u16) -> (char, char) {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s061_10_5_separators_mark_changed_lines() {
     let mend = start!(Term::iterm2());
     // A changed line has `~` on both sides, a removed line `-` on the left, an added line `+`

@@ -13,6 +13,7 @@ use mend_e2e::Term;
 use mend_e2e::film::{Film, Step, play};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_filming_without_the_fonts_fails_naming_why_and_the_font_script() {
     let spy = Spy::default();
     let missing = host(&spy, false, None, Err("no network".to_string()));
@@ -28,6 +29,7 @@ fn ac7_filming_without_the_fonts_fails_naming_why_and_the_font_script() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_filming_does_not_need_the_gallery_switched_on() {
     // The variable that switches the gallery on says nothing about films: with fonts found, a
     // film opens whether it is set or not.
@@ -39,6 +41,7 @@ fn ac7_filming_does_not_need_the_gallery_switched_on() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_playing_without_filming_needs_no_fonts() {
     let spy = Spy::default();
     // A host with no fonts anywhere: nothing of it may be asked while only playing.

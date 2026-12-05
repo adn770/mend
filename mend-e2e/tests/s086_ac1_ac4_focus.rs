@@ -32,6 +32,7 @@ fn corners(screen: &Screen) -> Option<usize> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_focus_goes_sidebar_commit_list_message_panel_left_pane_right_pane_and_wraps() {
     let Some(mut mend) = start() else {
         return;
@@ -50,6 +51,7 @@ fn ac1_focus_goes_sidebar_commit_list_message_panel_left_pane_right_pane_and_wra
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_a_hidden_sidebar_and_a_hidden_navigator_are_skipped() {
     let Some(mut mend) = start() else {
         return;
@@ -83,6 +85,7 @@ fn ac1_a_hidden_sidebar_and_a_hidden_navigator_are_skipped() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_enter_in_the_commit_list_moves_focus_to_the_right_pane() {
     let mut mend = start_with!(
         "history",

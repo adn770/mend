@@ -30,6 +30,7 @@ fn scrolled_down(before: &[String], after: &[String], lines: usize) -> bool {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s067_13_7_at_60_by_20_the_overlay_shows_one_column() {
     let Some(mut mend) = overlay() else {
         return;
@@ -59,6 +60,7 @@ fn ac5_s067_13_7_at_60_by_20_the_overlay_shows_one_column() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s067_13_7_the_arrows_scroll_a_line() {
     let Some(mut mend) = overlay() else {
         return;
@@ -75,6 +77,7 @@ fn ac5_s067_13_7_the_arrows_scroll_a_line() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s067_13_7_j_and_k_scroll_a_line() {
     let Some(mut mend) = overlay() else {
         return;
@@ -91,6 +94,7 @@ fn ac5_s067_13_7_j_and_k_scroll_a_line() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s067_13_7_the_page_keys_scroll_by_more_than_a_line() {
     let Some(mut mend) = overlay() else {
         return;
@@ -109,6 +113,7 @@ fn ac5_s067_13_7_the_page_keys_scroll_by_more_than_a_line() {
 
 /// On `large-file`, whose panes have far more lines than the screen.
 #[test]
+#[ignore = "full e2e suite"]
 fn ac5_s067_13_7_the_wheel_scrolls_the_overlay_and_nothing_behind_it() {
     let Some(mut mend) = Mend::start("large-file", Term::iterm2().size(60, 20)) else {
         return;

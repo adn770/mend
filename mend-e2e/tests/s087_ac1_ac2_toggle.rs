@@ -21,6 +21,7 @@ fn term() -> Term {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_toggle_history_opens_the_history_from_head_on_its_first_commit() {
     let mut mend = start_with!("modified", term(), Options::new());
     mend.press("ctrl+n");
@@ -46,6 +47,7 @@ fn ac1_toggle_history_opens_the_history_from_head_on_its_first_commit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_toggle_history_again_returns_to_the_review_as_it_was() {
     let mut mend = start_with!("modified", term(), Options::new());
     // A place to keep: the second file, the cursor moved, the focus on the left pane.
@@ -71,6 +73,7 @@ fn ac1_toggle_history_again_returns_to_the_review_as_it_was() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_reviews_scroll_and_a_hidden_sidebar_come_back() {
     let mut mend = start_with!("large-file", term(), Options::new());
     mend.press("ctrl+b");
@@ -91,6 +94,7 @@ fn ac1_the_reviews_scroll_and_a_hidden_sidebar_come_back() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_history_walks_with_the_reviews_paths() {
     let options = Options::new().arg("--").arg("notes.txt");
     let mut mend = start_with!("modified", term(), options);
@@ -108,6 +112,7 @@ fn ac1_the_history_walks_with_the_reviews_paths() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_the_vim_keymap_toggles_with_g_l() {
     let options = Options::new().arg("--keymap").arg("vim");
     let mut mend = start_with!("modified", term(), options);
@@ -119,6 +124,7 @@ fn ac1_the_vim_keymap_toggles_with_g_l() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_toggle_history_in_a_log_session_opens_the_default_review() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     // The review is `HEAD` against the working tree: change a file after the start.
@@ -134,6 +140,7 @@ fn ac2_toggle_history_in_a_log_session_opens_the_default_review() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_review_has_the_sessions_paths() {
     let options = Options::new().arg("--log").arg("--").arg("README.md");
     let mut mend = start_with!("history", term(), options);
@@ -149,6 +156,7 @@ fn ac2_the_review_has_the_sessions_paths() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_toggle_history_again_returns_to_the_history_as_it_was() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");
@@ -183,6 +191,7 @@ fn ac2_toggle_history_again_returns_to_the_history_as_it_was() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_a_review_with_no_changes_shows_its_empty_state_and_mend_goes_on() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     // The working tree of the fixture is clean.
@@ -201,6 +210,7 @@ fn ac2_a_review_with_no_changes_shows_its_empty_state_and_mend_goes_on() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac2_the_cursor_in_the_historys_pane_comes_back() {
     let mut mend = start_with!("history", term(), Options::new().arg("--log"));
     mend.press("ctrl+o ctrl+o");

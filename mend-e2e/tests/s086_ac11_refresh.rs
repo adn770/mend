@@ -14,6 +14,7 @@ use log_support::{
 use mend_e2e::{Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac11_refresh_keeps_the_selected_commit_when_it_is_still_in_the_walk() {
     let mut mend = start_with!(
         "history",
@@ -37,6 +38,7 @@ fn ac11_refresh_keeps_the_selected_commit_when_it_is_still_in_the_walk() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac11_refresh_selects_the_first_commit_when_the_selected_one_is_gone() {
     let mut mend = start_with!(
         "history",
@@ -60,6 +62,7 @@ fn ac11_refresh_selects_the_first_commit_when_the_selected_one_is_gone() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac11_refresh_with_nothing_new_keeps_the_selection() {
     let mut mend = start_with!(
         "history",

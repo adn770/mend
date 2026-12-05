@@ -24,6 +24,7 @@ fn start() -> Option<Mend> {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_next_file_and_previous_file_move_through_the_files_of_the_commit() {
     let Some(mut mend) = start() else {
         return;
@@ -42,6 +43,7 @@ fn ac8_next_file_and_previous_file_move_through_the_files_of_the_commit() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_next_change_and_previous_change_move_between_the_changes_of_a_file() {
     let Some(mut mend) = start() else {
         return;
@@ -54,6 +56,7 @@ fn ac8_next_change_and_previous_change_move_between_the_changes_of_a_file() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_find_moves_the_cursor_to_a_match() {
     let Some(mut mend) = start() else {
         return;
@@ -69,6 +72,7 @@ fn ac8_find_moves_the_cursor_to_a_match() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_copy_copies_from_the_commits_pane() {
     let Some(mut mend) = start() else {
         return;
@@ -89,6 +93,7 @@ fn ac8_copy_copies_from_the_commits_pane() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_show_keys_opens_the_overlay_with_the_commit_list_focused() {
     let Some(mut mend) = start() else {
         return;
@@ -102,6 +107,7 @@ fn ac8_show_keys_opens_the_overlay_with_the_commit_list_focused() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_sidebar_keys_work_in_the_sidebar() {
     let Some(mut mend) = start() else {
         return;
@@ -114,6 +120,7 @@ fn ac8_the_sidebar_keys_work_in_the_sidebar() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_editing_keys_save_take_and_put_do_nothing_in_the_read_only_panes() {
     let Some(mut mend) = start() else {
         return;

@@ -61,6 +61,7 @@ fn wrap_git() -> PathBuf {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac7_a_git_that_goes_silent_on_the_second_page_marks_the_walk_and_refresh_loads_on() {
     let dir = wrap_git();
     std::fs::write(dir.join("stall"), "").expect("switch the stall on");

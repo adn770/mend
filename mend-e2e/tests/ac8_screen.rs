@@ -6,6 +6,7 @@ use common::start;
 use mend_e2e::{Attrs, Color, CursorShape, Mend, Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_grid_has_the_size_of_the_terminal() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -17,6 +18,7 @@ fn ac8_the_grid_has_the_size_of_the_terminal() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_cells_hold_their_characters() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -27,6 +29,7 @@ fn ac8_cells_hold_their_characters() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_row_text_and_text_read_the_rows() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -46,6 +49,7 @@ fn ac8_row_text_and_text_read_the_rows() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_a_wide_character_has_a_continuation_cell() {
     let Some(mend) = Mend::start("wide-chars", Term::iterm2()) else {
         return;
@@ -68,6 +72,7 @@ fn ac8_a_wide_character_has_a_continuation_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_cells_hold_truecolor_colours_on_a_truecolor_profile() {
     let mend = start!(Term::iterm2());
     let screen = mend.screen();
@@ -87,6 +92,7 @@ fn ac8_cells_hold_truecolor_colours_on_a_truecolor_profile() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_a_profile_without_colour_shows_no_colour_and_keeps_attributes() {
     let mend = start!(Term::mono());
     let screen = mend.screen();
@@ -105,6 +111,7 @@ fn ac8_a_profile_without_colour_shows_no_colour_and_keeps_attributes() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_cursor_is_inside_the_grid() {
     let mend = start!(Term::iterm2());
     let cursor = mend.screen().cursor();
@@ -112,6 +119,7 @@ fn ac8_the_cursor_is_inside_the_grid() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_modes_of_a_running_mend() {
     let mend = start!(Term::iterm2());
     let modes = mend.screen().modes();
@@ -122,6 +130,7 @@ fn ac8_the_modes_of_a_running_mend() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_modes_without_kitty_keys() {
     let mend = start!(Term::apple_terminal());
     let modes = mend.screen().modes();
@@ -132,6 +141,7 @@ fn ac8_the_modes_without_kitty_keys() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_cursor_is_a_visible_block_in_the_editor() {
     let mend = start!(Term::iterm2());
     let cursor = mend.screen().cursor();
@@ -140,6 +150,7 @@ fn ac8_the_cursor_is_a_visible_block_in_the_editor() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_cursor_is_hidden_while_the_find_prompt_is_open() {
     let mut mend = start!(Term::iterm2());
     mend.press("ctrl+f");
@@ -151,6 +162,7 @@ fn ac8_the_cursor_is_hidden_while_the_find_prompt_is_open() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_the_cursor_is_a_bar_in_the_vim_insert_mode() {
     let options = Options::new().arg("--keymap").arg("vim");
     let Some(mut mend) = Mend::start_with("modified", Term::iterm2(), options) else {
@@ -165,6 +177,7 @@ fn ac8_the_cursor_is_a_bar_in_the_vim_insert_mode() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_a_cell_holds_its_own_attributes() {
     let mend = start!(Term::mono());
     let screen = mend.screen();

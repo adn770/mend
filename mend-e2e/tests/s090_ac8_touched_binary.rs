@@ -14,6 +14,7 @@ use common::start_with;
 use mend_e2e::{Options, Term};
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac8_a_touched_logo_png_of_the_history_fixture_is_not_listed_in_the_review() {
     let mut mend = start_with!(
         "history",

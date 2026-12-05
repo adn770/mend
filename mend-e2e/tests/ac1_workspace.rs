@@ -29,6 +29,7 @@ fn package(metadata: &str) -> String {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_mend_e2e_is_a_workspace_member() {
     let metadata = metadata();
     let members = metadata
@@ -39,11 +40,13 @@ fn ac1_mend_e2e_is_a_workspace_member() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_mend_e2e_is_not_published() {
     assert!(package(&metadata()).contains("\"publish\":[]"));
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_portable_pty_is_a_0_9_dependency() {
     let package = package(&metadata());
     let at = package
@@ -58,6 +61,7 @@ fn ac1_portable_pty_is_a_0_9_dependency() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac1_alacritty_terminal_is_pinned_with_equals() {
     let package = package(&metadata());
     let at = package

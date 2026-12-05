@@ -18,6 +18,7 @@ fn continuation() -> mend_e2e::Cell {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_missing_character_is_an_outlined_box_filling_the_cell() {
     let dir = crate::need_fonts!();
     let picture = draw(
@@ -40,6 +41,7 @@ fn ac4_a_missing_character_is_an_outlined_box_filling_the_cell() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_missing_character_takes_its_own_foreground_colour() {
     let dir = crate::need_fonts!();
     let one = cell('\u{10FFFF}', (200, 30, 30), (0, 0, 0), Attrs::default());
@@ -49,6 +51,7 @@ fn ac4_a_missing_character_takes_its_own_foreground_colour() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_missing_wide_character_is_one_box_over_its_two_cells() {
     let dir = crate::need_fonts!();
     let picture = draw(
@@ -72,6 +75,7 @@ fn ac4_a_missing_wide_character_is_one_box_over_its_two_cells() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_wide_character_leaves_the_cells_after_it_alone() {
     let dir = crate::need_fonts!();
     let cells = vec![plain('世'), continuation(), plain(' ')];
@@ -80,6 +84,7 @@ fn ac4_a_wide_character_leaves_the_cells_after_it_alone() {
 }
 
 #[test]
+#[ignore = "full e2e suite"]
 fn ac4_a_character_the_font_has_is_not_boxed() {
     let dir = crate::need_fonts!();
     let picture = draw(
