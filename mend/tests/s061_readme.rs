@@ -826,14 +826,21 @@ fn ac2_settings_table_lists_navigator_height_with_its_default() {
     );
 }
 
-/// S093 AC7 (D077): the Installation section holds the one-line `curl` command of D077 in a
-/// fenced block, and a link to `BUILD.md`.
+/// S093 AC7 (D077): the Installation section holds the `curl` command of D077 in a fenced
+/// block, broken after `curl -fsSL \` with its URL on a continuation line (each line within 80
+/// columns), and a link to `BUILD.md`.
 #[test]
 fn ac7_installation_section_holds_curl_command_and_build_md_link() {
     let installation = must_section("Installation");
     let block = fenced_block_containing(&installation, "curl");
+    assert!(
+        block.iter().all(|line| line.chars().count() <= 80),
+        "{block:?}"
+    );
+    // The helper trims each line, so the continuation is a backslash and a line break.
+    let command = block.join("\n").replace(" \\\n", " ");
     assert_eq!(
-        block,
+        [command],
         [concat!(
             "/bin/sh -c \"$(curl -fsSL ",
             "https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)\""

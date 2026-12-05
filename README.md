@@ -33,7 +33,8 @@ in the same parent folder, with the fork's `mend` branch checked out. One comman
 tools, clones both (into `~/src` by default), builds and installs mend:
 
 ```sh
-/bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)"
+/bin/sh -c "$(curl -fsSL \
+    https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)"
 ```
 
 [BUILD.md](BUILD.md) gives the script's options and the same route by hand.
@@ -41,14 +42,14 @@ tools, clones both (into `~/src` by default), builds and installs mend:
 ## Use
 
 ```sh
-mend .                              # HEAD against the working tree
-mend --staged .                     # HEAD against the index
-mend --base <rev> .                 # <rev> against the working tree
-mend --base <rev> --staged .        # <rev> against the index
-mend --merge-base --base <rev> .    # merge-base of <rev> and HEAD against the working tree
-mend --no-index <old> <new>         # two files or two directories, inside or outside git
-mend --log                          # walk the history from HEAD
-mend --log main..topic -- src/      # the commits of a range that touch src/
+mend .                            # HEAD against the working tree
+mend --staged .                   # HEAD against the index
+mend --base <rev> .               # <rev> against the working tree
+mend --base <rev> --staged .      # <rev> against the index
+mend --merge-base --base <rev> .  # merge-base of <rev> and HEAD vs working tree
+mend --no-index <old> <new>       # two files or two directories, in git or not
+mend --log                        # walk the history from HEAD
+mend --log main..topic -- src/    # the commits of a range that touch src/
 ```
 
 The left pane is read-only. Only working-tree files are edited and saved: under `--staged` both
@@ -322,7 +323,7 @@ To try mend by hand on one of those repositories, from the repository root:
 
 ```sh
 python3 scripts/fixtures/make.py --list           # the scenarios
-python3 scripts/fixtures/make.py conflict /tmp/c  # a repository with an unmerged merge
+python3 scripts/fixtures/make.py conflict /tmp/c  # a merge left unmerged
 cargo build -p mend
 (cd /tmp/c && "$OLDPWD/target/debug/mend")
 ```

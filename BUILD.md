@@ -78,7 +78,8 @@ Bring both clones up to date, each on its branch, then build and copy the binary
 ```sh
 cd ~/src/mend && git switch main && git pull --ff-only
 cd ~/src/edtui && git switch mend && git pull --ff-only
-cd ~/src/mend && cargo build --release --locked && cp target/release/mend ~/.local/bin/
+cd ~/src/mend && cargo build --release --locked
+cp target/release/mend ~/.local/bin/
 ```
 
 ## The build script
@@ -86,13 +87,15 @@ cd ~/src/mend && cargo build --release --locked && cp target/release/mend ~/.loc
 `scripts/build.sh` follows the route above. It runs from a checkout, or straight from GitHub:
 
 ```sh
-/bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)"
+/bin/sh -c "$(curl -fsSL \
+    https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)"
 ```
 
 Options go after `--`, for example:
 
 ```sh
-/bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)" \
+/bin/sh -c "$(curl -fsSL \
+    https://raw.githubusercontent.com/adn770/mend/main/scripts/build.sh)" \
     -- --dir ~/code
 ```
 
