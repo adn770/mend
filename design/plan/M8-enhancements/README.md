@@ -20,6 +20,6 @@ the core is built ([D063]).
 | [S091](S091.md) | A walk cut short by a failed page says so | S090 | done |
 | [S092](S092.md) | Test tooling cleanup | S091 | done |
 | [S094](S094.md) | The binary check names a rebuild that works | S093 | done |
-| [S098](S098.md) | A rule above the commit details, and bold keys | S097 | to do |
+| [S098](S098.md) | A rule above the commit details, and bold keys | S097 | done |
 
 [D063]: ../../decisions/D063.md
