@@ -4,11 +4,12 @@
 
 use std::fs::File;
 use std::io::BufWriter;
-use std::path::Path;
+use std::ops::RangeInclusive;
+use std::path::{Path, PathBuf};
 
 use mend_core::keymap::{KeyNotation, KeySequence};
 
-use crate::gallery::{Fonts, Host, Picture, draw_screen, find_fonts};
+use crate::gallery::{CELL_HEIGHT, CELL_WIDTH, Fonts, Host, Picture, draw_screen, find_fonts};
 use crate::screen::{Cell, Cursor, CursorShape, Modes};
 use crate::{Mend, Screen};
 
@@ -19,11 +20,53 @@ const WORD_MILLIS: u32 = 250;
 /// The NeuQuant speed for frames of more than 256 colours: the `gif` crate's middle ground
 /// between quality (1) and speed (30).
 const QUANTISE_SPEED: i32 = 10;
+/// The demo terminal's columns (D078, S100).
+pub const DEMO_COLUMNS: u16 = 140;
+/// The demo terminal's rows (D078, S100).
+pub const DEMO_ROWS: u16 = 36;
+/// The caption strip's rows under the terminal.
+const CAPTION_ROWS: u32 = 2;
+/// A filmed GIF's picture: the demo terminal and its caption rows in gallery cells.
+const DEMO_PIXELS: (u32, u32) = (
+    DEMO_COLUMNS as u32 * CELL_WIDTH,
+    (DEMO_ROWS as u32 + CAPTION_ROWS) * CELL_HEIGHT,
+);
+/// How long a filmed GIF may last, in milliseconds (D078).
+const DEMO_MILLIS: RangeInclusive<u64> = 10_000..=20_000;
+/// A filmed GIF stays under this many bytes, 5 MB (D078).
+const MAX_GIF_BYTES: u64 = 5 * 1024 * 1024;
 
 /// The terminal the demo scenes run in (D078, S100): the `iterm2` profile at 140 columns and 36
 /// rows, twenty columns wider and four rows shorter than the harness's 120 x 40.
 pub fn demo_term() -> crate::Term {
-    crate::Term::iterm2().size(140, 36)
+    crate::Term::iterm2().size(DEMO_COLUMNS, DEMO_ROWS)
+}
+
+/// Where a filming run writes the GIF of scene `name` (S101 AC1, D078): `target/demos/<name>.gif`
+/// at the workspace's root.
+pub fn demo_path(name: &str) -> PathBuf {
+    let _ = name;
+    todo!("S101")
+}
+
+/// Checks a filmed GIF's bytes (S101 AC2, D078): they decode, last 10 to 20 seconds, are 1400 x
+/// 912 pixels and are under 5 MB (5 x 1024 x 1024 bytes); an error says which check failed and
+/// names the offending value: the length in milliseconds (`9000`), the size as `WIDTHxHEIGHT`
+/// (`1401x912`) or the size in bytes.
+pub fn check_gif(gif: &[u8]) -> Result<(), String> {
+    let _ = gif;
+    todo!("S101")
+}
+
+/// Runs `check` on the file at `path` and removes the file when the check fails or the file
+/// cannot be read (S101 AC2), so that a filmed GIF that fails its checks is never left for
+/// `scripts/publish-demos.sh` to publish; the error names the path.
+pub fn keep_checked(
+    path: &Path,
+    check: impl FnOnce(&[u8]) -> Result<(), String>,
+) -> Result<(), String> {
+    let _ = (path, check);
+    todo!("S101")
 }
 
 /// What a step does on the session.

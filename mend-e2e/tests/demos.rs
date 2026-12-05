@@ -1,6 +1,6 @@
 //! S096, S097: the four scenes filmed for the README, played as end-to-end tests in every run and,
-//! with `MEND_DEMOS=1`, written as `docs/demos/review.gif`, `edit.gif`, `history.gif` and
-//! `bands.gif` (D078, D072).
+//! with `MEND_DEMOS=1`, written as `target/demos/review.gif`, `edit.gif`, `history.gif` and
+//! `bands.gif` (S101, D078, D072).
 //!
 //! Every terminal is iterm2 at 140 x 36 (S100, D078), meld keymap. The `demo` fixture (S096
 //! AC1) holds `src/app.py` (modified: the comment `# say hi` is `# say hello` in the working tree,
@@ -29,17 +29,18 @@ mod common;
 mod log_support;
 
 use std::cell::RefCell;
-use std::fs::File;
-use std::io::BufReader;
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
 use common::{gutter, start_with};
 use log_support::{Navigator, cell, sidebar_width};
-use mend_e2e::film::{Film, Step, demo_term, key_caption, play, type_caption};
-use mend_e2e::gallery::{CELL_HEIGHT, CELL_WIDTH, process_host};
+use mend_e2e::film::{
+    DEMO_COLUMNS, DEMO_ROWS, Film, Step, check_gif, demo_path, demo_term, keep_checked,
+    key_caption, play, type_caption,
+};
+use mend_e2e::gallery::process_host;
 use mend_e2e::{Color, Mend, MouseKind, Options, Screen, Term, make_fixture};
 
 /// The hold of a step played off film: it adds no frame.
@@ -889,13 +890,10 @@ fn open_film() -> Film {
     Film::open(&process_host(), "iterm2").unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Where the GIFs are written: `docs/demos` at the repository's root.
-fn docs_demos() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/demos")
-}
-
-fn demos_on() -> bool {
-    std::env::var("MEND_DEMOS").is_ok_and(|value| value == "1")
+/// Where a run writes the GIF of scene `name`, given `MEND_DEMOS`'s value (S101 AC1): only a
+/// filming run, `MEND_DEMOS=1`, writes one, to `target/demos/<name>.gif`.
+fn output_of(mend_demos: Option<&str>, name: &str) -> Option<PathBuf> {
+    (mend_demos == Some("1")).then(|| demo_path(name))
 }
 
 /// Plays `scene`, filming it when `film` is given; ends early, as every end-to-end test does,
@@ -921,49 +919,24 @@ fn film_scene(scene: &Scene, path: &Path) {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
 }
 
-/// Plays a scene as every run does; with `MEND_DEMOS=1`, films it into `docs/demos/<name>.gif`.
+/// Plays a scene as every run does; with `MEND_DEMOS=1`, films it into `target/demos/<name>.gif`
+/// (S101 AC1).
 fn run_scene(name: &str) {
     let scene = scene_named(name);
-    if !demos_on() {
-        return play_scene(scene, None);
+    match output_of(std::env::var("MEND_DEMOS").ok().as_deref(), name) {
+        None => play_scene(scene, None),
+        Some(path) => film_into(scene, &path),
     }
-    std::fs::create_dir_all(docs_demos()).expect("docs/demos");
-    film_scene(scene, &docs_demos().join(format!("{name}.gif")));
 }
 
-/// The size of a GIF's picture in pixels.
-fn gif_pixels(path: &Path) -> (u16, u16) {
-    let file = File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let decoder = gif::DecodeOptions::new()
-        .read_info(BufReader::new(file))
-        .expect("a GIF");
-    (decoder.width(), decoder.height())
-}
-
-/// The demo terminal's columns and rows (`film::demo_term`), and the caption rows under them.
-const DEMO_COLUMNS: u32 = 140;
-const DEMO_ROWS: u32 = 36;
-const CAPTION_ROWS: u32 = 2;
-
-/// The picture of a scene at 140 x 36: the terminal and its caption rows in cells of the gallery
-/// font (`gallery::CELL_WIDTH` by `gallery::CELL_HEIGHT` pixels).
-const GIF_PIXELS: (u16, u16) = (
-    (DEMO_COLUMNS * CELL_WIDTH) as u16,
-    ((DEMO_ROWS + CAPTION_ROWS) * CELL_HEIGHT) as u16,
-);
-
-/// What decoding a GIF gives: the frames' count and the sum of their delays in milliseconds.
-fn decode(path: &Path) -> (usize, u64) {
-    let file = File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let mut decoder = gif::DecodeOptions::new()
-        .read_info(BufReader::new(file))
-        .expect("a GIF");
-    let (mut frames, mut centis) = (0, 0u64);
-    while let Some(frame) = decoder.read_next_frame().expect("a frame") {
-        frames += 1;
-        centis += u64::from(frame.delay);
+/// Films `scene` into `path`, making its folder when missing, then checks the file just written
+/// and removes it when it fails (S101 AC1, AC2).
+fn film_into(scene: &Scene, path: &Path) {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
     }
-    (frames, centis * 10)
+    film_scene(scene, path);
+    keep_checked(path, check_gif).unwrap_or_else(|e| panic!("{}: {e}", scene.name));
 }
 
 // ---- S100 AC1: 140 x 36 for the demos only ------------------------------------------------
@@ -990,41 +963,7 @@ fn ac1_the_harness_default_stays_at_120_x_40() {
 
 #[test]
 fn ac1_the_demo_size_constants_match_the_demo_terminal() {
-    assert_eq!(
-        demo_term().dimensions(),
-        (DEMO_COLUMNS as u16, DEMO_ROWS as u16)
-    );
-}
-
-// ---- S100 AC3: each scene still lasts 10 to 20 seconds, decoded -----------------------------
-
-#[test]
-fn ac3_each_scene_and_its_committed_gif_still_last_10_to_20_seconds() {
-    for scene in &SCENES {
-        let millis = scene.millis();
-        assert!(
-            (10_000..=20_000).contains(&millis),
-            "{} lasts {millis} ms",
-            scene.name
-        );
-        let path = docs_demos().join(format!("{}.gif", scene.name));
-        let (_, decoded) = decode(&path);
-        assert!(
-            (10_000..=20_000).contains(&decoded),
-            "{}.gif lasts {decoded} ms",
-            scene.name
-        );
-    }
-}
-
-// ---- S100 AC4: the committed GIFs, filmed again at 140 x 36 ---------------------------------
-
-#[test]
-fn ac4_the_committed_gifs_are_filmed_at_140_x_36() {
-    for name in SCENES.map(|scene| scene.name) {
-        let path = docs_demos().join(format!("{name}.gif"));
-        assert_eq!(gif_pixels(&path), GIF_PIXELS, "{name}.gif's size");
-    }
+    assert_eq!(demo_term().dimensions(), (DEMO_COLUMNS, DEMO_ROWS));
 }
 
 // ---- AC2: the review scene ----------------------------------------------------------------
@@ -1062,53 +1001,216 @@ fn ac5_each_scene_lasts_between_10_and_20_seconds() {
     }
 }
 
-#[test]
-fn ac5_filmed_scenes_decode_to_gifs_of_10_to_20_seconds() {
-    // Needs the fonts, which the font script may have to download: run when MEND_E2E_FONTS
-    // names them or MEND_DEMOS=1 asks for filming, skipped otherwise, as the gallery is.
-    let fonts = std::env::var_os("MEND_E2E_FONTS").is_some_and(|v| !v.is_empty());
-    if !fonts && !demos_on() {
-        eprintln!("mend-e2e: MEND_E2E_FONTS is unset and MEND_DEMOS is not 1: test skipped");
-        return;
+// ---- S101 AC1: the GIFs go to target/demos, only when asked --------------------------------
+
+/// `path` without its `.` and `..` components, so that `a/../b` and `b` compare equal.
+fn lexically_normal(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
     }
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("s097-films");
-    std::fs::create_dir_all(&dir).expect("a scratch folder");
-    for scene in &SCENES {
-        let path = dir.join(format!("{}.gif", scene.name));
-        film_scene(scene, &path);
+    out
+}
+
+#[test]
+fn ac1_a_filming_run_writes_each_gif_under_target_demos_at_the_workspace_root_not_docs() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for name in SCENES.map(|scene| scene.name) {
+        let path = output_of(Some("1"), name).unwrap_or_else(|| panic!("{name}: no output path"));
+        let path = lexically_normal(&path);
         assert_eq!(
-            gif_pixels(&path),
-            GIF_PIXELS,
-            "{}: the GIF's size",
-            scene.name
+            path,
+            lexically_normal(&root.join("target/demos").join(format!("{name}.gif"))),
+            "{name}"
         );
-        let (frames, millis) = decode(&path);
-        assert!(frames > 5, "{}: {frames} frames", scene.name);
         assert!(
-            (10_000..=20_000).contains(&millis),
-            "{}: the GIF lasts {millis} ms",
-            scene.name
+            !path.starts_with(lexically_normal(&root.join("docs"))),
+            "{}",
+            path.display()
         );
     }
 }
 
-// ---- AC6: the committed files -------------------------------------------------------------
+#[test]
+fn ac1_the_four_gifs_are_named_after_the_four_scenes() {
+    let names: Vec<&str> = SCENES.iter().map(|scene| scene.name).collect();
+    assert_eq!(names, ["review", "edit", "history", "bands"]);
+}
 
 #[test]
-fn ac6_the_gifs_are_committed_decode_and_stay_under_5_mb() {
+fn ac1_without_mend_demos_1_nothing_is_written() {
     for name in SCENES.map(|scene| scene.name) {
-        let path = docs_demos().join(format!("{name}.gif"));
-        let size = std::fs::metadata(&path)
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-            .len();
-        assert!(size <= 5 * 1024 * 1024, "{name}.gif is {size} bytes");
-        let (frames, millis) = decode(&path);
-        assert!(frames > 5, "{name}.gif: {frames} frames");
-        assert!(
-            (10_000..=20_000).contains(&millis),
-            "{name}.gif lasts {millis} ms"
+        for value in [None, Some(""), Some("0"), Some("yes")] {
+            assert_eq!(output_of(value, name), None, "{name}, MEND_DEMOS={value:?}");
+        }
+    }
+}
+
+// ---- S101 AC2: a filmed GIF is checked as the committed ones were ---------------------------
+//
+// The GIFs are made in memory and checked as bytes: no test reads a GIF file.
+
+const GOOD: (u16, u16) = (1400, 912);
+const MIB: usize = 5 * 1024 * 1024;
+
+/// A GIF of `size` whose frames last `centis` hundredths of a second each; the pictures are
+/// pseudo-random indices per frame when `noise` is asked, flat otherwise.
+fn gif_bytes(size: (u16, u16), centis: &[u16], noise: bool) -> Vec<u8> {
+    let palette: Vec<u8> = (0..=255u8).flat_map(|v| [v, v, v]).collect();
+    let mut out = Vec::new();
+    {
+        let mut encoder =
+            gif::Encoder::new(&mut out, size.0, size.1, &palette).expect("an encoder");
+        let mut seed = 12345u32;
+        for (index, delay) in centis.iter().enumerate() {
+            let len = usize::from(size.0) * usize::from(size.1);
+            let pixels: Vec<u8> = (0..len)
+                .map(|_| {
+                    if noise {
+                        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                        (seed >> 16) as u8
+                    } else {
+                        index as u8
+                    }
+                })
+                .collect();
+            let mut frame = gif::Frame::from_indexed_pixels(size.0, size.1, pixels, None);
+            frame.delay = *delay;
+            encoder.write_frame(&frame).expect("a frame");
+        }
+    }
+    out
+}
+
+/// A good GIF padded after its trailer to exactly `len` bytes.
+fn good_gif_of_len(len: usize) -> Vec<u8> {
+    let mut gif = gif_bytes(GOOD, &[600, 600], false);
+    assert!(gif.len() < len, "the GIF is {} bytes", gif.len());
+    gif.resize(len, 0);
+    gif
+}
+
+#[test]
+fn ac2_a_gif_of_the_right_size_and_length_passes() {
+    assert_eq!(check_gif(&gif_bytes(GOOD, &[400, 400, 400], false)), Ok(()));
+}
+
+#[test]
+fn ac2_the_bounds_of_10_and_20_seconds_pass() {
+    for centis in [[500, 500], [1000, 1000]] {
+        assert_eq!(
+            check_gif(&gif_bytes(GOOD, &centis, false)),
+            Ok(()),
+            "{centis:?}"
         );
     }
+}
+
+#[test]
+fn ac2_a_gif_under_10_seconds_fails() {
+    let error = check_gif(&gif_bytes(GOOD, &[400, 500], false)).expect_err("9 s is too short");
+    assert!(
+        error.contains("9000"),
+        "the error names the length: {error}"
+    );
+}
+
+#[test]
+fn ac2_a_gif_without_frames_fails() {
+    // The decoder reports the missing first frame before any length is summed.
+    assert!(check_gif(&gif_bytes(GOOD, &[], false)).is_err());
+}
+
+#[test]
+fn ac2_a_gif_over_20_seconds_fails() {
+    let error = check_gif(&gif_bytes(GOOD, &[1000, 1001], false)).expect_err("20.01 s is too long");
+    assert!(
+        error.contains("20010"),
+        "the error names the length: {error}"
+    );
+}
+
+#[test]
+fn ac2_a_gif_of_another_size_fails() {
+    for size in [(1401, 912), (1400, 911)] {
+        let error = check_gif(&gif_bytes(size, &[600, 600], false)).expect_err("the wrong size");
+        assert!(
+            error.contains(&format!("{}x{}", size.0, size.1)),
+            "the error names the size: {error}"
+        );
+    }
+}
+
+#[test]
+fn ac2_a_gif_of_5_mb_or_more_fails() {
+    let gif = gif_bytes(GOOD, &[250; 6], true);
+    assert!(gif.len() > MIB, "the GIF is {} bytes", gif.len());
+    let error = check_gif(&gif).expect_err("over 5 MB");
+    assert!(
+        error.contains(&gif.len().to_string()),
+        "the error names the size: {error}"
+    );
+}
+
+#[test]
+fn ac2_exactly_5_mb_fails_and_one_byte_less_passes() {
+    let error = check_gif(&good_gif_of_len(MIB)).expect_err("5 MB is not under 5 MB");
+    assert!(
+        error.contains(&MIB.to_string()),
+        "the error names the size: {error}"
+    );
+    assert_eq!(check_gif(&good_gif_of_len(MIB - 1)), Ok(()));
+}
+
+#[test]
+fn ac2_bytes_that_are_not_a_gif_fail() {
+    assert!(check_gif(b"not a gif").is_err());
+    assert!(check_gif(b"").is_err());
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("s101-files");
+    std::fs::create_dir_all(&dir).expect("a scratch folder");
+    dir.join(name)
+}
+
+#[test]
+fn ac2_a_file_that_passes_its_check_is_kept() {
+    let path = scratch("kept.bin");
+    std::fs::write(&path, b"good").expect("a file");
+    let result = keep_checked(&path, |bytes| {
+        assert_eq!(bytes, b"good");
+        Ok(())
+    });
+    assert_eq!(result, Ok(()));
+    assert_eq!(std::fs::read(&path).ok(), Some(b"good".to_vec()));
+}
+
+#[test]
+fn ac2_a_file_that_fails_its_check_is_removed_so_it_is_never_published() {
+    let path = scratch("removed.bin");
+    std::fs::write(&path, b"bad").expect("a file");
+    let error = keep_checked(&path, |_| Err("lasts 0 ms".to_string())).expect_err("a failure");
+    assert!(error.contains("lasts 0 ms"), "{error}");
+    assert!(
+        error.contains(&path.display().to_string()),
+        "names the path: {error}"
+    );
+    assert!(!path.exists(), "{} was left", path.display());
+}
+
+#[test]
+fn ac2_a_missing_file_fails_its_check() {
+    let path = scratch("absent.bin");
+    let _ = std::fs::remove_file(&path);
+    let error = keep_checked(&path, |_| Ok(())).expect_err("no file");
+    assert!(error.contains(&path.display().to_string()), "{error}");
 }
 
 // ---- S097 AC2: the bands scene scrolls from the top to the bottom --------------------------
