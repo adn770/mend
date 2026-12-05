@@ -105,10 +105,11 @@ What follows from it: what it enables, what it rules out, what must be done.
 | [D069](D069.md) | Band style: smooth wedges by default, improved blocks as a fallback | Accepted |
 | [D070](D070.md) | Keys overlay by topic, in columns, with Mac key symbols | Accepted, amended by D071 |
 | [D071](D071.md) | Keys a MacBook types with fn | Accepted |
-| [D072](D072.md) | End-to-end tests drive the real binary in a pseudo-terminal | Accepted, amended by D074, D075 |
+| [D072](D072.md) | End-to-end tests drive the real binary in a pseudo-terminal | Accepted, amended by D074, D075, D079 |
 | [D073](D073.md) | The clipboard setting: the system's and the terminal's, or the terminal's only | Accepted |
 | [D074](D074.md) | The owner's manual checklists become end-to-end tests | Accepted |
 | [D075](D075.md) | The end-to-end suites give the same result on every machine | Accepted |
 | [D076](D076.md) | History mode: walk the commits of a repository and read each one's diff | Accepted |
 | [D077](D077.md) | BUILD.md and a build script that clones, checks, refreshes, builds and installs | Accepted |
 | [D078](D078.md) | Animated GIFs of mend at work, made by the end-to-end harness | Accepted |
+| [D079](D079.md) | A smoke set of end-to-end tests by default, the full suite on demand | Accepted |

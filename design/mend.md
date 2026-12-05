@@ -495,7 +495,8 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 4. **End-to-end tests** in `mend-e2e`: the real binary in a pseudo-terminal, as a named terminal
    profile would run it, on git repositories made by the scripts in `scripts/fixtures/`, compared
    with snapshots of characters and colours, and drawn as pictures for review on request
-   ([D072]).
+   ([D072]). `cargo test --workspace` runs a small smoke set of them, in `iterm2`; the full
+   suite runs with `-- --include-ignored`, and once for every story in the pipeline ([D079]).
 
 ## Decisions
 
@@ -579,6 +580,7 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 | [D076] | History mode: walk the commits of a repository and read each one's diff |
 | [D077] | BUILD.md and a build script that clones, checks, refreshes, builds and installs |
 | [D078] | Animated GIFs of mend at work, made by the end-to-end harness |
+| [D079] | A smoke set of end-to-end tests by default, the full suite on demand |
 
 [D001]: decisions/D001.md
 [D002]: decisions/D002.md
@@ -658,4 +660,5 @@ the failing tests and then the implementation ([D062]). It is tested in four lay
 [D076]: decisions/D076.md
 [D077]: decisions/D077.md
 [D078]: decisions/D078.md
+[D079]: decisions/D079.md
 [edtui]: https://github.com/preiter93/edtui
