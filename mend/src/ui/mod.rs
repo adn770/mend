@@ -18,6 +18,7 @@ pub mod status;
 pub mod summary;
 mod text;
 
+use ratatui::style::Style;
 use ratatui::widgets::Block;
 
 use colors::Styles;
@@ -28,11 +29,18 @@ pub const WIDE_TERMINAL: u16 = 120;
 
 /// The border of a pane or the sidebar titled `title`, in the focus style when `focused` (D063).
 pub fn bordered<'t>(title: &'t str, focused: bool, styles: &Styles) -> Block<'t> {
-    let block = Block::bordered().title(title);
+    let style = border_style(focused, styles);
+    Block::bordered()
+        .title(title)
+        .border_style(style)
+        .title_style(style)
+}
+
+/// The style of a border: the focus style when `focused`, plain otherwise (D063).
+pub fn border_style(focused: bool, styles: &Styles) -> Style {
     if focused {
-        let style = styles.focused_border();
-        block.border_style(style).title_style(style)
+        styles.focused_border()
     } else {
-        block
+        Style::new()
     }
 }

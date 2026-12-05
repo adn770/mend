@@ -9,7 +9,7 @@ use mend_core::git::Commit;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Clear, Widget};
 
 use super::colors::Styles;
@@ -168,37 +168,47 @@ fn wrap(atoms: &[String], width: usize) -> Vec<String> {
     rows
 }
 
-/// One item of the details subpanel: its line and the characters its key takes at its start
-/// (D076, Q345).
+/// One item of the details subpanel: its line and the characters its key takes at its start,
+/// drawn bold; none for the line of branch and tag names, which has no key (D076, Q345).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct DetailItem {
     line: String,
     key_chars: usize,
 }
 
-/// The items of the details subpanel of `commit`, dates shown in `zone` (D067, D076).
-#[allow(dead_code)]
-fn details_items(_commit: &Commit, _zone: &TimeZone) -> Vec<DetailItem> {
-    todo!("S098")
+impl DetailItem {
+    /// The item `<key> <value>`.
+    fn keyed(key: &str, value: &str) -> DetailItem {
+        DetailItem {
+            line: format!("{key} {value}"),
+            key_chars: key.chars().count(),
+        }
+    }
 }
 
-/// The lines of the details subpanel of `commit`, dates shown in `zone` (D067, D076).
-pub fn details_lines(commit: &Commit, zone: &TimeZone) -> Vec<String> {
+/// The items of the details subpanel of `commit`, dates shown in `zone` (D067, D076).
+fn details_items(commit: &Commit, zone: &TimeZone) -> Vec<DetailItem> {
     let date = |time| formatted_date(time, zone);
-    let mut lines = vec![format!("commit {}", visible_text(&commit.id))];
-    lines.push(format!(
-        "author {} {}",
-        visible_text(&commit.author_name),
-        date(commit.author_date)
+    let mut items = vec![DetailItem::keyed("commit", &visible_text(&commit.id))];
+    items.push(DetailItem::keyed(
+        "author",
+        &format!(
+            "{} {}",
+            visible_text(&commit.author_name),
+            date(commit.author_date)
+        ),
     ));
     let same_committer = commit.committer_name == commit.author_name
         && commit.committer_email == commit.author_email
         && commit.committer_date == commit.author_date;
     if !same_committer {
-        lines.push(format!(
-            "committer {} {}",
-            visible_text(&commit.committer_name),
-            date(commit.committer_date)
+        items.push(DetailItem::keyed(
+            "committer",
+            &format!(
+                "{} {}",
+                visible_text(&commit.committer_name),
+                date(commit.committer_date)
+            ),
         ));
     }
     let short = commit.short_id.len();
@@ -209,14 +219,33 @@ pub fn details_lines(commit: &Commit, zone: &TimeZone) -> Vec<String> {
         .collect();
     match parents.as_slice() {
         [] => {}
-        [one] => lines.push(format!("parent {one}")),
-        many => lines.push(format!("parents {}", many.join(" "))),
+        [one] => items.push(DetailItem::keyed("parent", one)),
+        many => items.push(DetailItem::keyed("parents", &many.join(" "))),
     }
     if !commit.names.is_empty() {
         let names: Vec<String> = commit.names.iter().map(|n| visible_text(n)).collect();
-        lines.push(names.join(", "));
+        items.push(DetailItem {
+            line: names.join(", "),
+            key_chars: 0,
+        });
     }
-    lines
+    items
+}
+
+/// The rows of `item` wrapped to `width` columns, each with the columns of the key it holds at
+/// its start: the key is bold on the rows it is drawn on, the rows after it plain (D076, Q297).
+fn detail_rows(item: &DetailItem, width: u16, tab_width: u8) -> Vec<DetailRow> {
+    let mut key_left = item.key_chars;
+    message_rows(&item.line, width, tab_width)
+        .into_iter()
+        .map(|text| {
+            let key_chars = key_left.min(text.chars().count());
+            key_left -= key_chars;
+            let key: String = text.chars().take(key_chars).collect();
+            let key_width = u16::try_from(text_width(&key)).unwrap_or(u16::MAX);
+            DetailRow { text, key_width }
+        })
+        .collect()
 }
 
 /// The first `len` characters of the full id `id`: a parent's short id as long as its commit's
@@ -356,21 +385,53 @@ pub fn panels(area: Rect) -> (Rect, Rect) {
     (list, message)
 }
 
+/// One row of the details subpanel: its text and the columns at its start that are a key,
+/// drawn bold (D076, Q345).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetailRow {
+    /// The row's text.
+    pub text: String,
+    /// The columns at the start of `text` that belong to an item's key.
+    pub key_width: u16,
+}
+
+/// One row of the message panel's inside as it is drawn: its text, its style and the columns
+/// at its start drawn bold, a key's (D076, Q344, Q345).
+struct PanelRow<'a> {
+    text: &'a str,
+    style: Style,
+    key_width: u16,
+}
+
+impl<'a> PanelRow<'a> {
+    /// A row of `text` in the plain style, with no key.
+    fn plain(text: &'a str) -> PanelRow<'a> {
+        PanelRow {
+            text,
+            style: Style::new(),
+            key_width: 0,
+        }
+    }
+}
+
 /// The rows of the message panel's inside, `width` columns wide and `height` rows high, for
-/// `commit`: its message's rows and, when `details`, the details' rows below them (D076).
+/// `commit`: its message's rows and, when `details`, a rule and the details' rows below them
+/// (D076).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessagePanel {
     /// The message, wrapped.
     pub message: Vec<String>,
     /// The details, wrapped; empty while they are hidden.
-    pub details: Vec<String>,
-    /// How many rows the message has on screen: the rows the details leave.
+    pub details: Vec<DetailRow>,
+    /// A rule separates the message from the details: they are shown and leave it a row (Q344).
+    pub rule: bool,
+    /// How many rows the message has on screen: the rows the details and the rule leave.
     pub message_rows: usize,
 }
 
 impl MessagePanel {
     /// The panel of `commit` inside `width` by `height` cells, dates shown in `zone`; the details,
-    /// when shown, win the rows when both do not fit.
+    /// when shown, win the rows when both do not fit, then the rule right above them (Q344).
     pub fn of(
         commit: &Commit,
         zone: &TimeZone,
@@ -379,19 +440,21 @@ impl MessagePanel {
         details: bool,
     ) -> MessagePanel {
         let height = usize::from(height);
-        let details: Vec<String> = if details {
-            details_lines(commit, zone)
+        let details: Vec<DetailRow> = if details {
+            details_items(commit, zone)
                 .iter()
-                .flat_map(|line| message_rows(line, width, tab_width))
+                .flat_map(|item| detail_rows(item, width, tab_width))
                 .collect()
         } else {
             Vec::new()
         };
         let message = message_rows(commit.message.trim_end_matches('\n'), width, tab_width);
-        let message_rows = height - details.len().min(height);
+        let rule = !details.is_empty() && height > details.len();
+        let message_rows = height - details.len().min(height) - usize::from(rule);
         MessagePanel {
             message,
             details,
+            rule,
             message_rows,
         }
     }
@@ -516,8 +579,9 @@ impl Navigator<'_> {
     }
 
     /// The message panel: the selected commit's message from `view.message_scroll`, its details,
-    /// when shown, at the bottom.
+    /// when shown, at the bottom below a rule in the border's style, their keys bold (Q344, Q345).
     fn render_message(&self, view: &NavigatorView, area: Rect, buf: &mut Buffer) {
+        let border = super::border_style(view.message_focused, self.styles);
         let block = super::bordered("", view.message_focused, self.styles);
         let inner = block.inner(area);
         block.render(area, buf);
@@ -532,29 +596,32 @@ impl Navigator<'_> {
             view.details,
         );
         let scroll = view.message_scroll.min(panel.max_scroll());
+        // The message's rows, padded so that the rule and the details stay at the bottom.
         let message = panel
             .message
             .iter()
             .skip(scroll)
+            .map(String::as_str)
+            .chain(std::iter::repeat(""))
             .take(panel.message_rows)
-            .enumerate();
-        let details = panel
-            .details
-            .iter()
-            .take(usize::from(inner.height))
-            .enumerate()
-            .map(|(i, row)| (panel.message_rows + i, row));
-        for (offset, text) in message.chain(details) {
-            let Ok(offset) = u16::try_from(offset) else {
-                continue;
-            };
-            buf.set_stringn(
-                inner.x,
-                inner.y + offset,
-                text,
-                usize::from(inner.width),
-                Style::new(),
-            );
+            .map(PanelRow::plain);
+        let rule = "\u{2500}".repeat(usize::from(inner.width));
+        let rule = panel.rule.then_some(PanelRow {
+            text: rule.as_str(),
+            style: border,
+            key_width: 0,
+        });
+        let details = panel.details.iter().map(|row| PanelRow {
+            key_width: row.key_width,
+            ..PanelRow::plain(&row.text)
+        });
+        let rows = message.chain(rule).chain(details);
+        for (y, row) in (inner.y..inner.bottom()).zip(rows) {
+            buf.set_stringn(inner.x, y, row.text, usize::from(inner.width), row.style);
+            if row.key_width > 0 {
+                let key_area = Rect::new(inner.x, y, row.key_width.min(inner.width), 1);
+                buf.set_style(key_area, Style::new().add_modifier(Modifier::BOLD));
+            }
         }
     }
 }
