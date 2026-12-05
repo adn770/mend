@@ -2,7 +2,7 @@
 //! with `MEND_DEMOS=1`, written as `docs/demos/review.gif`, `edit.gif`, `history.gif` and
 //! `bands.gif` (D078, D072).
 //!
-//! Every terminal is iterm2 at 128 x 36 (S099, D078), meld keymap. The `demo` fixture (S096
+//! Every terminal is iterm2 at 140 x 36 (S100, D078), meld keymap. The `demo` fixture (S096
 //! AC1) holds `src/app.py` (modified: the comment `# say hi` is `# say hello` in the working tree,
 //! the `world` of the last line is `everyone`: two changes), `src/config.rs` (S097 AC1: a Rust file
 //! of 140 to 160 lines, modified, six to eight changes, the first within its first 19 lines),
@@ -13,7 +13,7 @@
 //!
 //! The bands scene (S097) opens `src/config.rs` and turns the mouse wheel over the working-tree
 //! pane, 3 lines a step (D061); each step waits for the pane's top line to be the one expected,
-//! so that its frame is never taken before the view has moved. At 128 x 36 a pane shows 33 lines
+//! so that its frame is never taken before the view has moved. At 140 x 36 a pane shows 33 lines
 //! (rows 1 to 33) and the view stops with the file's last line on row 33.
 //!
 //! A scene is a list of beats: steps played together, then what the screen must show (or not) and
@@ -399,7 +399,7 @@ fn message(screen: &Screen) -> String {
         .unwrap_or_default()
 }
 
-/// S098's details at the demo size (S099 AC4): above the `commit` row of the message panel stands
+/// S098's details at the demo size (S100 AC2): above the `commit` row of the message panel stands
 /// a rule of `\u{2500}` across the panel, and the keys `commit`, `author` and `parents` are bold
 /// while the values after them are not, so that the history GIF's frames show both.
 fn details_have_rule_and_bold_keys(screen: &Screen) {
@@ -519,7 +519,7 @@ fn history_beats() -> Vec<Beat> {
                 list,
                 [
                     "greet the topic",
-                    "rework how the application greets people so t\u{2026}",
+                    "rework how the application greets people so that ev\u{2026}",
                     "greet the reader and say so in the guide"
                 ]
             );
@@ -540,14 +540,14 @@ const WHEEL: &str = "mouse wheel  scroll the file, 3 lines a step";
 /// The column and row of the working-tree pane where the wheel turns (0-based).
 const WHEEL_COL: u16 = 100;
 const WHEEL_ROW: u16 = 10;
-/// The lines of a pane, rows 1 to 33 of a 128 x 36 screen, and the lines one wheel step scrolls.
+/// The lines of a pane, rows 1 to 33 of a 140 x 36 screen, and the lines one wheel step scrolls.
 const PANE_LINES: usize = 33;
 const WHEEL_LINES: usize = 3;
-/// The columns of the gutter at 128 x 36, and the first column of each pane's line numbers: the
-/// original pane's left border is column 32, the working-tree pane's column 82.
-const GUTTER: Range<u16> = 77..82;
+/// The columns of the gutter at 140 x 36, and the first column of each pane's line numbers: the
+/// original pane's left border is column 32, the working-tree pane's column 88.
+const GUTTER: Range<u16> = 83..88;
 const LEFT_NUMBERS: u16 = 33;
-const RIGHT_NUMBERS: u16 = 83;
+const RIGHT_NUMBERS: u16 = 89;
 /// How many characters of a pane's line the scene compares with the file.
 const PANE_TEXT_WIDTH: usize = 24;
 /// How long each wheel step's frame stays: a short hold (S097 AC2).
@@ -941,11 +941,11 @@ fn gif_pixels(path: &Path) -> (u16, u16) {
 }
 
 /// The demo terminal's columns and rows (`film::demo_term`), and the caption rows under them.
-const DEMO_COLUMNS: u32 = 128;
+const DEMO_COLUMNS: u32 = 140;
 const DEMO_ROWS: u32 = 36;
 const CAPTION_ROWS: u32 = 2;
 
-/// The picture of a scene at 128 x 36: the terminal and its caption rows in cells of the gallery
+/// The picture of a scene at 140 x 36: the terminal and its caption rows in cells of the gallery
 /// font (`gallery::CELL_WIDTH` by `gallery::CELL_HEIGHT` pixels).
 const GIF_PIXELS: (u16, u16) = (
     (DEMO_COLUMNS * CELL_WIDTH) as u16,
@@ -966,20 +966,20 @@ fn decode(path: &Path) -> (usize, u64) {
     (frames, centis * 10)
 }
 
-// ---- S099 AC1: 128 x 36 for the demos only ------------------------------------------------
+// ---- S100 AC1: 140 x 36 for the demos only ------------------------------------------------
 
 #[test]
-fn ac1_the_demo_terminal_is_iterm2_at_128_x_36() {
+fn ac1_the_demo_terminal_is_iterm2_at_140_x_36() {
     let term = demo_term();
     assert_eq!(term.name(), "iterm2");
-    assert_eq!(term.dimensions(), (128, 36));
+    assert_eq!(term.dimensions(), (140, 36));
 }
 
 #[test]
-fn ac1_every_demo_scene_starts_mend_at_128_x_36() {
+fn ac1_every_demo_scene_starts_mend_at_140_x_36() {
     for scene in &SCENES {
         let mend = start_with!(scene.fixture, demo_term(), scene.options());
-        assert_eq!(mend.screen().size(), (128, 36), "{}", scene.name);
+        assert_eq!(mend.screen().size(), (140, 36), "{}", scene.name);
     }
 }
 
@@ -996,7 +996,7 @@ fn ac1_the_demo_size_constants_match_the_demo_terminal() {
     );
 }
 
-// ---- S099 AC3: each scene still lasts 10 to 20 seconds, decoded -----------------------------
+// ---- S100 AC3: each scene still lasts 10 to 20 seconds, decoded -----------------------------
 
 #[test]
 fn ac3_each_scene_and_its_committed_gif_still_last_10_to_20_seconds() {
@@ -1017,10 +1017,10 @@ fn ac3_each_scene_and_its_committed_gif_still_last_10_to_20_seconds() {
     }
 }
 
-// ---- S099 AC4: the committed GIFs, filmed again at 128 x 36 ---------------------------------
+// ---- S100 AC4: the committed GIFs, filmed again at 140 x 36 ---------------------------------
 
 #[test]
-fn ac4_the_committed_gifs_are_filmed_at_128_x_36() {
+fn ac4_the_committed_gifs_are_filmed_at_140_x_36() {
     for name in SCENES.map(|scene| scene.name) {
         let path = docs_demos().join(format!("{name}.gif"));
         assert_eq!(gif_pixels(&path), GIF_PIXELS, "{name}.gif's size");
